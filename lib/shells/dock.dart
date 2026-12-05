@@ -84,60 +84,96 @@ class _DockScaffoldState extends State<DockScaffold> {
                 BoxShadow(color: Color(0x80000000), blurRadius: 30, spreadRadius: -12, offset: Offset(0, 16)),
               ],
             ),
-            child: Row(
-              children: [
-                for (final t in tabs)
-                  Expanded(
-                    child: Semantics(
-                      label: t.label,
-                      selected: shell.currentIndex == t.branch,
-                      button: true,
-                      excludeSemantics: true,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: () {
-                          if (t.branch != shell.currentIndex) HapticFeedback.selectionClick();
-                          shell.goBranch(t.branch, initialLocation: t.branch == shell.currentIndex);
-                        },
-                        child: SizedBox(
-                          height: 56,
-                          child: Center(
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              curve: fmdEase,
-                              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-                              decoration: BoxDecoration(
-                                color: shell.currentIndex == t.branch ? T.dockSoft : Colors.transparent,
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  FmdIcon(
-                                    t.icon,
-                                    size: 21,
-                                    color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    t.label,
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      height: 1.1,
-                                      fontWeight: shell.currentIndex == t.branch ? FontWeight.w700 : FontWeight.w500,
-                                      color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+            child: GestureDetector(
+              // Swipe the dock to move one tab along, as the pages slide.
+              onHorizontalDragEnd: (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v.abs() < 250) return;
+                final i = tabs.indexWhere((t) => t.branch == shell.currentIndex);
+                final next = i + (v < 0 ? 1 : -1);
+                if (next < 0 || next >= tabs.length) return;
+                HapticFeedback.selectionClick();
+                shell.goBranch(tabs[next].branch);
+              },
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final col = c.maxWidth / tabs.length;
+                  final at = tabs.indexWhere((t) => t.branch == shell.currentIndex);
+                  return Stack(
+                    children: [
+                      // One pill that glides to the active tab.
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 420),
+                        curve: const Cubic(0.22, 1, 0.36, 1),
+                        left: (at < 0 ? 0 : at) * col + (col - 64) / 2,
+                        top: 0,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 200),
+                          opacity: at < 0 ? 0 : 1,
+                          child: Container(
+                            width: 64,
+                            height: 56,
+                            decoration: BoxDecoration(color: T.dockSoft, borderRadius: BorderRadius.circular(18)),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-              ],
+                      Row(
+                        children: [
+                          for (final t in tabs)
+                            Expanded(
+                              child: Semantics(
+                                label: t.label,
+                                selected: shell.currentIndex == t.branch,
+                                button: true,
+                                excludeSemantics: true,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(999),
+                                  onTap: () {
+                                    if (t.branch != shell.currentIndex) HapticFeedback.selectionClick();
+                                    shell.goBranch(t.branch, initialLocation: t.branch == shell.currentIndex);
+                                  },
+                                  child: SizedBox(
+                                    height: 56,
+                                    child: Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          AnimatedScale(
+                                            duration: const Duration(milliseconds: 320),
+                                            curve: Curves.easeOutBack,
+                                            scale: shell.currentIndex == t.branch ? 1.14 : 1,
+                                            child: FmdIcon(
+                                              t.icon,
+                                              size: 21,
+                                              color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          AnimatedDefaultTextStyle(
+                                            duration: const Duration(milliseconds: 240),
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              height: 1.1,
+                                              fontWeight: shell.currentIndex == t.branch
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
+                                            ),
+                                            child: Text(t.label, maxLines: 1),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),

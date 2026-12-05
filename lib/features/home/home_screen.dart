@@ -354,6 +354,26 @@ class _AskChips extends StatelessWidget {
     ('First visit', 'How do I prepare for my first dental visit?'),
     ('Cleaning', 'How often should I get a cleaning?'),
   ];
+
+  /// The chip's own jump: colour grows from the chip you tapped, the mascot rises with your question, then FMD AI opens
+  /// with it ready to send.
+  void _ask(BuildContext chip, String q) {
+    HapticFeedback.mediumImpact();
+    final box = chip.findRenderObject() as RenderBox?;
+    final origin = box == null ? const Offset(200, 600) : box.localToGlobal(box.size.center(Offset.zero));
+    final router = GoRouter.of(chip);
+    playPortal(
+      chip,
+      origin: origin,
+      from: const Size(70, 94),
+      subtitle: '“$q”',
+      go: () {
+        ref.read(aiDraftProvider.notifier).set(q);
+        router.go('/assistant');
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 40,
@@ -365,26 +385,24 @@ class _AskChips extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: PressScale(
-              child: GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  ref.read(aiDraftProvider.notifier).set(q);
-                  context.go('/assistant');
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: T.soft,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: const Color(0x335B8CFF)),
-                  ),
-                  child: Row(
-                    children: [
-                      const FmdIcon('spark', size: 14, color: T.accent),
-                      const SizedBox(width: 6),
-                      Text(label, style: T.label.copyWith(color: T.accent, fontSize: 13)),
-                    ],
+              child: Builder(
+                builder: (chip) => GestureDetector(
+                  onTap: () => _ask(chip, q),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: T.soft,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0x335B8CFF)),
+                    ),
+                    child: Row(
+                      children: [
+                        const FmdIcon('spark', size: 14, color: T.accent),
+                        const SizedBox(width: 6),
+                        Text(label, style: T.label.copyWith(color: T.accent, fontSize: 13)),
+                      ],
+                    ),
                   ),
                 ),
               ),

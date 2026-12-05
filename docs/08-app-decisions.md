@@ -238,3 +238,6 @@ Every Jobs page slides in (`jobPage`), lists and sections rise in with a stagger
 
 ## Home: mascot hero (`lib/features/home/`)
 The live mascot (left) greets you by name for the time of day, then rotates a quote of the day and a "tap me" nudge in a typed speech bubble; a pulsing ring invites a tap. A tap opens FMD AI through a portal (colour grows from the mascot, it flies to the middle, then melts into the assistant). Question chips carry a prompt into FMD AI. Today's smile habits (morning brush, floss, night brush) are saved on the phone per account; two of three keeps the streak. Post and moment times are short ("5 h", no "ago"). Demo builds only; live builds keep the plain greeting.
+
+## Tab sliding (`lib/shells/tab_slider.dart`)
+Switching tabs slides the new page in from the side it sits on in the dock (right if further right, left if further left) while the page you leave eases the other way, dims and shrinks a little. Every tab keeps its state (only the two in motion are drawn). The dock has one pill that glides to the active tab, the active icon swells, and you can swipe along the dock to move one tab. A jump with its own transition (the mascot or a question chip on Home) sets `TabSlide.skipNext` so it doesn't also slide. All of it stops when the phone's "remove animations" setting is on.

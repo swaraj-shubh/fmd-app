@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/tokens.dart';
 import '../../core/widgets/motion.dart';
+import '../../shells/tab_slider.dart';
 import '../assistant/mascot.dart';
 
 String greetingFor(DateTime now) {
@@ -129,15 +130,9 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
     final origin = box == null ? const Offset(300, 400) : box.localToGlobal(box.size.center(Offset.zero));
     final size = box?.size ?? const Size(150, 200);
     final router = GoRouter.of(context);
-    final overlay = Overlay.of(context, rootOverlay: true);
     await Future<void>.delayed(const Duration(milliseconds: 380));
     if (!mounted) return;
-    late OverlayEntry entry;
-    entry = OverlayEntry(
-      builder: (_) =>
-          _Portal(origin: origin, from: size, onMid: () => router.go('/assistant'), onDone: () => entry.remove()),
-    );
-    overlay.insert(entry);
+    playPortal(context, origin: origin, from: size, go: () => router.go('/assistant'));
     // Back on Home later, it is waiting again.
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     if (!mounted) return;
@@ -303,11 +298,44 @@ class _TailPainter extends CustomPainter {
   bool shouldRepaint(_) => false;
 }
 
+/// Plays the jump into FMD AI from [origin] (the mascot, or a question chip) and runs [go] when the screen is covered.
+void playPortal(
+  BuildContext context, {
+  required Offset origin,
+  required Size from,
+  required VoidCallback go,
+  String subtitle = 'Ask me anything about your smile',
+}) {
+  final overlay = Overlay.of(context, rootOverlay: true);
+  late OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _Portal(
+      origin: origin,
+      from: from,
+      subtitle: subtitle,
+      onMid: () {
+        // The portal is the transition: the tab underneath changes without its own slide.
+        TabSlide.skipNext = true;
+        go();
+      },
+      onDone: () => entry.remove(),
+    ),
+  );
+  overlay.insert(entry);
+}
+
 /// The jump into FMD AI: colour grows from the mascot, the mascot flies to the middle, then it all melts into the page.
 class _Portal extends StatefulWidget {
-  const _Portal({required this.origin, required this.from, required this.onMid, required this.onDone});
+  const _Portal({
+    required this.origin,
+    required this.from,
+    required this.subtitle,
+    required this.onMid,
+    required this.onDone,
+  });
   final Offset origin;
   final Size from;
+  final String subtitle;
   final VoidCallback onMid, onDone;
   @override
   State<_Portal> createState() => _PortalState();
@@ -395,7 +423,7 @@ class _PortalState extends State<_Portal> with SingleTickerProviderStateMixin {
                     opacity: hello,
                     child: Transform.translate(
                       offset: Offset(0, (1 - hello) * 16),
-                      child: const Column(
+                      child: Column(
                         children: [
                           Text(
                             'FMD AI',
@@ -410,7 +438,9 @@ class _PortalState extends State<_Portal> with SingleTickerProviderStateMixin {
                           ),
                           SizedBox(height: 6),
                           Text(
-                            'Ask me anything about your smile',
+                            widget.subtitle,
+                            textAlign: TextAlign.center,
+                            maxLines: 3,
                             style: TextStyle(
                               fontFamily: T.font,
                               color: Colors.white70,

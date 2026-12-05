@@ -37,6 +37,7 @@ import '../features/records/ui/records_screen.dart';
 import '../features/invite/ui/invite_screen.dart';
 import '../features/verification/ui/verification_screen.dart';
 import '../shells/dock.dart';
+import '../shells/tab_slider.dart';
 import 'config.dart';
 import 'splash.dart';
 
@@ -149,7 +150,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/jobs/employers/:id', pageBuilder: (_, s) => jobPage(s, EmployerScreen(s.pathParameters['id']!))),
       GoRoute(path: '/jobs/:id', pageBuilder: (_, s) => jobPage(s, JobScreen(s.pathParameters['id']!))),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: (context, shell, children) => Consumer(
+          builder: (context, ref, _) => TabSlider(
+            current: shell.currentIndex,
+            order: [for (final t in dockTabsFor(ref.watch(sessionProvider).value, demo: Config.demo)) t.branch],
+            children: children,
+          ),
+        ),
         builder: (context, state, shell) => Consumer(
           builder: (context, ref, _) => DockScaffold(
             shell: shell,
