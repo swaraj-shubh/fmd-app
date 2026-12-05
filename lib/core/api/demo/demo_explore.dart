@@ -288,28 +288,82 @@ extension DemoExplore on DemoBackend {
   _Res _assistantRoutes(String m, List<String> seg, J b, J me) {
     final uid = me['id'] as String;
     final all = ((_social['ai'] as J)[uid] ??= <dynamic>[]) as List<dynamic>;
-    if (m == 'GET' && seg.length == 1 && seg[0] == 'conversations') return _Res(200, all.reversed.toList());
+    if (seg.firstOrNull == 'tools') return _toolRoutes(m, seg.skip(1).toList(), b, uid);
+    final prefs = (_social['ai_prefs'] ??= <String, dynamic>{}) as J;
+    bool historyOn() => (prefs[uid] as bool?) ?? true; // "Save my FMD AI conversations"; on for demo accounts
+
+    if (m == 'GET' && seg.length == 1 && seg[0] == 'conversations') {
+      if (!historyOn()) return _Res(200, <dynamic>[]);
+      return _Res(200, objs(all)..sort((a, b) => '${b['updated_at']}'.compareTo('${a['updated_at']}')));
+    }
     if (m == 'DELETE' && seg.firstOrNull == 'conversations') {
       all.removeWhere((c) => seg.length == 1 || (c as Map)['id'] == seg[1]);
       return _Res(204);
     }
+    if (seg.length == 1 && seg[0] == 'history' && (m == 'GET' || m == 'PUT')) {
+      if (m == 'PUT') prefs[uid] = b['on'] == true;
+      return _Res(200, {'on': historyOn()});
+    }
+    if (m == 'POST' && seg.length == 1 && seg[0] == 'feedback') {
+      for (final c in objs(all).where((c) => c['id'] == b['conversation_id'])) {
+        for (final msg in objs(c['messages']).where((x) => x['id'] == b['message_id'])) {
+          msg['helpful'] = b['helpful'] as bool?;
+        }
+      }
+      return _Res(204);
+    }
     if (m == 'POST' && seg.length == 1 && seg[0] == 'messages') {
       final text = '${b['text'] ?? ''}'.trim();
-      if (text.isEmpty || text.length > 1000) _invalid('Write up to 1000 characters');
-      var c = objs(all).where((c) => c['id'] == b['conversation_id']).firstOrNull;
-      if (c == null) {
-        c = <String, dynamic>{
-          'id': _id('ai'),
-          'title': text.length > 40 ? '${text.substring(0, 40)}…' : text,
-          'messages': <dynamic>[],
-        };
-        all.add(c);
-        if (all.length > 20) all.removeAt(0);
+      final files = objs(b['attachments']);
+      if (text.isEmpty && files.isEmpty) _invalid('Type a question, or attach a file.');
+      if (text.length > 2000) _invalid('Write up to 2000 characters');
+      for (final f in files) {
+        if (!const ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].contains(f['type'])) {
+          _invalid('Attach a PDF, JPG, PNG or WebP.');
+        }
+        if (((f['size'] as num?) ?? 0) > 20 * 1024 * 1024) _invalid('Attach a file under 20 MB.');
       }
-      (c['messages'] as List)
-        ..add(<String, dynamic>{'role': 'user', 'text': text})
-        ..add(assistantReply(text));
-      return _Res(200, c);
+      final now = DateTime.now().toUtc().toIso8601String();
+      final user = <String, dynamic>{
+        'id': _id('m'),
+        'role': 'user',
+        'text': text,
+        'at': now,
+        if (files.isNotEmpty) 'attachments': files,
+      };
+      final reply = <String, dynamic>{
+        ...assistantReply(
+          text.isEmpty ? 'about this file' : text,
+          lang: '${b['language'] ?? 'en'}',
+          attachments: files,
+        ),
+        'id': _id('m'),
+        'at': now,
+        'helpful': null,
+      };
+      final stored = historyOn();
+      var c = objs(all).where((c) => c['id'] == b['conversation_id']).firstOrNull;
+      final title = (text.isEmpty ? '${files[0]['name']}' : text);
+      if (stored) {
+        if (c == null) {
+          c = <String, dynamic>{
+            'id': _id('c'),
+            'title': title.length > 60 ? title.substring(0, 60) : title,
+            'messages': <dynamic>[],
+          };
+          all.add(c);
+          if (all.length > 20) all.removeAt(0);
+        }
+        (c['messages'] as List).addAll([user, reply]);
+        c['updated_at'] = now;
+      }
+      return _Res(200, {
+        'conversation_id': c?['id'] ?? b['conversation_id'] ?? _id('c'),
+        'title': c?['title'] ?? title,
+        'stored': stored,
+        'user': user,
+        'reply': reply,
+      });
     }
     _notFound('Not Found');
   }

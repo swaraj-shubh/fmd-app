@@ -7,6 +7,7 @@ import '../features/account/ui/account_screen.dart';
 import '../features/account/ui/me_profile_screen.dart';
 import '../features/account/ui/edit_details_screen.dart';
 import '../features/assistant/assistant_screen.dart';
+import '../features/assistant/tools_screens.dart';
 import '../features/auth/ui/auth_screens.dart';
 import '../features/booking/ui/appointments_screen.dart';
 import '../features/booking/ui/book_screen.dart';
@@ -132,6 +133,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Pushed over the shells (no dock).
       r('/book/:id', (s) => BookScreen(s.pathParameters['id']!, rescheduleId: s.uri.queryParameters['appt'])),
       r('/account/edit', (_) => const EditDetailsScreen()),
+      r('/assistant/tools/:tool', (s) => ToolScreen(s.pathParameters['tool']!)),
       r('/account/settings', (s) => AccountSettingsScreen(tab: s.uri.queryParameters['tab'])),
       r('/dentist/join', (_) => const BecomeDentistScreen()),
       r('/profile/registration', (_) => const RegistrationScreen()),

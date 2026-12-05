@@ -164,3 +164,21 @@ Where the demo is simpler than the backend, so check these against the real one:
   height. Used for the profile tabs, Posts | Reels, and Settings (Account | Security).
 - `Segmented` pills (all screens): the highlight slides between options.
 - "Reduce motion" swaps instantly.
+
+## FMD AI, ported from the website (assistant page)
+
+- **Live mascot**: the website's four WebM clips (`assets/video/assistant-{idle,listening,thinking,explaining}.webm`)
+  play through `video_player` and crossfade by mood: idle, listening (you're typing), thinking (answer on its way),
+  explaining (answer typing out). Only the current mood plays, and it pauses when the tab is off-screen. Android's
+  player drops the alpha channel, so a colour-matrix cutout turns the black background transparent. Reduced motion
+  shows the still image.
+- **Chat**: new-chat greeting, the question typed in at the website's pace, thinking dots (min 1.8 s), the answer typed
+  out with a caret, pieces rising out of blur, urgent red card with Call 112, "Educational guidance, not a diagnosis",
+  action buttons, copy / helpful / not helpful. Languages en/hi/te/kn/ta (the demo answers in English and says so).
+  Attach up to 3 images (PDF and mic input are left out: need extra plugins and permissions).
+- **Drawer** (the website's sidebar): new chat, search, the four tools, saved chats with delete / delete all,
+  "Save my chats" switch (history is stored only when on), your account.
+- **Tools** (`/assistant/tools/:tool`): treatment budget (estimate, copy as CSV), insurance explainer (claim checklist,
+  policy terms), reminders (yours; FMD doesn't monitor), dental history (kept only if you choose; delete removes it all).
+  Demo-only data kept per account in the demo backend; the website keeps these in the browser.
+- Left out: the website's desktop rail, voice input, PDF attachments.

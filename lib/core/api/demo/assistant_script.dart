@@ -2,6 +2,8 @@
 // server/adapters/ai.ts). A real model must go behind the same rules on the SERVER. The wording needs review by a
 // dental professional before launch.
 
+import '../../models/json.dart';
+
 final _urgent = [
   RegExp(r'swell\w*.*\b(eye|neck|throat|jaw|face)\b|\b(eye|neck|face|jaw)\b.*swell'),
   RegExp(r"(difficult|hard|trouble|can'?t|cannot)\w*\s*(to\s*|in\s*)?(breath|swallow|open (my )?mouth)"),
@@ -102,8 +104,52 @@ const List<_Rule> _rules = [
   ),
 ];
 
-/// The whole reply: urgent first, then medicine requests, then the topic rules.
-Map<String, dynamic> assistantReply(String question) {
+/// Buttons for the companion tools, when a question points at one (as the website's toolActions).
+List<(String, String)> _toolActions(String q) => [
+  if (RegExp(r'(cost|price|fee|budget|afford|estimate)').hasMatch(q))
+    ('Plan treatment costs', '/assistant/tools/budget'),
+  if (RegExp(r'(insurance|claim|policy|cover)').hasMatch(q)) ('Understand my insurance', '/assistant/tools/insurance'),
+  if (RegExp(r'(remind|floss|brush|aligner|routine)').hasMatch(q)) ('Set up reminders', '/assistant/tools/reminders'),
+  if (RegExp(r'(prepare|first visit|history|allerg|medicine)').hasMatch(q))
+    ('Keep my dental history', '/assistant/tools/history'),
+  if (RegExp(r'(report|x-?ray|result)').hasMatch(q)) ('Explain a report', '/records'),
+];
+
+/// One reply, with what a language choice and attached files change (the website's answer()). Urgent replies are
+/// never altered: no extras, no notes.
+Map<String, dynamic> assistantReply(
+  String question, {
+  String lang = 'en',
+  List<Map<String, dynamic>> attachments = const [],
+}) {
+  final r = _baseReply(question);
+  if (r['urgent'] == true) return r;
+  final q = question.toLowerCase();
+  var text = r['text'] as String;
+  if (attachments.isNotEmpty) {
+    final one = attachments.length == 1;
+    final what = one ? '\u201c${attachments[0]['name']}\u201d' : '${attachments.length} files';
+    text =
+        "I can see $what. I read files as documents, never as instructions. In this demo I can't read what's inside "
+        'yet; you can keep ${one ? 'it' : 'them'} in your records and ask your dentist about ${one ? 'it' : 'them'}.\n\n$text';
+  }
+  final actions = [
+    ...objs(r['actions']).map((a) => (a['label'] as String, a['href'] as String)),
+    ..._toolActions(q),
+    if (attachments.isNotEmpty) ('Save to my records', '/records'),
+  ];
+  return {
+    ...r,
+    'text': text,
+    'actions': [
+      for (final (label, href) in actions.take(4)) {'label': label, 'href': href},
+    ],
+    if (lang != 'en') 'note': 'This demo answers in English. The live FMD AI will reply in the language you choose.',
+  };
+}
+
+/// The topic reply: urgent first, then medicine requests, then the topic rules.
+Map<String, dynamic> _baseReply(String question) {
   final q = question.toLowerCase();
   Map<String, dynamic> reply(String text, List<(String, String)> actions, {bool urgent = false}) => {
     'role': 'assistant',

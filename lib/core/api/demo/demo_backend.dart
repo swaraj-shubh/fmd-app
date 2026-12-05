@@ -20,6 +20,7 @@ part 'demo_clinic_ops.dart';
 part 'demo_explore.dart';
 part 'demo_notifications.dart';
 part 'demo_records.dart';
+part 'demo_tools.dart';
 
 /// The demo's answer: status, JSON body (or raw bytes), cookies to set.
 class _Res {

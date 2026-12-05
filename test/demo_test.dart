@@ -15,6 +15,7 @@ import 'package:fmd_app/core/reference.dart';
 import 'package:fmd_app/core/rules/rules.dart' as rules;
 import 'package:fmd_app/core/state.dart';
 import 'package:fmd_app/features/account/data/account_repository.dart';
+import 'package:fmd_app/features/assistant/assistant_repository.dart';
 import 'package:fmd_app/features/auth/data/auth_repository.dart';
 import 'package:fmd_app/features/booking/data/booking_repository.dart';
 import 'package:fmd_app/features/clinic/data/clinic_repository.dart';
@@ -512,6 +513,73 @@ void main() {
     }
   });
 
+  test('FMD AI chats and tools: history is opt-in, tools are yours, validation matches the website', () async {
+    final c = await newApp();
+    await signIn(c, '9000000001');
+    final explore = c.read(exploreRepoProvider);
+    final repo = c.read(assistantRepoProvider);
+    final tools = c.read(toolsRepoProvider);
+
+    final r = await explore.ask('My tooth hurts when I drink cold water and it costs a lot', null);
+    expect(r['stored'], isTrue);
+    expect(objs(await c.read(conversationsProvider.future)), hasLength(1));
+    await expectLater(explore.ask('', null), throwsA(isA<ApiError>()));
+
+    await repo.setHistory(false);
+    expect(await c.read(aiHistoryProvider.future), isFalse);
+    expect((await explore.ask('Is a first visit painful?', null))['stored'], isFalse);
+    expect(objs(await c.read(conversationsProvider.future)), isEmpty);
+    await repo.setHistory(true);
+    await repo.deleteAll();
+
+    // Budget: saved per account; a bad line is refused.
+    await expectLater(
+      tools.saveBudget({
+        'lines': [
+          {'label': '', 'amount': 5, 'qty': 1},
+        ],
+        'discount': 0,
+        'insurance': 0,
+      }),
+      throwsA(isA<ApiError>()),
+    );
+    await tools.saveBudget({
+      'lines': [
+        {'label': 'Filling', 'amount': 1500, 'qty': 2},
+      ],
+      'discount': 0,
+      'insurance': 0,
+    });
+    expect(objs((await tools.budget())['lines']), hasLength(1));
+
+    // Checklist ticks persist.
+    await tools.saveChecklist([true, false, false, false, false, false]);
+    expect((await tools.checklist()).first, isTrue);
+
+    // Reminders: add, switch off, delete; bad input is refused.
+    await expectLater(tools.addReminder({'title': '', 'every': 'day', 'time': '21:30'}), throwsA(isA<ApiError>()));
+    final list = await tools.addReminder({'title': 'Brush', 'every': 'day', 'days': 1, 'time': '21:30'});
+    expect(list, hasLength(1));
+    expect((await tools.setReminder(list.first['id'] as String, false)).first['on'], isFalse);
+    expect(await tools.deleteReminder(list.first['id'] as String), isEmpty);
+
+    // History: starts empty, keeps what you save, deleting removes all of it; another account never sees it.
+    expect(await tools.history(), isNull);
+    await tools.saveHistory({
+      'treatments': [],
+      'allergies': 'Latex',
+      'medicines': '',
+      'conditions': [],
+      'preferences': '',
+    });
+    expect((await tools.history())?['allergies'], 'Latex');
+    final other = await newApp(backend: null);
+    await signIn(other, '9000000002');
+    expect(await other.read(toolsRepoProvider).history(), isNull);
+    await tools.deleteHistory();
+    expect(await tools.history(), isNull);
+  });
+
   test('explore and chats (Phase 6): only verified people post; browse without an account', () async {
     final backend = DemoBackend(data, await DemoDb.open(data), latency: Duration.zero);
     final visitor = await newApp(backend: backend);
@@ -560,7 +628,8 @@ void main() {
     expect(objs(chat['messages']).length, 4);
     await expectLater(dentist.read(apiProvider).get<J>('/me/chats/chat-smile'), says('Chat not found'));
     final ai = await repo.ask('my gums bleed', null);
-    expect(objs(ai['messages']).last['role'], 'assistant');
+    expect((ai['reply'] as J)['role'], 'assistant');
+    expect(ai['stored'], isTrue);
   });
 
   test('phases 7 and 8: jobs, memberships, billing, reports, suppliers, Scholar', () async {

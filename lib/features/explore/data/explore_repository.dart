@@ -113,8 +113,18 @@ class ExploreRepository {
       ..invalidate(chatsProvider);
   }
 
-  Future<J> ask(String text, String? conversation) =>
-      _ref.read(apiProvider).post<J>('/assistant/messages', {'text': text, 'conversation_id': conversation});
+  /// POST /assistant/messages → {conversation_id, title, stored, user, reply}. Nothing is kept unless "Save my chats" is on.
+  Future<J> ask(
+    String text,
+    String? conversation, {
+    String language = 'en',
+    List<Map<String, dynamic>> attachments = const [],
+  }) => _ref.read(apiProvider).post<J>('/assistant/messages', {
+    'text': text,
+    'conversation_id': conversation,
+    'language': language,
+    if (attachments.isNotEmpty) 'attachments': attachments,
+  });
 }
 
 /// A question handed to FMD AI from elsewhere ("Ask FMD AI" on a post).
