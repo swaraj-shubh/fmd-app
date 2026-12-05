@@ -5,35 +5,112 @@
    "handle": "dr.anjali",
    "name": "Dr. Anjali Menon",
    "line": "Orthodontist · Koramangala",
-   "book": "FMD-D-14747285"
+   "book": "FMD-D-14747285",
+   "photo": "asset:data/photos/deepa-krishnan.jpg"
   },
   {
    "id": "c-paed",
    "handle": "dr.meera",
    "name": "Dr. Meera Iyer",
    "line": "Paediatric dentist · Indiranagar",
-   "book": "FMD-D-12728949"
+   "book": "FMD-D-12728949",
+   "photo": "asset:data/photos/ananya-gupta.jpg"
   },
   {
    "id": "c-perio",
    "handle": "dr.nazia",
    "name": "Dr. Nazia Khan",
    "line": "Periodontist · RT Nagar",
-   "book": "FMD-D-31615767"
+   "book": "FMD-D-31615767",
+   "photo": "asset:data/photos/deepa-krishnan.jpg"
   },
   {
    "id": "c-smile",
    "handle": "smilestudio",
    "name": "Smile Studio Dental",
    "line": "Clinic · Indiranagar",
-   "book": "FMD-D-52088433"
+   "book": "FMD-D-52088433",
+   "photo": null
   },
   {
    "id": "c-student",
    "handle": "rhea.bds",
    "name": "Rhea Kapoor",
    "line": "Dental student · Manipal",
-   "book": null
+   "book": null,
+   "photo": null
+  },
+  {
+   "id": "c-implant",
+   "handle": "dr.sanjay",
+   "name": "Dr. Sanjay Gupta",
+   "line": "Oral surgeon & implantologist · Jayanagar",
+   "book": "FMD-D-25349597",
+   "photo": "asset:data/photos/arjun-desai.jpg"
+  },
+  {
+   "id": "c-endo",
+   "handle": "dr.saikrishna",
+   "name": "Dr. Sai Krishna Reddy",
+   "line": "Endodontist · Whitefield",
+   "book": "FMD-D-98117221",
+   "photo": "asset:data/photos/imran-sheikh.jpg"
+  },
+  {
+   "id": "c-prostho",
+   "handle": "dr.arvind",
+   "name": "Dr. Arvind Subramanian",
+   "line": "Prosthodontist · Malleshwaram",
+   "book": "FMD-D-14749260",
+   "photo": "asset:data/photos/arjun-desai.jpg"
+  },
+  {
+   "id": "c-cosmetic",
+   "handle": "dr.deepa",
+   "name": "Dr. Deepa Shetty",
+   "line": "Cosmetic dentist · HSR Layout",
+   "book": "FMD-D-65727627",
+   "photo": "asset:data/photos/aditi-sharma.jpg"
+  },
+  {
+   "id": "c-gums",
+   "handle": "dr.thomas",
+   "name": "Dr. Thomas Varghese",
+   "line": "Periodontist · Koramangala",
+   "book": "FMD-D-79635325",
+   "photo": "asset:data/photos/arjun-desai.jpg"
+  },
+  {
+   "id": "c-kids",
+   "handle": "dr.ritu",
+   "name": "Dr. Ritu Singh",
+   "line": "Paediatric dentist · Jayanagar",
+   "book": "FMD-D-50414726",
+   "photo": "asset:data/photos/aditi-sharma.jpg"
+  },
+  {
+   "id": "c-radio",
+   "handle": "dr.srividya",
+   "name": "Dr. Srividya Raman",
+   "line": "Oral radiologist · Basavanagudi",
+   "book": "FMD-D-36502321",
+   "photo": "asset:data/photos/priyanka-shah.jpg"
+  },
+  {
+   "id": "c-gp",
+   "handle": "dr.sneha",
+   "name": "Dr. Sneha Patil",
+   "line": "General dentist · HSR Layout",
+   "book": "FMD-D-11434160",
+   "photo": "asset:data/photos/aditi-sharma.jpg"
+  },
+  {
+   "id": "demo-dentist",
+   "handle": "dr.karthik",
+   "name": "Dr. Karthik Iyer",
+   "line": "General dentist · Indiranagar",
+   "book": "FMD-D-41002171",
+   "photo": null
   }
  ],
  "posts": [
@@ -41,9 +118,9 @@
    "id": "post1",
    "creator_id": "c-ortho",
    "images": [
-    "smile-1",
-    "teeth-closeup",
-    "smile-3"
+    "aligners-pair",
+    "smile-girl",
+    "braces-side"
    ],
    "caption": "Crowded lower teeth, no extractions, no brackets. Nine months of clear aligners and a patient who wore them every single day. Shared with permission.",
    "tags": [
@@ -68,7 +145,7 @@
    "id": "post2",
    "creator_id": "c-paed",
    "images": [
-    "kid-checkup"
+    "kids-visit"
    ],
    "caption": "A first visit around the first tooth or first birthday helps children get comfortable early. It is mostly a gentle look and a chance for parents to ask questions.",
    "tags": [
@@ -89,7 +166,7 @@
    "id": "post3",
    "creator_id": "c-perio",
    "images": [
-    "toothbrush"
+    "floss-red"
    ],
    "caption": "Saving this for everyone who asks me whether flossing is really necessary. Bleeding gums often get better with gentler, more thorough cleaning, but mention them at your next check-up.",
    "tags": [
@@ -105,8 +182,8 @@
    "id": "post4",
    "creator_id": "c-smile",
    "images": [
-    "lab-desk",
-    "implant-surgery"
+    "tools-set",
+    "tray-setup"
    ],
    "caption": "Every instrument is cleaned, sealed and sterilised here. Swipe for the room.",
    "tags": [
@@ -122,7 +199,7 @@
    "id": "post5",
    "creator_id": "c-perio",
    "images": [
-    "xray-implant"
+    "fullarch-xray"
    ],
    "caption": "An implant needs the same care as a natural tooth: cleaning around it every day and a yearly check of the gum and bone. The X-ray is how we see the bone.",
    "tags": [
@@ -137,7 +214,7 @@
    "id": "post6",
    "creator_id": "c-student",
    "images": [
-    "students-group"
+    "student-kid"
    ],
    "caption": "Last day of clinical postings before exams. Proud of this lot. Juniors: it gets better, I promise.",
    "tags": [
@@ -148,6 +225,453 @@
    "hours_ago": 26,
    "label": null,
    "comments": []
+  },
+  {
+   "id": "n1",
+   "creator_id": "c-implant",
+   "images": [
+    "implant-crowns",
+    "implant-parts"
+   ],
+   "caption": "Three implants, three crowns. A titanium post fuses with the jaw over three to four months, then the crown is fitted on top. Swipe for the parts and a full-arch X-ray.",
+   "tags": [
+    "implants",
+    "implantdentistry"
+   ],
+   "likes": 2140,
+   "hours_ago": 1,
+   "label": "Implant crowns",
+   "comments": [
+    {
+     "name": "Ravi",
+     "text": "Does the surgery hurt?"
+    },
+    {
+     "name": "Sunita",
+     "text": "Super clear explanation, thank you."
+    }
+   ]
+  },
+  {
+   "id": "n2",
+   "creator_id": "c-endo",
+   "images": [
+    "rct-dam",
+    "rct-access",
+    "rct-canals"
+   ],
+   "caption": "Rubber dam on, access cavity open, canals mapped. This is what a root canal actually looks like: one or two visits, and you are numb throughout.",
+   "tags": [
+    "rootcanal",
+    "endodontics"
+   ],
+   "likes": 1873,
+   "hours_ago": 4,
+   "label": "Root canal · step by step",
+   "comments": [
+    {
+     "name": "Arjun",
+     "text": "Wish I had seen this before mine!"
+    },
+    {
+     "name": "Divya",
+     "text": "Is a crown always needed after?"
+    }
+   ]
+  },
+  {
+   "id": "n3",
+   "creator_id": "demo-dentist",
+   "images": [
+    "clinic-room",
+    "tray-setup",
+    "hyg-clinician"
+   ],
+   "caption": "Morning set-up at our Indiranagar clinic: instruments sealed and sterilised, chair wiped down, X-ray ready. Same routine before every single patient.",
+   "tags": [
+    "cliniclife",
+    "sterilisation"
+   ],
+   "likes": 342,
+   "hours_ago": 3,
+   "label": null,
+   "comments": [
+    {
+     "name": "Meera",
+     "text": "Love the transparency."
+    }
+   ]
+  },
+  {
+   "id": "n4",
+   "creator_id": "c-cosmetic",
+   "images": [
+    "whitening-tray",
+    "shade-guide",
+    "whitening-kit"
+   ],
+   "caption": "Whitening works best when your dentist checks your gums and enamel first. Shade guide, custom-fitted trays and a supervised gel. Sensitivity settles in a day or two.",
+   "tags": [
+    "whitening",
+    "cosmeticdentistry"
+   ],
+   "likes": 1520,
+   "hours_ago": 6,
+   "label": "Safe whitening",
+   "comments": [
+    {
+     "name": "Kavya",
+     "text": "How long does it last?"
+    },
+    {
+     "name": "Imran",
+     "text": "Is it safe for sensitive teeth?"
+    }
+   ]
+  },
+  {
+   "id": "n5",
+   "creator_id": "c-gums",
+   "images": [
+    "gum-healthy",
+    "gingivitis",
+    "gum-inflamed"
+   ],
+   "caption": "Left: healthy pink gums. Middle: early gingivitis, swollen red margins. Right: advanced inflammation. Gingivitis is fully reversible with proper cleaning. Do not wait for the pain.",
+   "tags": [
+    "gumhealth",
+    "gingivitis"
+   ],
+   "likes": 1311,
+   "hours_ago": 7,
+   "label": "Gums · healthy to inflamed",
+   "comments": [
+    {
+     "name": "Nisha",
+     "text": "My gums bleed when I brush. Should I worry?"
+    },
+    {
+     "name": "Rohit",
+     "text": "Booking a cleaning now."
+    }
+   ]
+  },
+  {
+   "id": "n6",
+   "creator_id": "c-kids",
+   "images": [
+    "kids-exam",
+    "kids-chair",
+    "smile-child"
+   ],
+   "caption": "Tell, show, do. We let children touch the mirror and hear the polisher before anything goes in their mouth. Parents: your calm is the best anaesthetic.",
+   "tags": [
+    "kidsteeth",
+    "firstvisit"
+   ],
+   "likes": 980,
+   "hours_ago": 8,
+   "label": null,
+   "comments": [
+    {
+     "name": "Priya",
+     "text": "Booking one for my daughter."
+    },
+    {
+     "name": "Anita",
+     "text": "Wish my dentist did this."
+    }
+   ]
+  },
+  {
+   "id": "n7",
+   "creator_id": "c-radio",
+   "images": [
+    "opg-adult",
+    "opg-child",
+    "cbct"
+   ],
+   "caption": "An OPG shows every tooth, both jaws and the sinuses in one image, in under twenty seconds. The child's scan shows the adult teeth waiting under the milk teeth. The last photo is the machine itself.",
+   "tags": [
+    "xray",
+    "opg"
+   ],
+   "likes": 760,
+   "hours_ago": 11,
+   "label": "Panoramic X-ray",
+   "comments": [
+    {
+     "name": "Sameer",
+     "text": "How much radiation is that?"
+    }
+   ]
+  },
+  {
+   "id": "n8",
+   "creator_id": "c-ortho",
+   "images": [
+    "palatal-arch",
+    "braces-side",
+    "aligners-pair"
+   ],
+   "caption": "Clear aligners, fixed braces or a palatal expander? Each solves a different problem. A scan and a conversation come before any choice.",
+   "tags": [
+    "aligners",
+    "orthodontics"
+   ],
+   "likes": 1655,
+   "hours_ago": 14,
+   "label": "Straightening options",
+   "comments": [
+    {
+     "name": "Tanvi",
+     "text": "Which one is faster?"
+    },
+    {
+     "name": "Dev",
+     "text": "Great comparison!"
+    }
+   ]
+  },
+  {
+   "id": "n9",
+   "creator_id": "demo-dentist",
+   "images": [
+    "brush-close",
+    "brush-kid",
+    "brush-trio"
+   ],
+   "caption": "Soft bristles, pea-sized paste, two minutes, twice a day. Hold the brush at 45 degrees to the gum and replace it every three months.",
+   "tags": [
+    "brushing",
+    "kidsteeth"
+   ],
+   "likes": 612,
+   "hours_ago": 30,
+   "label": null,
+   "comments": [
+    {
+     "name": "Lakshmi",
+     "text": "Needed this reminder."
+    }
+   ]
+  },
+  {
+   "id": "n10",
+   "creator_id": "c-gp",
+   "images": [
+    "toothpaste",
+    "brush-trio"
+   ],
+   "caption": "Brush twice, floss once. Flossing reaches the 35 percent of tooth surface a brush cannot touch. Start gently and it stops bleeding in about a week.",
+   "tags": [
+    "flossing",
+    "brushing"
+   ],
+   "likes": 505,
+   "hours_ago": 16,
+   "label": null,
+   "comments": []
+  },
+  {
+   "id": "n11",
+   "creator_id": "c-prostho",
+   "images": [
+    "lab-model",
+    "lab-aligner",
+    "lab-bench"
+   ],
+   "caption": "Behind every crown is a lab technician who builds it by hand from a mould of your teeth. These are the people who make a fit feel natural.",
+   "tags": [
+    "crowns",
+    "cliniclife"
+   ],
+   "likes": 430,
+   "hours_ago": 19,
+   "label": "Behind the scenes",
+   "comments": [
+    {
+     "name": "Neel",
+     "text": "Never thought about the lab side."
+    }
+   ]
+  },
+  {
+   "id": "n12",
+   "creator_id": "c-implant",
+   "images": [
+    "implant-overdenture"
+   ],
+   "caption": "An implant-retained overdenture: four implants hold the denture firmly so it does not slip when you eat or speak. A big upgrade for patients who struggled with loose dentures.",
+   "tags": [
+    "implants",
+    "dentures"
+   ],
+   "likes": 890,
+   "hours_ago": 40,
+   "label": "Overdenture",
+   "comments": []
+  },
+  {
+   "id": "n13",
+   "creator_id": "c-endo",
+   "images": [
+    "rct-xray"
+   ],
+   "caption": "Post-treatment X-ray: canal filled right up to the apex, no gaps. This is how we know the root canal is complete before the crown.",
+   "tags": [
+    "rootcanal"
+   ],
+   "likes": 640,
+   "hours_ago": 50,
+   "label": null,
+   "comments": [
+    {
+     "name": "Faisal",
+     "text": "Clear to read even for a patient!"
+    }
+   ]
+  },
+  {
+   "id": "n14",
+   "creator_id": "c-student",
+   "images": [
+    "student-clinic",
+    "student-kid"
+   ],
+   "caption": "First supervised patients in our clinical posting. Nervous, but the child patient was braver than all of us. Dental students: it does get easier.",
+   "tags": [
+    "dentalstudent",
+    "bds"
+   ],
+   "likes": 390,
+   "hours_ago": 22,
+   "label": null,
+   "comments": [
+    {
+     "name": "Dr. Menon",
+     "text": "Proud of you, Rhea."
+    }
+   ]
+  },
+  {
+   "id": "n15",
+   "creator_id": "c-student",
+   "images": [
+    "hyg-loupes"
+   ],
+   "caption": "Loupes changed how I see everything. Saving up for my own pair. Anyone have tips on which magnification to start with?",
+   "tags": [
+    "dentalstudent",
+    "bds"
+   ],
+   "likes": 212,
+   "hours_ago": 48,
+   "label": null,
+   "comments": [
+    {
+     "name": "Karan",
+     "text": "2.5x is a good start."
+    }
+   ]
+  },
+  {
+   "id": "n16",
+   "creator_id": "c-kids",
+   "images": [
+    "smile-girl"
+   ],
+   "caption": "A sticker chart for brushing worked better than any lecture. Seven days, seven stickers, one very proud smile.",
+   "tags": [
+    "kidsteeth",
+    "brushing"
+   ],
+   "likes": 720,
+   "hours_ago": 60,
+   "label": null,
+   "comments": [
+    {
+     "name": "Mamta",
+     "text": "Trying this tonight!"
+    }
+   ]
+  },
+  {
+   "id": "n17",
+   "creator_id": "c-perio",
+   "images": [
+    "gum-inflamed",
+    "brush-trio"
+   ],
+   "caption": "A soft brush and the right technique matter more than pressure. Hard scrubbing wears gums away. If gums bleed for more than two weeks, get them checked.",
+   "tags": [
+    "gumhealth",
+    "brushing"
+   ],
+   "likes": 530,
+   "hours_ago": 70,
+   "label": null,
+   "comments": []
+  },
+  {
+   "id": "n18",
+   "creator_id": "c-prostho",
+   "images": [
+    "crown-teeth",
+    "crown-model"
+   ],
+   "caption": "Crowns come in ceramic, zirconia and metal-ceramic. Which one is right depends on where the tooth sits and how you bite, not on price alone.",
+   "tags": [
+    "crowns",
+    "prosthodontics"
+   ],
+   "likes": 455,
+   "hours_ago": 80,
+   "label": "Types of crowns",
+   "comments": [
+    {
+     "name": "Gita",
+     "text": "Which lasts longest?"
+    }
+   ]
+  },
+  {
+   "id": "n19",
+   "creator_id": "c-smile",
+   "images": [
+    "clinic-colour",
+    "hyg-loupes"
+   ],
+   "caption": "Chairside is ready and every tray is counted. Calm room, clean instruments, no surprises. Walk-ins welcome on Saturdays.",
+   "tags": [
+    "cliniclife",
+    "sterilisation"
+   ],
+   "likes": 268,
+   "hours_ago": 90,
+   "label": null,
+   "comments": []
+  },
+  {
+   "id": "n20",
+   "creator_id": "demo-dentist",
+   "images": [
+    "kids-visit"
+   ],
+   "caption": "Volunteering at a community dental camp this weekend. Checked about eighty children; most needed only advice and a brushing demo.",
+   "tags": [
+    "cliniclife",
+    "kidsteeth"
+   ],
+   "likes": 488,
+   "hours_ago": 110,
+   "label": "Dental camp",
+   "comments": [
+    {
+     "name": "Anand",
+     "text": "Wonderful work, doctor."
+    }
+   ]
   }
  ],
  "topics": [
@@ -180,47 +704,199 @@
    "title": "Clinic life",
    "line": "What happens behind the scenes",
    "tag": "cliniclife"
+  },
+  {
+   "title": "Teeth whitening",
+   "line": "What works, what is safe",
+   "tag": "whitening"
+  },
+  {
+   "title": "Crowns & dentures",
+   "line": "Caps, bridges and replacing teeth",
+   "tag": "crowns"
+  },
+  {
+   "title": "X-rays",
+   "line": "OPG, IOPA and what they show",
+   "tag": "xray"
+  },
+  {
+   "title": "Brushing & flossing",
+   "line": "Habits that keep teeth for life",
+   "tag": "brushing"
   }
  ],
  "moments": [
   {
    "creator_id": "c-ortho",
-   "image": "smile-1",
+   "image": "smile-girl",
    "caption": "Retainer check day. Nine months well spent.",
    "hours_ago": 2
   },
   {
    "creator_id": "c-ortho",
-   "image": "teeth-closeup",
+   "image": "braces-side",
    "caption": "The detail we look for at every check.",
    "hours_ago": 1
   },
   {
    "creator_id": "c-smile",
-   "image": "lab-desk",
+   "image": "clinic-room",
    "caption": "Same-day slots open this Saturday.",
    "hours_ago": 4
   },
   {
    "creator_id": "c-perio",
-   "image": "implant-surgery",
+   "image": "cbct",
    "caption": "Implant day: planned in 3D before we begin.",
    "hours_ago": 5
   },
   {
    "creator_id": "c-paed",
-   "image": "kid-checkup",
+   "image": "kids-visit",
    "caption": "First visit done. Brave as anything.",
    "hours_ago": 7
   },
   {
    "creator_id": "c-student",
-   "image": "students-group",
+   "image": "student-clinic",
    "caption": "Last day of postings!",
    "hours_ago": 9
+  },
+  {
+   "creator_id": "c-implant",
+   "image": "implant-crowns",
+   "caption": "Case of the day.",
+   "hours_ago": 1
+  },
+  {
+   "creator_id": "c-endo",
+   "image": "rct-dam",
+   "caption": "Mid-treatment, rubber dam on.",
+   "hours_ago": 3
+  },
+  {
+   "creator_id": "c-cosmetic",
+   "image": "whitening-tray",
+   "caption": "Whitening consult done.",
+   "hours_ago": 5
+  },
+  {
+   "creator_id": "c-kids",
+   "image": "kids-chair",
+   "caption": "First visit, big smile.",
+   "hours_ago": 6
+  },
+  {
+   "creator_id": "c-kids",
+   "image": "smile-child",
+   "caption": "She picked her own sticker.",
+   "hours_ago": 6
+  },
+  {
+   "creator_id": "demo-dentist",
+   "image": "clinic-room",
+   "caption": "Ready for the morning.",
+   "hours_ago": 2
+  },
+  {
+   "creator_id": "demo-dentist",
+   "image": "tray-setup",
+   "caption": "Trays set.",
+   "hours_ago": 2
+  },
+  {
+   "creator_id": "c-radio",
+   "image": "opg-adult",
+   "caption": "Panoramic of the day.",
+   "hours_ago": 8
+  },
+  {
+   "creator_id": "c-prostho",
+   "image": "lab-model",
+   "caption": "New crown in progress.",
+   "hours_ago": 9
+  },
+  {
+   "creator_id": "c-gums",
+   "image": "gum-healthy",
+   "caption": "A healthy case.",
+   "hours_ago": 10
   }
  ],
  "clips": [
+  {
+   "id": "r-implant",
+   "title": "Implants, step by step",
+   "caption": "Post, healing, crown. What each stage involves.",
+   "creator": "",
+   "creator_id": "c-implant",
+   "likes": 2310
+  },
+  {
+   "id": "r-endo",
+   "title": "Root canal, no fear",
+   "caption": "Numb throughout. One or two visits.",
+   "creator": "",
+   "creator_id": "c-endo",
+   "likes": 1980
+  },
+  {
+   "id": "r-aligners",
+   "title": "Aligners or braces?",
+   "caption": "A scan comes before any decision.",
+   "creator": "",
+   "creator_id": "c-ortho",
+   "likes": 1745
+  },
+  {
+   "id": "r-kids",
+   "title": "Your child at the dentist",
+   "caption": "Tell, show, do: how we keep it calm.",
+   "creator": "",
+   "creator_id": "c-kids",
+   "likes": 1432
+  },
+  {
+   "id": "r-whiten",
+   "title": "Whitening, safely",
+   "caption": "Check gums and enamel first.",
+   "creator": "",
+   "creator_id": "c-cosmetic",
+   "likes": 1288
+  },
+  {
+   "id": "r-gums",
+   "title": "Healthy gums look like this",
+   "caption": "Pink, firm and no bleeding.",
+   "creator": "",
+   "creator_id": "c-gums",
+   "likes": 1105
+  },
+  {
+   "id": "r-crown",
+   "title": "A crown, made by hand",
+   "caption": "From mould to a natural fit.",
+   "creator": "",
+   "creator_id": "c-prostho",
+   "likes": 867
+  },
+  {
+   "id": "r-clinic",
+   "title": "Inside our clinic",
+   "caption": "Sterilised tray, ready chair, every time.",
+   "creator": "",
+   "creator_id": "demo-dentist",
+   "likes": 640
+  },
+  {
+   "id": "r-brush",
+   "title": "Brush like this",
+   "caption": "Soft bristles, two minutes, twice a day.",
+   "creator": "",
+   "creator_id": "demo-dentist",
+   "likes": 590
+  },
   {
    "id": "brush-2min",
    "title": "Brushing, done right",
@@ -324,6 +1000,50 @@
   "toothbrush": "Steve Buissinne · CC0 or public domain · Wikimedia Commons",
   "xray-implant": "Werneuchen · CC0 or public domain · Wikimedia Commons",
   "implant-surgery": "RWC Implant Study Club · CC0 or public domain · Wikimedia Commons",
-  "lab-desk": "Rakoon · CC0 or public domain · Wikimedia Commons"
+  "lab-desk": "Rakoon · CC0 or public domain · Wikimedia Commons",
+  "implant-crowns": "Ian Furst · CC BY-SA 3.0 · Wikimedia Commons",
+  "implant-overdenture": "Ian Furst · CC BY-SA 4.0 · Wikimedia Commons",
+  "implant-parts": "Coronation Dental Specialty Group · CC BY-SA 3.0 · Wikimedia Commons",
+  "fullarch-xray": "Dentistxxx · CC BY-SA 3.0 · Wikimedia Commons",
+  "opg-adult": "Challiyan · CC BY-SA 4.0 · Wikimedia Commons",
+  "opg-child": "Gang65 · CC BY-SA 4.0 · Wikimedia Commons",
+  "braces-side": "Challiyan · CC BY-SA 3.0 · Wikimedia Commons",
+  "palatal-arch": "Challiyan · CC BY-SA 4.0 · Wikimedia Commons",
+  "aligners-pair": "Kinseikun · CC BY-SA 4.0 · Wikimedia Commons",
+  "whitening-tray": "Jameswasswa · CC BY-SA 4.0 · Wikimedia Commons",
+  "shade-guide": "Shaimaa Abdellatif · CC BY-SA 4.0 · Wikimedia Commons",
+  "whitening-kit": "Teethguru · CC BY-SA 3.0 · Wikimedia Commons",
+  "gum-inflamed": "Shaimaa Abdellatif · CC BY-SA 4.0 · Wikimedia Commons",
+  "gum-healthy": "Onetimeuseaccount · CC0 · Wikimedia Commons",
+  "gingivitis": "Roquex · CC0 · Wikimedia Commons",
+  "rct-dam": "GiulioArnaboldi · CC BY-SA 4.0 · Wikimedia Commons",
+  "rct-access": "GiulioArnaboldi · CC BY-SA 4.0 · Wikimedia Commons",
+  "rct-xray": "Piotr Budny · CC BY-SA 2.5 · Wikimedia Commons",
+  "rct-canals": "Challiyan · CC BY-SA 4.0 · Wikimedia Commons",
+  "brush-close": "Certo Xornal from Ribeira, Galicia, España · CC BY 2.0 · Wikimedia Commons",
+  "brush-kid": "Shixart1985 · CC BY 2.0 · Wikimedia Commons",
+  "brush-trio": "Jonas Bergsten · Public domain · Wikimedia Commons",
+  "toothpaste": "frankieleon · CC BY 2.0 · Wikimedia Commons",
+  "floss-red": "Pink Sherbet Photography from USA · CC BY 2.0 · Wikimedia Commons",
+  "kids-exam": "Feb. 18, 2015 · Public domain · Wikimedia Commons",
+  "kids-chair": "Jenlarrine · CC BY-SA 3.0 · Wikimedia Commons",
+  "kids-visit": "U.S. Navy photo · Public domain · Wikimedia Commons",
+  "lab-model": "U.S. Air Force photo by Tech. Sgt. Michael Wykes · Public domain · Wikimedia Commons",
+  "lab-aligner": "U.S. Air Force photo by Airman 1st Class Alexander · Public domain · Wikimedia Commons",
+  "lab-bench": "U.S. Space Force photo by Tech. Sgt. Jazmin Smith · Public domain · Wikimedia Commons",
+  "hyg-clinician": "U.S. Air Force photo by Airman 1st Class Milton Ha · Public domain · Wikimedia Commons",
+  "hyg-loupes": "U.S. Department of Defense · Public domain · Wikimedia Commons",
+  "crown-model": "James Roback, UticaDentalLab · CC BY-SA 4.0 · Wikimedia Commons",
+  "crown-teeth": "Zel00005 · CC BY-SA 4.0 · Wikimedia Commons",
+  "tray-setup": "Neva79 · CC0 · Wikimedia Commons",
+  "tools-set": "Sgt. Marcy Sanchez · Public domain · Wikimedia Commons",
+  "clinic-room": "Harrison Keely · CC BY 4.0 · Wikimedia Commons",
+  "clinic-colour": "Dentist in Jhapa · CC BY-SA 4.0 · Wikimedia Commons",
+  "cbct": "Infrogmation · CC BY-SA 4.0 · Wikimedia Commons",
+  "student-clinic": "Truckee Meadows Community College · CC BY 2.0 · Wikimedia Commons",
+  "student-kid": "Truckee Meadows Community College · CC BY 2.0 · Wikimedia Commons",
+  "smile-girl": "Basile Morin · CC BY-SA 4.0 · Wikimedia Commons",
+  "smile-child": "Basile Morin · CC BY-SA 4.0 · Wikimedia Commons",
+  "smile-boy": "WiLPrZ from Rabat, Maroc · CC BY-SA 2.0 · Wikimedia Commons"
  }
 }

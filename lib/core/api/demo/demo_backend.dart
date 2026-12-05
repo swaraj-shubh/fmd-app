@@ -18,6 +18,7 @@ import 'demo_data.dart';
 part 'demo_business.dart';
 part 'demo_clinic_ops.dart';
 part 'demo_explore.dart';
+part 'demo_jobs.dart';
 part 'demo_notifications.dart';
 part 'demo_records.dart';
 part 'demo_tools.dart';
@@ -1030,7 +1031,7 @@ class DemoBackend implements HttpClientAdapter {
     }
 
     if (seg.isNotEmpty && seg[0] == 'explore') return _exploreRoutes(m, seg.skip(1).toList(), b, q, o);
-    if (seg.isNotEmpty && seg[0] == 'jobs') return _jobRoutes(m, seg.skip(1).toList(), b, _auth(o));
+    if (seg.isNotEmpty && seg[0] == 'jobs') return _jobRoutes(m, seg.skip(1).toList(), b, q, _auth(o));
     if (seg.isNotEmpty && seg[0] == 'scholar') return _scholarRoutes(m, seg.skip(1).toList(), b, _auth(o));
     if (seg.isNotEmpty && seg[0] == 'company') return _companyRoutes(m, seg.skip(1).toList(), b, _auth(o));
     if (seg.isNotEmpty && seg[0] == 'assistant') return _assistantRoutes(m, seg.skip(1).toList(), b, _auth(o));

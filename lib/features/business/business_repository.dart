@@ -8,7 +8,6 @@ import '../../core/state.dart';
 
 J _j(Object? v) => v as J;
 
-final jobsProvider = FutureProvider.autoDispose<J>((ref) => ref.read(apiProvider).get<J>('/jobs'));
 final plansProvider = FutureProvider.autoDispose<J>((ref) => ref.read(apiProvider).get<J>('/me/membership'));
 final billsProvider = FutureProvider.autoDispose.family<J, String>(
   (ref, c) => ref.read(apiProvider).get<J>('/clinics/$c/bills'),
@@ -31,16 +30,6 @@ class BusinessRepository {
   BusinessRepository(this._ref);
   final Ref _ref;
   Future<Object?> _post(String path, [Object? body]) => _ref.read(apiProvider).post<dynamic>(path, body);
-
-  Future<void> apply(String job, String note) async {
-    await _post('/jobs/$job/apply', {'note': note});
-    _ref.invalidate(jobsProvider);
-  }
-
-  Future<void> postJob(J body) async {
-    await _post('/jobs', body);
-    _ref.invalidate(jobsProvider);
-  }
 
   Future<J> checkout(String plan) async {
     final r = _j(await _post('/me/membership/checkout', {'plan': plan}));

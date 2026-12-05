@@ -213,3 +213,25 @@ Where the demo is simpler than the backend, so check these against the real one:
   dentists see the buttons and a lock; tapping says "Complete your verification first" with a link to verification.
   Patients, students, companies and staff are told it is for verified dentists. The demo backend enforces it too
   (companies and clinic owners who aren't verified dentists can no longer post).
+
+## FMD Jobs, as on the website
+
+- Same structure as the website's /jobs: a landing page with two doors (Dentist roles, Clinic team) and Featured
+  employers; a board per space with search, role chips and City/Type/Experience filters (the bar slides away while you
+  scroll down); the job page (photos, who and where, facts, day to day, needs, perks, apply card, report); the employer
+  page; My applications; Career profile; Your listings with applicants; Post/Edit job. Same sample jobs and photos.
+- Dentist roles take verified dentists only. Applying needs a finished career profile (name, phone, email, city,
+  qualifications, CV; dentists also council registration). The profile starts from your account; the CV is a demo
+  marker, nothing is uploaded.
+- Only verified dentists post, renew, close, and see applicants (clinic owners for their clinic's jobs).
+- Not ported: Consultation (visiting specialists for a case), the website's third door. Endpoints are proposed, under
+  `/jobs/...`, answered by `demo_jobs.dart` only.
+
+## Jobs motion (`lib/features/jobs/job_motion.dart`)
+Every Jobs page slides in (`jobPage`), lists and sections rise in with a stagger (`Reveal`), counts tick up (`CountUp`), in-place state changes cross-fade (`Swap`, `KeepIcon`), logos fly to the page they open (Hero), and a sent application ends on a drawn check (`DoneBadge`). All of it stops when the phone's "remove animations" setting is on. The job page has a swipeable photo header that collapses into a title bar.
+
+## Explore demo content and motion
+- **Photos:** ~44 free-licence photos from Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), cropped to 4:5 WebP in `data/explore/` (also used for Jobs employers in `assets/img/jobs/`). Each one's author and licence is in `data/explore.json` → `credits`. Keep that list if you add or swap photos.
+- **People:** 14 creators (verified dentists, a clinic, a student) with their real profile portraits as avatars; 26 posts (carousels, comments), 16 moments, 9 new reels by dentists (`data/reels/r-*.mp4`, built from the photos with ffmpeg: blurred backdrop, slow zoom, crossfades).
+- **Where they show:** posts, moments and reels in Explore; a dentist's profile (Posts and Reels tabs, `/explore/clips?by=<id or FMD id>`); Karthik's own Me tab. The demo patient follows three creators so Following isn't empty on a fresh install.
+- **Motion** (shared toolkit now in `lib/core/widgets/motion.dart`): staggered feed, topic and tile entrances, animated pills, gradient moment rings, auto-advancing moments with a filling bar, like and keep bounce, double-tap heart burst, image dots, animated like count, reel viewer transition.

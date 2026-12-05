@@ -16,6 +16,7 @@ import '../../../core/widgets/ui.dart';
 import '../../../shells/gates.dart';
 import '../../explore/data/explore_repository.dart';
 import '../../explore/ui/explore_screen.dart' show MomentViewer, composePost;
+import '../../explore/ui/clips_view.dart' show openReels;
 import '../../explore/ui/explore_widgets.dart';
 import '../../verification/ui/verification_banner.dart';
 import '../data/account_repository.dart';
@@ -222,15 +223,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
               canPost ? 'Create your first post' : 'Go to Explore',
               canPost ? () => composePost(context) : () => context.go('/explore'),
             ),
-            'reels' => _empty(
-              'videos',
-              'No videos yet',
-              canPost
-                  ? 'Share a short video of dental tips. It shows here and in Explore’s Videos.'
-                  : 'Posts and videos are shared by verified dentists on FMD.',
-              'Go to Explore',
-              () => context.go('/explore'),
-            ),
+            'reels' => _reels(me.id, canPost),
             'saved' => _grid(
               savedPosts,
               'bookmark',
@@ -243,6 +236,28 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
           },
         ],
       ),
+    );
+  }
+
+  Widget _reels(String id, bool canPost) {
+    final list = ref.watch(clipsProvider(id));
+    return list.when(
+      loading: () => const SkeletonList(count: 1, height: 160),
+      error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(clipsProvider(id))),
+      data: (clips) => clips.isEmpty
+          ? _empty(
+              'videos',
+              'No videos yet',
+              canPost
+                  ? 'Share a short video of dental tips. It shows here and in Explore’s Videos.'
+                  : 'Posts and videos are shared by verified dentists on FMD.',
+              'Go to Explore',
+              () => context.go('/explore'),
+            )
+          : ReelTiles(
+              clips,
+              onOpen: (i) => openReels(context, by: id, start: i),
+            ),
     );
   }
 

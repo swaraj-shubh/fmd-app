@@ -17,7 +17,12 @@ Future<List<J>> _list(Ref ref, String path) async => objs(await ref.read(apiProv
 
 final momentsProvider = FutureProvider.autoDispose<List<J>>((ref) => _list(ref, '/explore/moments'));
 final topicsProvider = FutureProvider.autoDispose<List<J>>((ref) => _list(ref, '/explore/topics'));
-final clipsProvider = FutureProvider.autoDispose<List<J>>((ref) => _list(ref, '/explore/clips'));
+
+/// Reels: everyone's (`by` empty), or one dentist's (their id or FMD id).
+final clipsProvider = FutureProvider.autoDispose.family<List<J>, String>((ref, by) async {
+  ref.watch(sessionProvider.select((s) => s.value?.id));
+  return objs(await ref.read(apiProvider).get<List<dynamic>>('/explore/clips', query: {'by': by}));
+});
 final commentsProvider = FutureProvider.autoDispose.family<List<J>, String>(
   (ref, id) => _list(ref, '/explore/posts/$id/comments'),
 );

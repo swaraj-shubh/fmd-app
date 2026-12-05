@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +10,7 @@ import '../../../core/format.dart';
 import '../../../core/models/json.dart';
 import '../../../core/state.dart';
 import '../../../core/widgets/scaffolds.dart';
+import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/ui.dart';
 import '../../../shells/gates.dart';
 import '../data/explore_repository.dart';
@@ -44,24 +46,33 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             child: Semantics(
               button: true,
               selected: _view == i,
-              child: Material(
-                color: _view == i ? T.surface2 : Colors.transparent,
-                shape: const StadiumBorder(),
-                child: InkWell(
-                  customBorder: const StadiumBorder(),
-                  onTap: () => setState(() => _view = i),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          FmdIcon(icon, size: 18, color: _view == i ? T.fg : T.muted),
-                          const SizedBox(width: 8),
-                          Text(label, style: T.h3.copyWith(color: _view == i ? T.fg : T.muted)),
-                        ],
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _view = i);
+                },
+                behavior: HitTestBehavior.opaque,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  curve: fmdEase,
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: _view == i ? T.surface2 : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: _view == i ? T.border : Colors.transparent),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FmdIcon(icon, size: 18, color: _view == i ? T.fg : T.muted),
+                      const SizedBox(width: 8),
+                      AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 240),
+                        style: T.h3.copyWith(color: _view == i ? T.fg : T.muted),
+                        child: Text(label),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -137,7 +148,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 title: 'Nothing here yet',
                 body: 'Follow dentists and clinics to see their posts.',
               ),
-            for (final p in posts) PostCard(p, key: ValueKey('${p['id']}-${(p['creator'] as J)['following']}')),
+            for (final (i, p) in posts.indexed)
+              Reveal(
+                key: ValueKey('r-${p['id']}-$_tab'),
+                index: i < 3 ? i : 0,
+                dy: 30,
+                child: PostCard(p, key: ValueKey('${p['id']}-${(p['creator'] as J)['following']}')),
+              ),
             if (posts.isNotEmpty)
               Text(
                 'Posts are by verified dentists, clinics and students. Nothing is sponsored. Not medical advice.',
@@ -168,23 +185,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       if (_q.isEmpty) ...[
         Text('What would you like to know about?', style: T.h3),
         const Gap(12),
-        for (final t in topics)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: CardBox(
-              onTap: () => setState(() {
-                _q = t['tag'] as String;
-                _search.text = '#$_q';
-              }),
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t['title'] as String, style: T.h3),
-                    const Gap(2),
-                    Text(t['line'] as String, style: T.small),
-                  ],
+        for (final (i, t) in topics.indexed)
+          Reveal(
+            index: i,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: CardBox(
+                onTap: () => setState(() {
+                  _q = t['tag'] as String;
+                  _search.text = '#$_q';
+                }),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t['title'] as String, style: T.h3),
+                      const Gap(2),
+                      Text(t['line'] as String, style: T.small),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -207,7 +227,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               error: (e, _) => [ErrorView(e)],
               data: (f) => [
                 if (objs(f['posts']).isEmpty) const StateView(icon: 'search', title: 'No posts about that yet'),
-                for (final p in objs(f['posts'])) PostCard(p, key: ValueKey('s-${p['id']}')),
+                for (final (i, p) in objs(f['posts']).indexed)
+                  Reveal(
+                    index: i < 3 ? i : 0,
+                    child: PostCard(p, key: ValueKey('s-${p['id']}')),
+                  ),
               ],
             ),
       ],
@@ -298,7 +322,7 @@ class _ComposerState extends ConsumerState<_Composer> {
   );
 }
 
-/// Moments from the last day, as a rail of rings.
+/// Moments from the last day, as a rail of rings: they pop in one after another, and an unseen one wears a gradient.
 class _Moments extends ConsumerWidget {
   const _Moments();
   @override
@@ -317,52 +341,87 @@ class _Moments extends ConsumerWidget {
           ),
           const Gap(12),
           SizedBox(
-            height: 92,
+            height: 96,
             child: rings == null
                 ? const Skeleton(height: 80)
                 : ListView(
                     scrollDirection: Axis.horizontal,
                     children: [
-                      for (final r in rings)
-                        Semantics(
-                          button: true,
-                          label: 'Moments from ${(r['creator'] as J)['name']}',
-                          excludeSemantics: true,
-                          child: InkWell(
-                            onTap: () async {
-                              await Navigator.of(
-                                context,
-                                rootNavigator: true,
-                              ).push(MaterialPageRoute(builder: (_) => MomentViewer(r)));
-                              if (ref.read(sessionProvider).value != null) {
-                                await ref.read(exploreRepoProvider).seen((r['creator'] as J)['id'] as String);
-                                ref.invalidate(momentsProvider);
-                              }
-                            },
-                            child: SizedBox(
-                              width: 80,
-                              child: Column(
-                                children: [
-                                  Container(
-                                    width: 66,
-                                    height: 66,
-                                    padding: const EdgeInsets.all(3),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: r['seen'] == true ? T.border : T.accent, width: 2),
+                      for (final (i, r) in rings.indexed)
+                        Reveal(
+                          index: i,
+                          dy: 0,
+                          scale: 0.7,
+                          child: Semantics(
+                            button: true,
+                            label: 'Moments from ${(r['creator'] as J)['name']}',
+                            excludeSemantics: true,
+                            child: PressScale(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () async {
+                                  HapticFeedback.selectionClick();
+                                  await Navigator.of(context, rootNavigator: true).push(
+                                    PageRouteBuilder<void>(
+                                      transitionDuration: const Duration(milliseconds: 320),
+                                      reverseTransitionDuration: const Duration(milliseconds: 240),
+                                      pageBuilder: (_, _, _) => MomentViewer(r),
+                                      transitionsBuilder: (_, a, _, child) {
+                                        final t = CurvedAnimation(parent: a, curve: fmdEase);
+                                        return FadeTransition(
+                                          opacity: t,
+                                          child: ScaleTransition(
+                                            scale: Tween(begin: .92, end: 1.0).animate(t),
+                                            child: child,
+                                          ),
+                                        );
+                                      },
                                     ),
-                                    child: CircleAvatar(
-                                      backgroundImage: exploreImage(objs(r['items']).first['image'] as String),
-                                    ),
+                                  );
+                                  if (ref.read(sessionProvider).value != null) {
+                                    await ref.read(exploreRepoProvider).seen((r['creator'] as J)['id'] as String);
+                                    ref.invalidate(momentsProvider);
+                                  }
+                                },
+                                child: SizedBox(
+                                  width: 80,
+                                  child: Column(
+                                    children: [
+                                      AnimatedContainer(
+                                        duration: const Duration(milliseconds: 400),
+                                        width: 68,
+                                        height: 68,
+                                        padding: const EdgeInsets.all(3),
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: r['seen'] == true
+                                              ? null
+                                              : const SweepGradient(
+                                                  colors: [T.accent, Color(0xFFB06CFF), Color(0xFFFF7AB6), T.accent],
+                                                ),
+                                          color: r['seen'] == true ? T.border : null,
+                                        ),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(2),
+                                          decoration: const BoxDecoration(shape: BoxShape.circle, color: T.bg),
+                                          child: CircleAvatar(
+                                            backgroundImage: exploreImage(
+                                              ((r['creator'] as J)['photo'] as String?) ??
+                                                  objs(r['items']).first['image'] as String,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const Gap(6),
+                                      Text(
+                                        (r['creator'] as J)['handle'] as String,
+                                        style: T.small.copyWith(color: r['seen'] == true ? T.muted : T.fg),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
                                   ),
-                                  const Gap(6),
-                                  Text(
-                                    (r['creator'] as J)['handle'] as String,
-                                    style: T.small.copyWith(color: T.fg),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -384,26 +443,62 @@ class MomentViewer extends StatefulWidget {
   State<MomentViewer> createState() => _MomentViewerState();
 }
 
-class _MomentViewerState extends State<MomentViewer> {
+class _MomentViewerState extends State<MomentViewer> with SingleTickerProviderStateMixin {
+  static const _each = Duration(seconds: 5);
+  late final AnimationController _bar = AnimationController(vsync: this, duration: _each);
   int _i = 0;
+
+  List<J> get _items => objs(widget.ring['items']);
+
+  @override
+  void initState() {
+    super.initState();
+    _bar.addStatusListener((st) {
+      if (st == AnimationStatus.completed) _go(1);
+    });
+    _bar.forward();
+  }
+
+  @override
+  void dispose() {
+    _bar.dispose();
+    super.dispose();
+  }
+
+  void _go(int by) {
+    if (by > 0 && _i == _items.length - 1) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() => _i = (_i + by).clamp(0, _items.length - 1));
+    _bar.forward(from: 0);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final items = objs(widget.ring['items']);
+    final items = _items;
     final creator = widget.ring['creator'] as J;
     final item = items[_i];
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: GestureDetector(
-          onTapUp: (d) {
-            final forward = d.localPosition.dx > MediaQuery.sizeOf(context).width / 3;
-            if (forward && _i == items.length - 1) return Navigator.pop(context);
-            setState(() => _i = forward ? _i + 1 : (_i == 0 ? 0 : _i - 1));
-          },
+          onTapUp: (d) => _go(d.localPosition.dx > MediaQuery.sizeOf(context).width / 3 ? 1 : -1),
+          onLongPressStart: (_) => _bar.stop(),
+          onLongPressEnd: (_) => _bar.forward(),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image(image: exploreImage(item['image'] as String), fit: BoxFit.contain),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                child: Image(
+                  key: ValueKey(_i),
+                  image: exploreImage(item['image'] as String),
+                  fit: BoxFit.contain,
+                  width: double.infinity,
+                  height: double.infinity,
+                ),
+              ),
               Positioned(
                 top: 8,
                 left: 10,
@@ -417,7 +512,19 @@ class _MomentViewerState extends State<MomentViewer> {
                             child: Container(
                               height: 3,
                               margin: const EdgeInsets.symmetric(horizontal: 2),
-                              color: k <= _i ? Colors.white : Colors.white24,
+                              decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                              alignment: Alignment.centerLeft,
+                              child: k < _i
+                                  ? Container(color: Colors.white)
+                                  : k == _i
+                                  ? AnimatedBuilder(
+                                      animation: _bar,
+                                      builder: (_, _) => FractionallySizedBox(
+                                        widthFactor: _bar.value,
+                                        child: Container(color: Colors.white),
+                                      ),
+                                    )
+                                  : null,
                             ),
                           ),
                       ],
@@ -425,7 +532,7 @@ class _MomentViewerState extends State<MomentViewer> {
                     const Gap(10),
                     Row(
                       children: [
-                        Monogram(creator['name'] as String, size: 36),
+                        CreatorAvatar(creator, size: 36),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -445,7 +552,15 @@ class _MomentViewerState extends State<MomentViewer> {
                 right: 20,
                 child: Column(
                   children: [
-                    Text(item['caption'] as String, textAlign: TextAlign.center, style: T.h3),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 260),
+                      child: Text(
+                        item['caption'] as String,
+                        key: ValueKey(_i),
+                        textAlign: TextAlign.center,
+                        style: T.h3,
+                      ),
+                    ),
                     if (creator['book'] != null) ...[
                       const Gap(12),
                       Btn.small(
