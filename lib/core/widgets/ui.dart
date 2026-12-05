@@ -720,49 +720,131 @@ class Notice extends StatelessWidget {
   );
 }
 
+/// Swaps tab content with a fade and a short slide in the direction of travel (the next tab comes in from the
+/// right, the previous from the left). [index] is the tab's position; "reduce motion" swaps instantly.
+class TabSwitch extends StatefulWidget {
+  const TabSwitch({super.key, required this.index, required this.child});
+  final int index;
+  final Widget child;
+  @override
+  State<TabSwitch> createState() => _TabSwitchState();
+}
+
+class _TabSwitchState extends State<TabSwitch> {
+  int _dir = 1;
+
+  @override
+  void didUpdateWidget(TabSwitch old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) _dir = widget.index > old.index ? 1 : -1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final key = ValueKey(widget.index);
+    final child = KeyedSubtree(key: key, child: widget.child);
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      switchInCurve: fmdEase,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          // The leaving tab floats on top of the layout so the page doesn't keep its height while it fades.
+          for (final p in previous) Positioned(top: 0, left: 0, right: 0, child: IgnorePointer(child: p)),
+          ?current,
+        ],
+      ),
+      transitionBuilder: (c, anim) {
+        final from = (c.key == key ? _dir : -_dir) * 0.07;
+        return FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween(begin: Offset(from, 0), end: Offset.zero).animate(anim),
+            child: c,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// The pill tab control: the highlight slides to the chosen tab (iPhone's segmented control).
 class Segmented extends StatelessWidget {
   const Segmented({super.key, required this.tabs, required this.index, required this.onChanged});
   final List<String> tabs;
   final int index;
   final ValueChanged<int> onChanged;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: T.surface,
-      borderRadius: BorderRadius.circular(999),
-      border: Border.all(color: T.border),
-    ),
-    child: Row(
-      children: [
-        for (var i = 0; i < tabs.length; i++)
-          Expanded(
-            child: Semantics(
-              selected: i == index,
-              button: true,
-              child: GestureDetector(
-                onTap: () => onChanged(i),
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-                  constraints: const BoxConstraints(minHeight: 40),
-                  alignment: Alignment.center,
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final n = tabs.length;
+    final dur = still ? Duration.zero : const Duration(milliseconds: 280);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: T.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: T.border),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: dur,
+              curve: fmdEase,
+              alignment: Alignment(n < 2 ? 0 : -1 + 2 * index / (n - 1), 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / n,
+                heightFactor: 1,
+                child: Container(
                   decoration: BoxDecoration(
-                    color: i == index ? T.surface2 : Colors.transparent,
-                    border: Border.all(color: i == index ? T.border : Colors.transparent),
+                    color: T.surface2,
+                    border: Border.all(color: T.border),
                     borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    tabs[i],
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: i == index ? T.fg : T.muted),
                   ),
                 ),
               ),
             ),
           ),
-      ],
-    ),
-  );
+          Row(
+            children: [
+              for (var i = 0; i < n; i++)
+                Expanded(
+                  child: Semantics(
+                    selected: i == index,
+                    button: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (i != index) HapticFeedback.selectionClick();
+                        onChanged(i);
+                      },
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 40),
+                        alignment: Alignment.center,
+                        child: AnimatedDefaultTextStyle(
+                          duration: dur,
+                          style: TextStyle(
+                            fontFamily: T.font,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                            color: i == index ? T.fg : T.muted,
+                          ),
+                          child: Text(tabs[i], textAlign: TextAlign.center),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class ProgressBar extends StatelessWidget {

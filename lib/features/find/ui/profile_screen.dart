@@ -325,20 +325,22 @@ class _PostsPanelState extends ConsumerState<_PostsPanel> {
           ],
         ),
         const SizedBox(height: 12),
-        if (_reels)
-          const StateView(icon: 'videos', title: 'No reels yet')
-        else
-          posts.when(
-            loading: () => const SkeletonList(count: 1, height: 160),
-            error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(postsByProvider(widget.id))),
-            data: (list) => list.isEmpty
-                ? const StateView(
-                    icon: 'grid',
-                    title: 'No posts yet',
-                    body: "Posts this dentist shares will show here.",
-                  )
-                : PostTiles(list),
-          ),
+        TabSwitch(
+          index: _reels ? 1 : 0,
+          child: _reels
+              ? const StateView(icon: 'videos', title: 'No reels yet')
+              : posts.when(
+                  loading: () => const SkeletonList(count: 1, height: 160),
+                  error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(postsByProvider(widget.id))),
+                  data: (list) => list.isEmpty
+                      ? const StateView(
+                          icon: 'grid',
+                          title: 'No posts yet',
+                          body: "Posts this dentist shares will show here.",
+                        )
+                      : PostTiles(list),
+                ),
+        ),
       ],
     );
   }

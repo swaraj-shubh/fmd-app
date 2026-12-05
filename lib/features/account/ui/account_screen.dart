@@ -46,7 +46,10 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
           onChanged: (i) => setState(() => _tab = i),
         ),
         const Gap(16),
-        if (_tab == 0) _AccountTab(me) else SecurityTab(me: me),
+        TabSwitch(
+          index: _tab,
+          child: _tab == 0 ? _AccountTab(me) : SecurityTab(me: me),
+        ),
       ],
     );
   }

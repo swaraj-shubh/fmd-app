@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/tokens.dart';
 import 'icons.dart';
+import 'ui.dart' show TabSwitch;
 
 // The website's profile layout (fmd-website/web/src/components/main/ProfileHybrid.tsx), for phones: a cover, the
 // photo in a ring that says how far FMD's checks have got, one primary action, counts, a short bio, highlights, a
@@ -497,7 +499,9 @@ class ProfilePage extends StatelessWidget {
         if (tabs.length > 1) SliverPersistentHeader(pinned: true, delegate: _TabsDelegate(tabs, tab, onTab)),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPad),
-          sliver: SliverToBoxAdapter(child: panel),
+          sliver: SliverToBoxAdapter(
+            child: TabSwitch(index: tabs.indexWhere((t) => t.$1 == tab), child: panel),
+          ),
         ),
       ],
     );
@@ -531,66 +535,91 @@ class _TabsDelegate extends SliverPersistentHeaderDelegate {
   double get maxExtent => 56;
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => Container(
-    decoration: const BoxDecoration(
-      color: T.bg,
-      border: Border(bottom: BorderSide(color: T.border)),
-    ),
-    padding: const EdgeInsets.symmetric(horizontal: 4),
-    child: Row(
-      children: [
-        for (final (id, label, icon) in tabs)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: tab == id,
-              label: label,
-              excludeSemantics: true,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => onTab(id),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        FmdIcon(icon, size: 20, color: tab == id ? T.accent : T.muted),
-                        const SizedBox(height: 4),
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            height: 1.1,
-                            color: tab == id ? T.fg : T.muted,
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final dur = still ? Duration.zero : const Duration(milliseconds: 280);
+    final n = tabs.length;
+    final sel = tabs.indexWhere((t) => t.$1 == tab);
+    return Container(
+      decoration: const BoxDecoration(
+        color: T.bg,
+        border: Border(bottom: BorderSide(color: T.border)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Stack(
+        children: [
+          Row(
+            children: [
+              for (final (id, label, icon) in tabs)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: tab == id,
+                    label: label,
+                    excludeSemantics: true,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        if (id != tab) HapticFeedback.selectionClick();
+                        onTab(id);
+                      },
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          AnimatedScale(
+                            scale: tab == id ? 1.12 : 1,
+                            duration: dur,
+                            curve: fmdEase,
+                            child: TweenAnimationBuilder<Color?>(
+                              tween: ColorTween(end: tab == id ? T.accent : T.muted),
+                              duration: dur,
+                              builder: (_, c, _) => FmdIcon(icon, size: 20, color: c ?? T.muted),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    if (tab == id)
-                      Positioned(
-                        left: 8,
-                        right: 8,
-                        bottom: 0,
-                        child: Container(
-                          height: 3,
-                          decoration: const BoxDecoration(
-                            color: T.accent,
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(99)),
+                          const SizedBox(height: 4),
+                          AnimatedDefaultTextStyle(
+                            duration: dur,
+                            style: TextStyle(
+                              fontFamily: T.font,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.1,
+                              color: tab == id ? T.fg : T.muted,
+                            ),
+                            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
-                        ),
+                        ],
                       ),
-                  ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          // One underline that slides from tab to tab.
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: dur,
+              curve: fmdEase,
+              alignment: Alignment(n < 2 || sel < 0 ? 0 : -1 + 2 * sel / (n - 1), 1),
+              child: FractionallySizedBox(
+                widthFactor: 1 / n,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Container(
+                    height: 3,
+                    decoration: const BoxDecoration(
+                      color: T.accent,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(99)),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   @override
   bool shouldRebuild(_TabsDelegate old) => old.tab != tab || old.tabs != tabs;

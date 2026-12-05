@@ -154,3 +154,13 @@ Where the demo is simpler than the backend, so check these against the real one:
 - **iPhone feel, app-wide:** Cupertino page slide with swipe-back (already), rubber-band scrolling (`BouncingScrollPhysics`),
   no Android ripple, cards and buttons shrink to 97% while pressed (`PressScale`), light haptics on dock switches and the
   sheet, 28 px bottom-sheet corners. All respect "reduce motion" (animations off).
+
+## Tab animations (5 Dec 2026)
+
+- Profile tab bar (dentist and Me): one underline slides between tabs, the icon and label fade to the active colour, the
+  active icon grows a little, and a light haptic click marks the switch.
+- Tab content (`TabSwitch` in `core/widgets/ui.dart`): fades and slides 7% in the direction of travel (next tab from the
+  right, previous from the left) over 300 ms on the website's ease; the leaving tab floats on top so the page doesn't keep its
+  height. Used for the profile tabs, Posts | Reels, and Settings (Account | Security).
+- `Segmented` pills (all screens): the highlight slides between options.
+- "Reduce motion" swaps instantly.
