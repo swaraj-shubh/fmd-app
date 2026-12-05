@@ -15,84 +15,116 @@ class DockTab {
 }
 
 /// The floating dock of the phone_prototype draft.
-class DockScaffold extends StatelessWidget {
+class DockScaffold extends StatefulWidget {
   const DockScaffold({super.key, required this.shell, required this.tabs});
   final StatefulNavigationShell shell;
   final List<DockTab> tabs;
 
   @override
+  State<DockScaffold> createState() => _DockScaffoldState();
+}
+
+class _DockScaffoldState extends State<DockScaffold> {
+  DateTime? _lastBack;
+
+  /// The system back button: from another tab, go to Home first; on Home, press back twice to exit.
+  void _back() {
+    final home = widget.tabs.first.branch;
+    if (widget.shell.currentIndex != home) {
+      widget.shell.goBranch(home);
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBack = now;
+    toast(context, 'Press back again to exit');
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final shell = widget.shell, tabs = widget.tabs;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Scaffold(
-      extendBody: true,
-      // No cross-fade: the shell holds a GlobalKey and can't be in the tree twice.
-      body: shell,
-      // phone_prototype/phone.css .nav-dock: 14 from the sides, 20 up, radius 26, icons only, a soft pill
-      // behind the active tab, laid out on five columns whatever the number of tabs.
-      bottomNavigationBar: Padding(
-        padding: EdgeInsets.fromLTRB(14, 0, 14, bottom > 20 ? bottom : 20),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-          decoration: BoxDecoration(
-            color: T.surface,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: T.border),
-            boxShadow: const [
-              BoxShadow(color: Color(0x80000000), blurRadius: 30, spreadRadius: -12, offset: Offset(0, 16)),
-            ],
-          ),
-          child: Row(
-            children: [
-              for (final t in tabs)
-                Expanded(
-                  child: Semantics(
-                    label: t.label,
-                    selected: shell.currentIndex == t.branch,
-                    button: true,
-                    excludeSemantics: true,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () {
-                        if (t.branch != shell.currentIndex) HapticFeedback.selectionClick();
-                        shell.goBranch(t.branch, initialLocation: t.branch == shell.currentIndex);
-                      },
-                      child: SizedBox(
-                        height: 56,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AnimatedContainer(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        extendBody: true,
+        // No cross-fade: the shell holds a GlobalKey and can't be in the tree twice.
+        body: shell,
+        // phone_prototype/phone.css .nav-dock: 14 from the sides, 20 up, radius 26, icons only, a soft pill
+        // behind the active tab, laid out on five columns whatever the number of tabs.
+        bottomNavigationBar: Padding(
+          padding: EdgeInsets.fromLTRB(14, 0, 14, bottom > 20 ? bottom : 20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            decoration: BoxDecoration(
+              color: T.surface,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: T.border),
+              boxShadow: const [
+                BoxShadow(color: Color(0x80000000), blurRadius: 30, spreadRadius: -12, offset: Offset(0, 16)),
+              ],
+            ),
+            child: Row(
+              children: [
+                for (final t in tabs)
+                  Expanded(
+                    child: Semantics(
+                      label: t.label,
+                      selected: shell.currentIndex == t.branch,
+                      button: true,
+                      excludeSemantics: true,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () {
+                          if (t.branch != shell.currentIndex) HapticFeedback.selectionClick();
+                          shell.goBranch(t.branch, initialLocation: t.branch == shell.currentIndex);
+                        },
+                        child: SizedBox(
+                          height: 56,
+                          child: Center(
+                            child: AnimatedContainer(
                               duration: const Duration(milliseconds: 220),
                               curve: fmdEase,
-                              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 16),
+                              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
                               decoration: BoxDecoration(
                                 color: shell.currentIndex == t.branch ? T.dockSoft : Colors.transparent,
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: BorderRadius.circular(18),
                               ),
-                              child: FmdIcon(
-                                t.icon,
-                                size: 21,
-                                color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  FmdIcon(
+                                    t.icon,
+                                    size: 21,
+                                    color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    t.label,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      height: 1.1,
+                                      fontWeight: shell.currentIndex == t.branch ? FontWeight.w700 : FontWeight.w500,
+                                      color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              t.label,
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                height: 1.1,
-                                fontWeight: shell.currentIndex == t.branch ? FontWeight.w700 : FontWeight.w500,
-                                color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
