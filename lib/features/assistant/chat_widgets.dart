@@ -1,4 +1,5 @@
 // The pieces of FMD AI's conversation, as on the website's phone chat (fmd-website/web, Chat.tsx).
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
@@ -163,9 +164,26 @@ class ThinkingDots extends StatefulWidget {
 
 class _ThinkingDotsState extends State<ThinkingDots> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
+  static const _phrases = [
+    'Reading your question…',
+    'Checking dental guidance…',
+    'Putting it simply…',
+    'Almost there…',
+  ];
+  int _phrase = 0;
+  late final Timer _t = Timer.periodic(const Duration(milliseconds: 1500), (_) {
+    if (mounted) setState(() => _phrase++);
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _t; // starts the phrase timer
+  }
 
   @override
   void dispose() {
+    _t.cancel();
     _c.dispose();
     super.dispose();
   }
@@ -205,7 +223,22 @@ class _ThinkingDotsState extends State<ThinkingDots> with SingleTickerProviderSt
             ),
           ),
           const SizedBox(width: 6),
-          Text('FMD AI is thinking…', style: T.small.copyWith(fontSize: 13.5)),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 350),
+            transitionBuilder: (c, a) => FadeTransition(
+              opacity: a,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(0, .5), end: Offset.zero).animate(a),
+                child: c,
+              ),
+            ),
+            layoutBuilder: (cur, prev) => Stack(children: [...prev, ?cur]),
+            child: Text(
+              _phrases[_phrase % _phrases.length],
+              key: ValueKey(_phrase),
+              style: T.small.copyWith(fontSize: 13.5, color: const Color(0xFFBCD0FF)),
+            ),
+          ),
         ],
       ),
     );
@@ -248,8 +281,21 @@ class UserBubble extends StatelessWidget {
             if (text.isNotEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(color: const Color(0x17FFFFFF), borderRadius: BorderRadius.circular(24)),
-                child: Text(text, style: T.body.copyWith(fontSize: 15.5, height: 1.5, color: T.fg)),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF6E97FF), T.accent, Color(0xFF3D5BD9)],
+                  ),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(22),
+                    topRight: Radius.circular(22),
+                    bottomLeft: Radius.circular(22),
+                    bottomRight: Radius.circular(6),
+                  ),
+                  boxShadow: [BoxShadow(color: T.accent.withValues(alpha: .35), blurRadius: 18, spreadRadius: -6)],
+                ),
+                child: Text(text, style: T.body.copyWith(fontSize: 15.5, height: 1.5, color: Colors.white)),
               ),
           ],
         ),
@@ -310,9 +356,19 @@ class _ReplyState extends State<Reply> {
         Rise(
           child: Row(
             children: [
-              Image.asset('assets/img/logo-mascot.webp', width: 24, height: 24, excludeFromSemantics: true),
-              const SizedBox(width: 8),
+              _LiveAvatar(live: live),
+              const SizedBox(width: 10),
               Text('FMD AI', style: T.label.copyWith(color: T.fg)),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: live
+                    ? Padding(
+                        key: const ValueKey('live'),
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text('answering…', style: T.small.copyWith(color: T.accent, fontSize: 12.5)),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('idle')),
+              ),
             ],
           ),
         ),
@@ -434,4 +490,52 @@ class _ReplyState extends State<Reply> {
       ],
     );
   }
+}
+
+/// FMD AI's small round face beside each answer; while it is answering, a ring of light breathes around it.
+class _LiveAvatar extends StatefulWidget {
+  const _LiveAvatar({required this.live});
+  final bool live;
+  @override
+  State<_LiveAvatar> createState() => _LiveAvatarState();
+}
+
+class _LiveAvatarState extends State<_LiveAvatar> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  void didUpdateWidget(_LiveAvatar old) {
+    super.didUpdateWidget(old);
+    if (widget.live && !_c.isAnimating) _c.repeat(reverse: true);
+    if (!widget.live && _c.isAnimating) _c.animateTo(0);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.live) _c.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (_, _) => Container(
+      width: 32,
+      height: 32,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0x1AFFFFFF),
+        border: Border.all(color: T.accent.withValues(alpha: .35 + .5 * _c.value)),
+        boxShadow: [BoxShadow(color: T.accent.withValues(alpha: .55 * _c.value), blurRadius: 14, spreadRadius: 1)],
+      ),
+      child: Image.asset('assets/img/logo-mascot.webp', excludeFromSemantics: true),
+    ),
+  );
 }
