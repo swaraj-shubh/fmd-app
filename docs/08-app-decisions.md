@@ -213,3 +213,16 @@ Where the demo is simpler than the backend, so check these against the real one:
   dentists see the buttons and a lock; tapping says "Complete your verification first" with a link to verification.
   Patients, students, companies and staff are told it is for verified dentists. The demo backend enforces it too
   (companies and clinic owners who aren't verified dentists can no longer post).
+
+## FMD Jobs, as on the website
+
+- Same structure as the website's /jobs: a landing page with two doors (Dentist roles, Clinic team) and Featured
+  employers; a board per space with search, role chips and City/Type/Experience filters (the bar slides away while you
+  scroll down); the job page (photos, who and where, facts, day to day, needs, perks, apply card, report); the employer
+  page; My applications; Career profile; Your listings with applicants; Post/Edit job. Same sample jobs and photos.
+- Dentist roles take verified dentists only. Applying needs a finished career profile (name, phone, email, city,
+  qualifications, CV; dentists also council registration). The profile starts from your account; the CV is a demo
+  marker, nothing is uploaded.
+- Only verified dentists post, renew, close, and see applicants (clinic owners for their clinic's jobs).
+- Not ported: Consultation (visiting specialists for a case), the website's third door. Endpoints are proposed, under
+  `/jobs/...`, answered by `demo_jobs.dart` only.

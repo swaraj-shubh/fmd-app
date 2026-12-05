@@ -12,7 +12,13 @@ import '../features/auth/ui/auth_screens.dart';
 import '../features/booking/ui/appointments_screen.dart';
 import '../features/booking/ui/book_screen.dart';
 import '../features/business/company_screen.dart';
-import '../features/business/jobs_screen.dart';
+import '../features/jobs/applications_screen.dart';
+import '../features/jobs/career_screen.dart';
+import '../features/jobs/employer_page.dart';
+import '../features/jobs/job_page.dart';
+import '../features/jobs/jobs_board.dart';
+import '../features/jobs/jobs_screen.dart';
+import '../features/jobs/listings_screens.dart';
 import '../features/business/membership_screen.dart';
 import '../features/chat/chat_screens.dart';
 import '../features/explore/ui/explore_screen.dart';
@@ -129,6 +135,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       r('/membership', (_) => const MembershipScreen()),
       r('/company', (_) => const CompanyScreen()),
       r('/chat/:id', (s) => ChatScreen(s.pathParameters['id']!)),
+      // FMD Jobs pages, pushed over the shell (the website's /jobs/...). Fixed paths come before /jobs/:id.
+      r('/jobs/dentists', (_) => const JobsBoard('dentist')),
+      r('/jobs/team', (_) => const JobsBoard('team')),
+      r('/jobs/applications', (_) => const ApplicationsScreen()),
+      r('/jobs/career', (_) => const CareerScreen()),
+      r('/jobs/mine', (_) => const MyListingsScreen()),
+      r('/jobs/mine/:id', (s) => ApplicantsScreen(s.pathParameters['id']!)),
+      r('/jobs/new', (s) => PostJobScreen(editId: s.uri.queryParameters['edit'])),
+      r('/jobs/employers/:id', (s) => EmployerScreen(s.pathParameters['id']!)),
+      r('/jobs/:id', (s) => JobScreen(s.pathParameters['id']!)),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => Consumer(
           builder: (context, ref, _) => DockScaffold(

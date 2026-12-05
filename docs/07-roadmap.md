@@ -11,7 +11,7 @@ its backend exists. Ask the backend team for the order; this is a suggestion.
 | 4 | Patient records and sharing (vault, access history) | Missing | 🟡 Demo only (apis-phase4.md) |
 | 5 | Notifications and push | Missing | 🟡 In-app only, demo (apis-phase5.md); no push yet |
 | 6 | Explore (posts, clips, Moments), chat, FMD AI assistant | Missing | 🟡 Demo only, scripted AI (apis-phase6.md) |
-| 7 | Jobs and consultations, billing, reports, memberships and payments | Missing | 🟡 Demo only, no real payments (apis-phase7-8.md) |
+| 7 | Jobs and consultations, billing, reports, memberships and payments | Missing | 🟡 Demo only, no real payments (apis-phase7-8.md). Jobs match the website (Consultation not yet) |
 | 8 | Dental students (FMD Scholar), dental companies | Missing | 🟡 Demo only (apis-phase7-8.md) |
 
 ✅ done · 🟡 screens work on demo data, waiting for the backend API · ⬜ not started

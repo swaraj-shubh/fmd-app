@@ -9,16 +9,6 @@ const _gstRate = 18;
 extension DemoBusiness on DemoBackend {
   J get _biz =>
       (_s['business'] ??= <String, dynamic>{
-            'jobs': [
-              for (final j in objs(data.business['jobs']))
-                <String, dynamic>{
-                  ...j,
-                  'posted_at': DateTime.now().toUtc().subtract(Duration(days: j['days_ago'] as int)).toIso8601String(),
-                  'applicants': [
-                    for (final x in objs(j['applicants'])) <String, dynamic>{...x, 'user_id': null},
-                  ],
-                }..remove('days_ago'),
-            ],
             'payments': <dynamic>[],
             'bills': <String, dynamic>{},
             'quotes': <dynamic>[],
@@ -100,21 +90,7 @@ extension DemoBusiness on DemoBackend {
     _notFound('Not Found');
   }
 
-  // ───────────────────────────── jobs ─────────────────────────────
-
-  bool _canApply(J me, J job) =>
-      job['kind'] != 'dentist' || ((me['dentist_profile'] as J?)?['verification_status'] == 'verified');
-
-  J _jobRead(J job, J me, {bool owner = false}) => {
-    for (final k in ['id', 'by', 'by_name', 'kind', 'title', 'city', 'type', 'pay', 'about', 'posted_at']) k: job[k],
-    'applicant_count': objs(job['applicants']).length,
-    'applied': objs(job['applicants']).any((x) => x['user_id'] == me['id']),
-    'can_apply': _canApply(me, job),
-    if (owner)
-      'applicants': [
-        for (final x in objs(job['applicants'])) {'name': x['name'], 'note': x['note']},
-      ],
-  };
+  // ───────────────────────────── jobs (demo_jobs.dart) ─────────────────────────────
 
   /// Only verified dentists list jobs: for a clinic they own, or for themselves.
   List<String> _postersFor(J me) {
@@ -125,60 +101,6 @@ extension DemoBusiness on DemoBackend {
           c['id'] as String,
       me['id'] as String,
     ];
-  }
-
-  _Res _jobRoutes(String m, List<String> seg, J b, J me) {
-    final jobs = _biz['jobs'] as List;
-    final mine = _postersFor(me);
-    if (m == 'GET' && seg.isEmpty) {
-      return _Res(200, {
-        'jobs': [for (final j in objs(jobs).reversed) _jobRead(j, me)],
-        'can_post': mine.isNotEmpty,
-        'listings': [for (final j in objs(jobs).where((j) => mine.contains(j['by']))) _jobRead(j, me, owner: true)],
-      });
-    }
-    if (m == 'POST' && seg.isEmpty) {
-      if (mine.isEmpty) _forbid('Complete your verification first: only verified dentists can post jobs.');
-      final by = '${b['by'] ?? mine.first}';
-      if (!mine.contains(by)) _forbid('Post for your own clinic or practice.');
-      final title = '${b['title'] ?? ''}'.trim();
-      if (title.isEmpty || title.length > 100) _invalid('Give the job a title');
-      if (!const ['dentist', 'team'].contains(b['kind'])) _invalid('Choose who the job is for');
-      final name = _clinics.where((c) => c['id'] == by).firstOrNull?['name'] ?? me['full_name'];
-      jobs.add(<String, dynamic>{
-        'id': _id('job'),
-        'by': by,
-        'by_name': name,
-        'kind': b['kind'],
-        'title': title,
-        'city': '${b['city'] ?? ''}'.trim().isEmpty ? 'Bengaluru' : '${b['city']}'.trim(),
-        'type': '${b['type'] ?? 'Full time'}',
-        'pay': '${b['pay'] ?? ''}'.trim().isEmpty ? null : '${b['pay']}'.trim(),
-        'about': '${b['about'] ?? ''}'.trim(),
-        'posted_at': _now(),
-        'applicants': <dynamic>[],
-      });
-      return _Res(201, {'ok': true});
-    }
-    final job = objs(jobs).where((j) => j['id'] == seg.firstOrNull).firstOrNull;
-    if (job == null) _notFound('Job not found');
-    if (m == 'POST' && seg.length == 2 && seg[1] == 'apply') {
-      if (!_canApply(me, job)) _forbid('Dentist roles are for verified dentists.');
-      if (objs(job['applicants']).any((x) => x['user_id'] == me['id'])) _conflict("You've already applied.");
-      (job['applicants'] as List).add(<String, dynamic>{
-        'user_id': me['id'],
-        'name': me['full_name'],
-        'note': '${b['note'] ?? ''}'.trim(),
-      });
-      final clinic = _clinics.where((c) => c['id'] == job['by']).firstOrNull;
-      if (clinic != null) {
-        _notifyClinic(clinic, 'clinic', 'New job application', '${job['title']}', '/jobs', roles: ['owner']);
-      } else {
-        _notify(job['by'], 'clinic', 'New job application', '${job['title']}', '/jobs');
-      }
-      return _Res(201, _jobRead(job, me));
-    }
-    _notFound('Not Found');
   }
 
   // ───────────────────────────── clinic billing and reports ─────────────────────────────

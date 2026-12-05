@@ -241,6 +241,22 @@ extension DemoExplore on DemoBackend {
         for (final c in list) {...c}..['last'] = objs(c['messages']).lastOrNull,
       ]);
     }
+    if (m == 'POST' && seg.isEmpty && b['employer_id'] != null) {
+      // Messaging the employer of a job: a thread of its own, opened from the job page.
+      final key = 'employer:${b['employer_id']}';
+      var chat = objs(chats).where((x) => x['creator_id'] == key).firstOrNull;
+      if (chat == null) {
+        chat = <String, dynamic>{
+          'id': _id('chat'),
+          'with_name': '${b['name'] ?? 'Employer'}',
+          'creator_id': key,
+          'unread': 0,
+          'messages': <dynamic>[],
+        };
+        chats.add(chat);
+      }
+      return _Res(200, chat);
+    }
     if (m == 'POST' && seg.isEmpty) {
       final c = _creator('${b['creator_id']}');
       if (!objs(data.explore['creators']).any((x) => x['id'] == c['id'])) _notFound('Not found');

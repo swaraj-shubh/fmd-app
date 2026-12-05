@@ -24,6 +24,7 @@ import 'package:fmd_app/features/dentist_profile/data/dentist_profile_repository
 import 'package:fmd_app/features/business/business_repository.dart';
 import 'package:fmd_app/features/explore/data/explore_repository.dart';
 import 'package:fmd_app/features/find/data/find_repository.dart';
+import 'package:fmd_app/features/jobs/jobs_repository.dart';
 import 'package:fmd_app/features/notifications/data/notifications_repository.dart';
 import 'package:fmd_app/features/records/data/records_repository.dart';
 import 'package:fmd_app/features/verification/data/verification_repository.dart';
@@ -653,24 +654,69 @@ void main() {
       says("This plan isn't for your account."),
     );
 
-    // Jobs: anyone browses; dentist roles only for verified dentists; posting only for owners and companies.
-    final jobs = await patient.read(apiProvider).get<J>('/jobs');
-    expect(jobs['can_post'], isFalse);
+    // Jobs (the website's two spaces): anyone browses; dentist roles only for verified dentists; applying needs a
+    // finished career profile; only verified dentists post, and only the poster sees applicants.
+    final api = patient.read(apiProvider);
+    final jobsRepo = patient.read(jobsRepoProvider);
+    final board = await api.get<J>('/jobs', query: {'space': 'dentist'});
+    expect(objs(board['items']).every((j) => j['space'] == 'dentist'), isTrue);
+    expect(objs(board['items']).any((j) => j['id'] == 'job-expired'), isFalse, reason: 'expired listings never show');
+    expect(objs((await api.get<J>('/jobs', query: {'space': 'team', 'city': 'Mumbai'}))['items']), hasLength(1));
+    expect(objs((await api.get<J>('/jobs', query: {'q': 'endodontist'}))['items']).single['id'], 'job-endo-bjh');
+    final home = await api.get<J>('/jobs/home');
+    expect(home['can_post'], isFalse);
+    expect(objs(home['featured']), hasLength(6));
+    await expectLater(jobsRepo.apply('job-assoc-smile', ''), says('Dentist roles are for verified dentists.'));
+    await expectLater(jobsRepo.apply('job-assist-smile', ''), says('Finish your profile first: Qualifications, CV'));
+    await jobsRepo.saveCareer({
+      'name': 'Priya Sharma',
+      'phone': '+919000000001',
+      'email': 'patient@demo.fmd.test',
+      'city': 'Bengaluru',
+      'qualifications': 'Diploma in Dental Hygiene',
+      'cv': {'name': 'priya.pdf'},
+    });
+    await jobsRepo.apply('job-assist-smile', 'Keen to learn');
+    await expectLater(jobsRepo.apply('job-assist-smile', ''), says("You've already applied."));
+    final mine = objs((await api.get<J>('/jobs/applications'))['items']).single;
+    expect(((mine['job'] as J)['id'], mine['status']), ('job-assist-smile', 'sent'));
+    expect((await jobsRepo.toggleSaved('job-assist-smile'), await jobsRepo.toggleSaved('job-assist-smile')), (true, false));
+    await jobsRepo.report('job-assist-smile', 'fake', '');
+    await expectLater(jobsRepo.report('job-assist-smile', 'fake', ''), says("You've already reported this job. FMD's team is reviewing it."));
+    await expectLater(jobsRepo.report('job-desk-bjh', 'other', ''), says("Tell us what's wrong."));
+    await expectLater(api.get<J>('/jobs/mine'), says('Complete your verification first: only verified dentists can post jobs.'));
     await expectLater(
-      patient.read(businessRepoProvider).apply('job-assoc', ''),
-      says('Dentist roles are for verified dentists.'),
-    );
-    await patient.read(businessRepoProvider).apply('job-assist', 'Keen to learn');
-    await expectLater(patient.read(businessRepoProvider).apply('job-assist', ''), says("You've already applied."));
-    await expectLater(
-      patient.read(businessRepoProvider).postJob({'title': 'x', 'kind': 'team'}),
+      jobsRepo.post({'title': 'Chairside assistant', 'role': 'assistant'}),
       says('Complete your verification first: only verified dentists can post jobs.'),
     );
+    await expectLater(patient.read(apiProvider).get<J>('/jobs/employers/nobody'), says("This employer isn't on FMD"));
+
     final dentist = await as('9000000002');
-    await dentist.read(businessRepoProvider).apply('job-assoc', '');
+    final dJobs = dentist.read(jobsRepoProvider);
+    // A dentist's profile starts from the account: city and CV are still missing.
+    await expectLater(dJobs.apply('job-assoc-smile', ''), says('Finish your profile first: City, CV'));
+    final dc = (await dentist.read(apiProvider).get<J>('/jobs/career'))['profile'] as J;
+    expect((dc['qualifications'], dc['registration_no']), ('BDS, MDS', 'KSDC-A-12345'));
+    await dJobs.saveCareer({...dc, 'city': 'Bengaluru', 'cv': {'name': 'cv.pdf'}});
+    await dJobs.apply('job-assoc-smile', '');
+
     final owner = await as('9000000003');
-    final listings = objs((await owner.read(apiProvider).get<J>('/jobs'))['listings']);
-    expect(listings.firstWhere((j) => j['id'] == 'job-assoc')['applicant_count'], 2);
+    final oApi = owner.read(apiProvider);
+    final listings = objs((await oApi.get<J>('/jobs/mine'))['items']);
+    final assoc = listings.firstWhere((j) => j['id'] == 'job-assoc-smile');
+    expect((assoc['applicant_count'], assoc['new_count']), (5, 2));
+    expect(listings.map((j) => j['id']), isNot(contains('job-assoc-kor')), reason: "only your own clinic's jobs");
+    final applicants = objs((await oApi.get<J>('/jobs/job-assoc-smile/applicants'))['items']);
+    expect(applicants.every((a) => a['status'] != 'sent'), isTrue, reason: 'opening them marks them seen');
+    await owner.read(jobsRepoProvider).setStatus('job-assoc-smile', '${applicants.first['id']}', 'shortlisted');
+    await expectLater(
+      patient.read(apiProvider).get<J>('/jobs/job-assoc-smile/applicants'),
+      says('Not your job.'),
+    );
+    await expectLater(
+      owner.read(jobsRepoProvider).setStatus('job-assoc-kor', 'x', 'seen'),
+      says('Not your job.'),
+    );
 
     // Billing at the desk (any member), reports for owners only.
     final reception = await as('9000000009');
@@ -703,10 +749,38 @@ void main() {
     expect(back.single['status'], 'answered');
     // Only verified dentists list jobs: companies and unverified dentists are told to verify first.
     await expectLater(
-      company.read(businessRepoProvider).postJob({'title': 'Sales trainee', 'kind': 'team'}),
+      company.read(jobsRepoProvider).post({'title': 'Sales trainee', 'role': 'other'}),
       says('Complete your verification first: only verified dentists can post jobs.'),
     );
-    await owner.read(businessRepoProvider).postJob({'title': 'Chairside assistant', 'kind': 'team'});
+    await expectLater(
+      owner.read(jobsRepoProvider).post({
+        'title': 'Dental nurse',
+        'role': 'assistant',
+        'city': 'Pune',
+        'description': 'Chairside help for a busy clinic on weekdays.',
+        'salary_min': '18000',
+        'salary_max': '12000',
+      }),
+      says('Enter the salary range lowest first, or leave it empty.'),
+    );
+    final ok = await owner.read(jobsRepoProvider).post({
+      'title': 'Dental nurse',
+      'role': 'assistant',
+      'type': 'part_time',
+      'city': 'Pune',
+      'area': 'Baner',
+      'description': 'Chairside help for a busy clinic on weekdays.',
+      'requirements': 'Diploma\nKind with patients',
+      'salary_min': '15000',
+      'salary_max': '20000',
+    });
+    expect((ok['space'], strs(ok['requirements']).length, (ok['employer'] as J)['id']), ('team', 2, 'smile-studio'));
+    expect(objs((await patient.read(apiProvider).get<J>('/jobs', query: {'q': 'dental nurse'}))['items']), hasLength(1));
+    await owner.read(jobsRepoProvider).close('${ok['id']}');
+    expect(objs((await patient.read(apiProvider).get<J>('/jobs', query: {'q': 'dental nurse'}))['items']), isEmpty);
+    expect((await patient.read(apiProvider).get<J>('/jobs/${ok['id']}'))['state'], 'closed');
+    await owner.read(jobsRepoProvider).renew('${ok['id']}');
+    expect((await patient.read(apiProvider).get<J>('/jobs/${ok['id']}'))['state'], 'active');
     await expectLater(patient.read(apiProvider).get<J>('/company'), says('This is for dental company accounts.'));
 
     // Scholar: students with the membership only; the quiz is scored on the server.
