@@ -16,10 +16,44 @@ const visitTypes = {
   'treatment': ('Treatment visit', 'Treatment your dentist already advised, about 60 min'),
 };
 
+/// One time at one clinic: `open`, `few` (filling fast) or `full` (booked; shown but can't be picked).
+class Slot {
+  Slot.fromJson(J j) : time = j['time'] as String, state = j['state'] as String;
+  final String time; // HH:mm, India
+  final String state;
+  bool get bookable => state != 'full';
+  int get hour => int.parse(time.substring(0, 2));
+}
+
+/// A place a dentist sees patients, with its open times on a day. A dentist can have several (mornings at one clinic,
+/// evenings at another), so times are listed per clinic.
+class Venue {
+  Venue.fromJson(J j)
+    : id = j['id'] as String,
+      name = j['name'] as String,
+      area = j['area'] as String? ?? '',
+      address = j['address'] as String? ?? '',
+      city = j['city'] as String? ?? '',
+      distanceKm = (j['distance_km'] as num?)?.toDouble(),
+      fee = (j['fee'] as num?)?.toInt(),
+      tags = strs(j['tags']),
+      timing = j['timing'] as String? ?? '',
+      slots = objs(j['slots']).map(Slot.fromJson).toList();
+  final String id, name, area, address, city, timing;
+  final double? distanceKm;
+  final int? fee;
+  final List<String> tags;
+  final List<Slot> slots;
+}
+
 class DaySlots {
-  DaySlots.fromJson(J j) : date = j['date'] as String, slots = strs(j['slots']);
+  DaySlots.fromJson(J j)
+    : date = j['date'] as String,
+      slots = strs(j['slots']),
+      venues = objs(j['venues']).map(Venue.fromJson).toList();
   final String date; // yyyy-mm-dd, India
-  final List<String> slots; // HH:mm, India
+  final List<String> slots; // HH:mm, India: every bookable time across clinics
+  final List<Venue> venues;
 }
 
 const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -67,9 +101,11 @@ class Appointment {
       time = j['time'] as String,
       reason = j['reason'] as String,
       note = j['note'] as String?,
+      clinicName = j['clinic_name'] as String?,
+      clinicArea = j['clinic_area'] as String?,
       status = j['status'] as String;
   final String id, publicId, dentistName, date, time, reason, status;
-  final String? note;
+  final String? note, clinicName, clinicArea;
 
   /// The instant, from India's fixed +05:30.
   DateTime get startsAt => DateTime.parse('${date}T$time:00+05:30');
@@ -93,6 +129,15 @@ final slotsProvider = FutureProvider.autoDispose.family<List<DaySlots>, String>(
       objs((await ref.read(apiProvider).get<J>('/providers/$publicId/slots'))['days']).map(DaySlots.fromJson).toList(),
 );
 
+/// Every clinic a dentist sees patients at, with their days and hours (demo).
+final venuesProvider = FutureProvider.autoDispose.family<List<Venue>, String>(
+  (ref, publicId) async =>
+      (await ref.read(apiProvider).get<List<dynamic>>('/providers/$publicId/venues'))
+          .cast<J>()
+          .map(Venue.fromJson)
+          .toList(),
+);
+
 final appointmentsProvider = FutureProvider.autoDispose<List<Appointment>>((ref) async {
   ref.watch(sessionProvider.select((s) => s.value?.id));
   final list = await ref.read(apiProvider).get<List<dynamic>>('/me/appointments');
@@ -111,6 +156,7 @@ class BookingRepository {
     required String time,
     required String reason,
     String? note,
+    String? clinicId,
   }) async {
     final r = await _ref.read(apiProvider).post<J>('/me/appointments', {
       'public_id': publicId,
@@ -118,13 +164,18 @@ class BookingRepository {
       'time': time,
       'reason': reason,
       'note': note,
+      'clinic_id': clinicId,
     });
     _ref.invalidate(appointmentsProvider);
     return Appointment.fromJson(r);
   }
 
-  Future<void> reschedule(String id, {required String date, required String time}) async {
-    await _ref.read(apiProvider).post<J>('/me/appointments/$id/reschedule', {'date': date, 'time': time});
+  Future<void> reschedule(String id, {required String date, required String time, String? clinicId}) async {
+    await _ref.read(apiProvider).post<J>('/me/appointments/$id/reschedule', {
+      'date': date,
+      'time': time,
+      'clinic_id': clinicId,
+    });
     _ref.invalidate(appointmentsProvider);
   }
 
