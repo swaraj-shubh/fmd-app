@@ -100,10 +100,11 @@ class DockScaffold extends StatelessWidget {
   }
 }
 
-/// The bottom bar for each kind of account (branch numbers are the shell's, in router.dart).
-/// Patients: Home, Find, Explore, FMD AI, Me. Dentists, clinic staff and students swap FMD AI for Jobs.
-/// Companies: Home, Explore, Jobs, Me. Clinic desk work lives in FMD Clinic OS and study in FMD Scholar.
-/// Live build (no Explore, Jobs or FMD AI yet): Home, Find, a dentist's Profile and Verify, Me.
+/// The bottom bar for each kind of account (branch numbers are the shell's, in router.dart). FMD AI is always the
+/// middle tab. Patients: Home, Find, FMD AI, Explore, Me. Everyone else (dentists, clinic staff, students,
+/// companies) has no Find tab (it's a card on Home): Home, Explore, FMD AI, Jobs, Me. Clinic desk work lives in FMD
+/// Clinic OS and study in FMD Scholar. Live build (no Explore, Jobs or FMD AI yet): Home, Find, a dentist's Profile
+/// and Verify, Me.
 List<DockTab> dockTabsFor(Me? me, {required bool demo}) {
   const home = DockTab('home', 'Home', 0), find = DockTab('search', 'Find', 1), you = DockTab('user', 'Me', 4);
   const explore = DockTab('compass', 'Explore', 7),
@@ -117,8 +118,8 @@ List<DockTab> dockTabsFor(Me? me, {required bool demo}) {
       you,
     ];
   }
-  if (me == null) return [home, find, explore, ai, you];
-  if (me.isCompany) return [home, explore, jobs, you];
-  final works = me.isDentist || me.hasClinic || me.isStudent;
-  return [home, find, explore, works ? jobs : ai, you];
+  if (me == null || !(me.isDentist || me.hasClinic || me.isStudent || me.isCompany)) {
+    return [home, find, ai, explore, you];
+  }
+  return [home, explore, ai, jobs, you];
 }

@@ -145,6 +145,15 @@ class HomeScreen extends ConsumerWidget {
         if (Config.demo && (me.isDentist || me.hasClinic || me.isStudent || me.isCompany)) ...[
           const Gap(12),
           _Card(
+            icon: 'search',
+            title: 'Find a dentist',
+            body: 'Search verified dentists and clinics near you.',
+            actions: [Btn.small('Find a dentist', onPressed: () => context.go('/find'))],
+          ),
+        ],
+        if (Config.demo && (me.isDentist || me.hasClinic || me.isStudent || me.isCompany)) ...[
+          const Gap(12),
+          _Card(
             icon: 'brief',
             title: 'FMD Membership',
             body: 'Plans for dental professionals. Every job listing stays free.',

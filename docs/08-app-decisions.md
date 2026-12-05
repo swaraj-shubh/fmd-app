@@ -192,8 +192,8 @@ Where the demo is simpler than the backend, so check these against the real one:
   link (`Config.clinicOsUrl`, `Config.scholarUrl`; the installed app claims it, otherwise its web page opens).
   Clinic notifications and the account's "Open in Clinic OS" use the same handoff. The data layer for the clinic
   endpoints stays for those apps and for the tests.
-- **Bottom bar by role** (`dockTabsFor` in `lib/shells/dock.dart`, each tab has its name under the icon):
-  patient: Home, Find, Explore, FMD AI, Me · dentist, clinic staff, student: Home, Find, Explore, Jobs, Me ·
-  company: Home, Explore, Jobs, Me · live build (no Explore, Jobs or FMD AI yet): Home, Find, Profile and Verify
-  (dentists), Me. Jobs is a tab, not a pushed page; patients reach no Jobs (it isn't theirs).
+- **Bottom bar by role** (`dockTabsFor` in `lib/shells/dock.dart`, each tab has its name under the icon; FMD AI is
+  always the middle tab): patient: Home, Find, FMD AI, Explore, Me · dentist, clinic staff, student, company: Home,
+  Explore, FMD AI, Jobs, Me (Find is a card on Home for them) · live build (no Explore, Jobs or FMD AI yet): Home,
+  Find, Profile and Verify (dentists), Me. Jobs is a tab, not a pushed page; patients reach no Jobs.
 - The Settings gear is now a real cog (it looked like a sun).

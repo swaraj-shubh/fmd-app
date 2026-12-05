@@ -61,8 +61,8 @@ void main() {
       'dentist_profile': {'public_id': 'FMD-D-1', 'verification_status': 'verified'},
     };
 
-    test('patients get FMD AI; dentists, clinic staff and students get Jobs instead', () {
-      expect(bar(who()), ['Home', 'Find', 'Explore', 'FMD AI', 'Me']);
+    test('FMD AI is always the middle tab; only patients get Find in the bar', () {
+      expect(bar(who()), ['Home', 'Find', 'FMD AI', 'Explore', 'Me']);
       for (final extra in [
         dentist,
         {
@@ -71,13 +71,13 @@ void main() {
           ],
         },
         {'account_kind': 'student'},
+        {'account_kind': 'company'},
       ]) {
-        expect(bar(who(extra)), ['Home', 'Find', 'Explore', 'Jobs', 'Me']);
+        expect(bar(who(extra)), ['Home', 'Explore', 'FMD AI', 'Jobs', 'Me']);
       }
     });
 
-    test('companies get four tabs; the live build has no Explore, Jobs or FMD AI yet', () {
-      expect(bar(who({'account_kind': 'company'})), ['Home', 'Explore', 'Jobs', 'Me']);
+    test('the live build has no Explore, Jobs or FMD AI yet', () {
       expect(bar(who(), demo: false), ['Home', 'Find', 'Me']);
     });
   });
