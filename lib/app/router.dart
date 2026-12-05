@@ -15,6 +15,7 @@ import '../features/business/company_screen.dart';
 import '../features/jobs/applications_screen.dart';
 import '../features/jobs/career_screen.dart';
 import '../features/jobs/employer_page.dart';
+import '../features/jobs/job_motion.dart';
 import '../features/jobs/job_page.dart';
 import '../features/jobs/jobs_board.dart';
 import '../features/jobs/jobs_screen.dart';
@@ -136,15 +137,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       r('/company', (_) => const CompanyScreen()),
       r('/chat/:id', (s) => ChatScreen(s.pathParameters['id']!)),
       // FMD Jobs pages, pushed over the shell (the website's /jobs/...). Fixed paths come before /jobs/:id.
-      r('/jobs/dentists', (_) => const JobsBoard('dentist')),
-      r('/jobs/team', (_) => const JobsBoard('team')),
-      r('/jobs/applications', (_) => const ApplicationsScreen()),
-      r('/jobs/career', (_) => const CareerScreen()),
-      r('/jobs/mine', (_) => const MyListingsScreen()),
-      r('/jobs/mine/:id', (s) => ApplicantsScreen(s.pathParameters['id']!)),
-      r('/jobs/new', (s) => PostJobScreen(editId: s.uri.queryParameters['edit'])),
-      r('/jobs/employers/:id', (s) => EmployerScreen(s.pathParameters['id']!)),
-      r('/jobs/:id', (s) => JobScreen(s.pathParameters['id']!)),
+      GoRoute(path: '/jobs/dentists', pageBuilder: (_, s) => jobPage(s, const JobsBoard('dentist'))),
+      GoRoute(path: '/jobs/team', pageBuilder: (_, s) => jobPage(s, const JobsBoard('team'))),
+      GoRoute(path: '/jobs/applications', pageBuilder: (_, s) => jobPage(s, const ApplicationsScreen())),
+      GoRoute(path: '/jobs/career', pageBuilder: (_, s) => jobPage(s, const CareerScreen())),
+      GoRoute(path: '/jobs/mine', pageBuilder: (_, s) => jobPage(s, const MyListingsScreen())),
+      GoRoute(path: '/jobs/mine/:id', pageBuilder: (_, s) => jobPage(s, ApplicantsScreen(s.pathParameters['id']!))),
+      GoRoute(path: '/jobs/new', pageBuilder: (_, s) => jobPage(s, PostJobScreen(editId: s.uri.queryParameters['edit']))),
+      GoRoute(path: '/jobs/employers/:id', pageBuilder: (_, s) => jobPage(s, EmployerScreen(s.pathParameters['id']!))),
+      GoRoute(path: '/jobs/:id', pageBuilder: (_, s) => jobPage(s, JobScreen(s.pathParameters['id']!))),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => Consumer(
           builder: (context, ref, _) => DockScaffold(

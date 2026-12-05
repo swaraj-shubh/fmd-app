@@ -75,7 +75,12 @@ class _FormState extends ConsumerState<_Form> {
         Field(label: 'City', controller: _c['city'], maxLength: 60),
         Field(label: 'Qualifications', controller: _c['qualifications'], maxLength: 120, hint: 'e.g. BDS, MDS'),
         if (dentist) ...[
-          Field(label: 'Dental council', controller: _c['council'], maxLength: 80, hint: 'e.g. Karnataka State Dental Council'),
+          Field(
+            label: 'Dental council',
+            controller: _c['council'],
+            maxLength: 80,
+            hint: 'e.g. Karnataka State Dental Council',
+          ),
           Field(label: 'Registration number', controller: _c['registration_no'], maxLength: 40),
         ],
         const FieldLabel('CV'),

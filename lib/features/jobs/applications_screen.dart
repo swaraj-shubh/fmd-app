@@ -6,6 +6,7 @@ import '../../app/theme/tokens.dart';
 import '../../core/models/json.dart';
 import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
+import 'job_motion.dart';
 import 'job_widgets.dart';
 import 'jobs_repository.dart';
 
@@ -31,10 +32,7 @@ class ApplicationsScreen extends ConsumerWidget {
                   ),
                 ]
               : [
-                  for (final a in items) ...[
-                    _Row(a),
-                    const Gap(12),
-                  ],
+                  for (final (i, a) in items.indexed) ...[Reveal(index: i, child: _Row(a)), const Gap(12)],
                 ],
         ),
       ],
@@ -60,7 +58,12 @@ class _Row extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${j['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.h3.copyWith(fontSize: 15.5)),
+                Text(
+                  '${j['title']}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: T.h3.copyWith(fontSize: 15.5),
+                ),
                 Text(
                   '${e['name']} · applied ${postedAgo(a['at'] as String).toLowerCase()}',
                   maxLines: 2,

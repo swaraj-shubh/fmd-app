@@ -7,7 +7,14 @@ import '../../core/state.dart';
 
 /// The filters of a board, as the website has them in its query string.
 class JobFilters {
-  const JobFilters({this.space = 'dentist', this.q = '', this.role = '', this.city = '', this.type = '', this.exp = ''});
+  const JobFilters({
+    this.space = 'dentist',
+    this.q = '',
+    this.role = '',
+    this.city = '',
+    this.type = '',
+    this.exp = '',
+  });
   final String space, q, role, city, type, exp;
 
   JobFilters copy({String? q, String? role, String? city, String? type, String? exp}) => JobFilters(

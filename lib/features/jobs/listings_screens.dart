@@ -7,6 +7,7 @@ import '../../core/api/api_error.dart';
 import '../../core/models/json.dart';
 import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
+import 'job_motion.dart';
 import 'job_widgets.dart';
 import 'jobs_repository.dart';
 
@@ -30,9 +31,17 @@ class MyListingsScreen extends ConsumerWidget {
           data: (d) {
             final items = objs(d['items']);
             if (items.isEmpty) {
-              return [const StateView(icon: 'brief', title: 'No listings yet', body: 'Every listing is free and runs 30 days.')];
+              return [
+                const StateView(
+                  icon: 'brief',
+                  title: 'No listings yet',
+                  body: 'Every listing is free and runs 30 days.',
+                ),
+              ];
             }
-            return [for (final j in items) ...[_Listing(j), const Gap(12)]];
+            return [
+              for (final (i, j) in items.indexed) ...[Reveal(index: i, child: _Listing(j)), const Gap(12)],
+            ];
           },
         ),
       ],
@@ -121,7 +130,9 @@ class ApplicantsScreen extends ConsumerWidget {
           error: (e, _) => [ErrorView(e, onRetry: () => ref.invalidate(applicantsProvider(id)))],
           data: (items) => items.isEmpty
               ? [const StateView(icon: 'users', title: 'No applicants yet')]
-              : [for (final a in items) ...[_Applicant(id, a), const Gap(12)]],
+              : [
+                  for (final (i, a) in items.indexed) ...[Reveal(index: i, child: _Applicant(id, a)), const Gap(12)],
+                ],
         ),
       ],
     );
@@ -158,7 +169,8 @@ class _Applicant extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${a['name']}', style: T.h3),
-                    if ('${p['headline']}'.isNotEmpty) Text('${p['headline']}', style: T.bodyMuted.copyWith(fontSize: 13)),
+                    if ('${p['headline']}'.isNotEmpty)
+                      Text('${p['headline']}', style: T.bodyMuted.copyWith(fontSize: 13)),
                   ],
                 ),
               ),
@@ -271,7 +283,12 @@ class _PostFormState extends ConsumerState<_PostForm> {
           onChanged: (v) => setState(() => _role = v ?? _role),
         ),
         Field(label: 'Job title', controller: _c['title'], maxLength: 100, hint: 'e.g. Associate dentist'),
-        SelectField<String>(label: 'Type', items: jobTypes, value: _type, onChanged: (v) => setState(() => _type = v ?? _type)),
+        SelectField<String>(
+          label: 'Type',
+          items: jobTypes,
+          value: _type,
+          onChanged: (v) => setState(() => _type = v ?? _type),
+        ),
         SelectField<String>(
           label: 'City',
           items: {for (final c in jobCities) c: c},
@@ -295,23 +312,55 @@ class _PostFormState extends ConsumerState<_PostForm> {
         Row(
           children: [
             Expanded(
-              child: Field(label: 'Pay from (₹)', optional: true, controller: _c['salary_min'], keyboard: TextInputType.number, maxLength: 7),
+              child: Field(
+                label: 'Pay from (₹)',
+                optional: true,
+                controller: _c['salary_min'],
+                keyboard: TextInputType.number,
+                maxLength: 7,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Field(label: 'Pay to (₹)', optional: true, controller: _c['salary_max'], keyboard: TextInputType.number, maxLength: 7),
+              child: Field(
+                label: 'Pay to (₹)',
+                optional: true,
+                controller: _c['salary_max'],
+                keyboard: TextInputType.number,
+                maxLength: 7,
+              ),
             ),
           ],
         ),
         Text(
-          _role == 'locum' ? 'Locum pay is per day; other roles per month.' : 'Pay is per month. Leave empty to say "Pay at interview".',
+          _role == 'locum'
+              ? 'Locum pay is per day; other roles per month.'
+              : 'Pay is per month. Leave empty to say "Pay at interview".',
           style: T.small,
         ),
         const Gap(14),
         Field(label: 'About the role', controller: _c['description'], maxLength: 1000, maxLines: 4),
-        Field(label: 'Day to day', optional: true, controller: _c['day_to_day'], maxLines: 3, help: 'One point per line.'),
-        Field(label: 'What you need', optional: true, controller: _c['requirements'], maxLines: 3, help: 'One point per line.'),
-        Field(label: 'What you get', optional: true, controller: _c['benefits'], maxLines: 3, help: 'One point per line.'),
+        Field(
+          label: 'Day to day',
+          optional: true,
+          controller: _c['day_to_day'],
+          maxLines: 3,
+          help: 'One point per line.',
+        ),
+        Field(
+          label: 'What you need',
+          optional: true,
+          controller: _c['requirements'],
+          maxLines: 3,
+          help: 'One point per line.',
+        ),
+        Field(
+          label: 'What you get',
+          optional: true,
+          controller: _c['benefits'],
+          maxLines: 3,
+          help: 'One point per line.',
+        ),
         ErrorBox(_error),
         Btn(
           _j == null ? 'Post job' : 'Save changes',

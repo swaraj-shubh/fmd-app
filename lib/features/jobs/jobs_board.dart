@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/tokens.dart';
 import '../../core/widgets/ui.dart';
+import 'job_motion.dart';
 import 'job_widgets.dart';
 import 'jobs_repository.dart';
 
@@ -47,7 +48,9 @@ class _JobsBoardState extends ConsumerState<JobsBoard> {
           final v = await pickOption(context, title, {'': label, ...options}, value);
           if (v != null) on(v);
         },
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: fmdEase,
           height: 40,
           padding: const EdgeInsets.only(left: 16, right: 12),
           decoration: BoxDecoration(
@@ -97,10 +100,7 @@ class _JobsBoardState extends ConsumerState<JobsBoard> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text('FMD Jobs', style: T.h3.copyWith(fontSize: 17)),
-                    ),
+                    child: Semantics(header: true, child: Text('FMD Jobs', style: T.h3.copyWith(fontSize: 17))),
                   ),
                 ],
               ),
@@ -170,7 +170,11 @@ class _JobsBoardState extends ConsumerState<JobsBoard> {
                             scrollDirection: Axis.horizontal,
                             clipBehavior: Clip.none,
                             children: [
-                              JobChip('All roles', on: _f.role.isEmpty, onTap: () => _set(_f.copy(role: ''))),
+                              JobChip(
+                                'All roles',
+                                on: _f.role.isEmpty,
+                                onTap: () => _set(_f.copy(role: '')),
+                              ),
                               for (final e in roles.entries) ...[
                                 const SizedBox(width: 8),
                                 JobChip(
@@ -216,7 +220,7 @@ class _JobsBoardState extends ConsumerState<JobsBoard> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(T.pad, 6, T.pad, 28),
                     children: [
-                      Text(title, style: T.title.copyWith(fontSize: 30)),
+                      Reveal(child: Text(title, style: T.title.copyWith(fontSize: 30))),
                       const Gap(8),
                       Text(line, style: T.bodyMuted.copyWith(fontSize: 14.5)),
                       if (widget.space == 'dentist') ...[
@@ -237,44 +241,68 @@ class _JobsBoardState extends ConsumerState<JobsBoard> {
                         ),
                       ],
                       const Gap(18),
-                      ...list.when(
-                        skipLoadingOnReload: true,
-                        loading: () => [const SkeletonList(count: 3, height: 168)],
-                        error: (e, _) => [ErrorView(e, onRetry: () => ref.invalidate(jobsListProvider(_f)))],
-                        data: (items) => items.isEmpty
-                            ? [
-                                CardBox(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        'No roles match these filters',
-                                        textAlign: TextAlign.center,
-                                        style: T.h3.copyWith(fontSize: 16),
-                                      ),
-                                      const Gap(10),
-                                      GestureDetector(
-                                        onTap: () {
-                                          _q.clear();
-                                          _set(JobFilters(space: widget.space));
-                                        },
-                                        child: Text(
-                                          'Clear filters',
-                                          style: T.label.copyWith(color: T.accent, fontSize: 14),
+                      Swap(
+                        ms: 320,
+                        alignment: Alignment.topCenter,
+                        child: Column(
+                          key: ValueKey(list.isLoading ? 'loading' : _f.query.toString()),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: list.when(
+                            skipLoadingOnReload: true,
+                            loading: () => [const SkeletonList(count: 3, height: 168)],
+                            error: (e, _) => [ErrorView(e, onRetry: () => ref.invalidate(jobsListProvider(_f)))],
+                            data: (items) => items.isEmpty
+                                ? [
+                                    Reveal(
+                                      child: CardBox(
+                                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+                                        child: Column(
+                                          children: [
+                                            Container(
+                                              width: 56,
+                                              height: 56,
+                                              decoration: const BoxDecoration(
+                                                color: T.surface2,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              alignment: Alignment.center,
+                                              child: const FmdIcon('search', size: 26, color: T.muted),
+                                            ),
+                                            const Gap(14),
+                                            Text(
+                                              'No roles match these filters',
+                                              textAlign: TextAlign.center,
+                                              style: T.h3.copyWith(fontSize: 16),
+                                            ),
+                                            const Gap(10),
+                                            GestureDetector(
+                                              onTap: () {
+                                                _q.clear();
+                                                _set(JobFilters(space: widget.space));
+                                              },
+                                              child: Padding(
+                                                padding: const EdgeInsets.all(8),
+                                                child: Text(
+                                                  'Clear filters',
+                                                  style: T.label.copyWith(color: T.accent, fontSize: 14),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
+                                    ),
+                                  ]
+                                : [
+                                    Text('${items.length} open role${items.length > 1 ? 's' : ''}', style: T.bodyMuted),
+                                    const Gap(12),
+                                    for (final (i, j) in items.indexed) ...[
+                                      Reveal(index: i, child: JobCard(j)),
+                                      const Gap(14),
                                     ],
-                                  ),
-                                ),
-                              ]
-                            : [
-                                Text(
-                                  '${items.length} open role${items.length > 1 ? 's' : ''}',
-                                  style: T.bodyMuted,
-                                ),
-                                const Gap(12),
-                                for (final j in items) ...[JobCard(j), const Gap(14)],
-                              ],
+                                  ],
+                          ),
+                        ),
                       ),
                     ],
                   ),

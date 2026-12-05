@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,12 +72,25 @@ String experienceLabel(J j) => (j['min_years'] as int) > 0 ? '${j['min_years']}+
 
 /// The employer's mark: initials on a tile (dark in listings, soft blue elsewhere).
 class EmployerLogo extends StatelessWidget {
-  const EmployerLogo(this.e, {super.key, this.size = 52, this.dark = false});
+  const EmployerLogo(this.e, {super.key, this.size = 52, this.dark = false, this.hero});
   final J e;
   final double size;
   final bool dark;
+
+  /// A Hero tag: the logo flies from a card to the page it opens.
+  final String? hero;
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
+  Widget build(BuildContext context) {
+    final tile = _tile();
+    return hero == null
+        ? tile
+        : Hero(
+            tag: hero!,
+            child: Material(type: MaterialType.transparency, child: tile),
+          );
+  }
+
+  Widget _tile() => ExcludeSemantics(
     child: Container(
       width: size,
       height: size,
@@ -133,9 +147,21 @@ class JobFact extends StatelessWidget {
     children: [
       FmdIcon(icon, size: 15, color: T.accent),
       const SizedBox(width: 6),
-      Flexible(child: Text(text, style: T.body.copyWith(fontSize: 13.5, color: const Color(0xFFC9D0DF)))),
+      Flexible(
+        child: Text(text, style: T.body.copyWith(fontSize: 13.5, color: const Color(0xFFC9D0DF))),
+      ),
     ],
   );
+}
+
+List<Widget> _badges(J j) {
+  final app = j['application'] as J?;
+  final fresh = DateTime.now().difference(DateTime.parse(j['posted_at'] as String)).inDays <= 2;
+  return [
+    if (fresh && j['state'] == 'active') const Pill('New', color: T.ok),
+    if (app != null) Pill('Applied · ${applicationLabels[app['status']]}', color: applicationColor('${app['status']}')),
+    if (j['saved'] == true) const Pill('Kept', color: T.accent, icon: 'bookmarked'),
+  ];
 }
 
 /// A listing: who, how much, and the facts that decide a tap.
@@ -154,7 +180,7 @@ class JobCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              EmployerLogo(e, size: 48, dark: true),
+              EmployerLogo(e, size: 48, dark: true, hero: 'job-logo-${j['id']}'),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -183,14 +209,12 @@ class JobCard extends StatelessWidget {
               ),
             ],
           ),
+          if (_badges(j).isNotEmpty) ...[const Gap(12), Wrap(spacing: 6, runSpacing: 6, children: _badges(j))],
           const Gap(12),
           Text.rich(
             TextSpan(
               children: [
-                TextSpan(
-                  text: amount,
-                  style: T.title.copyWith(fontSize: 20, letterSpacing: -0.3),
-                ),
+                TextSpan(text: amount, style: T.title.copyWith(fontSize: 20, letterSpacing: -0.3)),
                 if (per.isNotEmpty) TextSpan(text: '  $per', style: T.bodyMuted),
               ],
             ),
@@ -240,10 +264,16 @@ class JobChip extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: GestureDetector(
-        onTap: onTap,
+        onTap: onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              },
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: const Duration(milliseconds: 220),
+          curve: fmdEase,
           height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           alignment: Alignment.center,

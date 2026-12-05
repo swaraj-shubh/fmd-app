@@ -6,6 +6,7 @@ import '../../app/theme/tokens.dart';
 import '../../core/models/json.dart';
 import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
+import 'job_motion.dart';
 import 'job_widgets.dart';
 import 'jobs_repository.dart';
 
@@ -83,7 +84,10 @@ class EmployerScreen extends ConsumerWidget {
                 children: [
                   Text('About', style: T.cardTitle),
                   const Gap(8),
-                  Text('${e['about']}', style: T.body.copyWith(fontSize: 15, height: 1.55, color: const Color(0xFFC9D0DF))),
+                  Text(
+                    '${e['about']}',
+                    style: T.body.copyWith(fontSize: 15, height: 1.55, color: const Color(0xFFC9D0DF)),
+                  ),
                   if (photos.length > 1) ...[
                     const Gap(14),
                     LayoutBuilder(
@@ -112,7 +116,7 @@ class EmployerScreen extends ConsumerWidget {
             if (jobs.isEmpty)
               CardBox(child: Text('No open roles right now.', style: T.bodyMuted))
             else
-              for (final j in jobs) ...[JobCard(j), const Gap(14)],
+              for (final (i, j) in jobs.indexed) ...[Reveal(index: i, child: JobCard(j)), const Gap(14)],
           ],
         );
       },

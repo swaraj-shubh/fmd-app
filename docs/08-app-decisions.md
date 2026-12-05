@@ -226,3 +226,6 @@ Where the demo is simpler than the backend, so check these against the real one:
 - Only verified dentists post, renew, close, and see applicants (clinic owners for their clinic's jobs).
 - Not ported: Consultation (visiting specialists for a case), the website's third door. Endpoints are proposed, under
   `/jobs/...`, answered by `demo_jobs.dart` only.
+
+## Jobs motion (`lib/features/jobs/job_motion.dart`)
+Every Jobs page slides in (`jobPage`), lists and sections rise in with a stagger (`Reveal`), counts tick up (`CountUp`), in-place state changes cross-fade (`Swap`, `KeepIcon`), logos fly to the page they open (Hero), and a sent application ends on a drawn check (`DoneBadge`). All of it stops when the phone's "remove animations" setting is on. The job page has a swipeable photo header that collapses into a title bar.
