@@ -55,7 +55,7 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 2800),
   );
-  late final AnimationController _ring = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))
+  late final AnimationController _ring = AnimationController(vsync: this, duration: const Duration(milliseconds: 7000))
     ..repeat();
   late final AnimationController _bounce = AnimationController(
     vsync: this,
@@ -65,11 +65,10 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
   Timer? _timer;
   late final List<String> _script;
   int _line = 0, _chars = 0;
-  bool _going = false, _tapped = false, _intro = true;
+  bool _going = false, _intro = true;
 
   /// When the cold-open last started: a rebuild of Home soon after must not play it again.
   static DateTime? _lastIntro;
-  Mood _mood = Mood.idle;
 
   @override
   void initState() {
@@ -128,11 +127,9 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
     }
     if (_chars < _script[_line].characters.length) {
       setState(() => _chars++);
-      _mood = Mood.explaining;
       if (_chars == _script[_line].characters.length) _hold = 0;
       return;
     }
-    if (_mood != Mood.idle) setState(() => _mood = Mood.idle);
     _hold++;
     // How long a finished line stays: the greeting a little, a quote or a nudge longer.
     if (_hold > (_line == 0 ? 55 : 95)) {
@@ -157,8 +154,6 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
     _going = true;
     HapticFeedback.mediumImpact();
     setState(() {
-      _tapped = true;
-      _mood = Mood.explaining;
       _script[_line] = "Let's go! ✨";
       _chars = _script[_line].characters.length;
     });
@@ -175,8 +170,6 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
     if (!mounted) return;
     setState(() {
       _going = false;
-      _tapped = false;
-      _mood = Mood.idle;
       _script[_line] = _nudges[0];
       _chars = 0;
     });
@@ -236,26 +229,24 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
                           alignment: Alignment.bottomCenter,
                           clipBehavior: Clip.none,
                           children: [
-                            if (!still && !_tapped)
-                              for (final o in [0.0, 0.5])
-                                Positioned(
-                                  bottom: 30,
-                                  child: Opacity(
-                                    opacity: (1 - ((_ring.value + o) % 1)) * 0.32,
-                                    child: Container(
-                                      width: 70 + 150 * ((_ring.value + o) % 1),
-                                      height: 70 + 150 * ((_ring.value + o) % 1),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(color: T.accent, width: 2),
-                                      ),
-                                    ),
-                                  ),
+                            if (!still)
+                              Positioned.fill(
+                                child: Transform.translate(
+                                  offset: Offset(0, -f),
+                                  child: CustomPaint(painter: MascotAura(_ring.value, front: false)),
                                 ),
+                              ),
                             Transform.translate(
                               offset: Offset(0, -f),
                               child: Transform.scale(scale: 1 + b, alignment: Alignment.bottomCenter, child: child),
                             ),
+                            if (!still)
+                              Positioned.fill(
+                                child: Transform.translate(
+                                  offset: Offset(0, -f),
+                                  child: CustomPaint(painter: MascotAura(_ring.value, front: true)),
+                                ),
+                              ),
                           ],
                         );
                       },
@@ -263,7 +254,7 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
                         key: _mascotKey,
                         height: mh,
                         width: mh * 576 / 768,
-                        child: AssistantMascot(mood: _mood, height: mh),
+                        child: const AssistantMascot(mood: Mood.idle, height: mh),
                       ),
                     ),
                   ),
@@ -463,7 +454,7 @@ class _PortalState extends State<_Portal> with SingleTickerProviderStateMixin {
                   top: pos.dy - h / 2 - out * 30,
                   child: Transform.scale(
                     scale: 1 + out * 0.12,
-                    child: Image.asset('assets/img/mascot-guide-1024.webp', height: h, excludeFromSemantics: true),
+                    child: AssistantMascot(mood: Mood.idle, height: h),
                   ),
                 ),
                 Positioned(

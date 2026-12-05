@@ -19,8 +19,42 @@ class AssistantMascot extends StatefulWidget {
   State<AssistantMascot> createState() => _AssistantMascotState();
 }
 
+// One player per mood for the whole app, shared by every mascot on screen: two mascots (the Home one and the one that
+// flies in on the cold-open) show the very same frame, so handing over from one to the other is seamless.
+class _Clip {
+  _Clip(Mood m)
+    : controller = VideoPlayerController.asset(
+        'assets/video/assistant-${m.name}.webm',
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+      );
+  final VideoPlayerController controller;
+  final users = <Object>{}; // mascots that want it playing right now
+  bool ready = false;
+  Future<void>? _loading;
+
+  Future<void> load() => _loading ??= () async {
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      ready = true;
+    } catch (_) {
+      // A phone that can't play it keeps the still picture.
+    }
+  }();
+
+  /// Plays while anyone wants it, pauses when nobody does.
+  void sync() {
+    if (!ready) return;
+    users.isNotEmpty ? controller.play() : controller.pause();
+  }
+}
+
+final _clips = <Mood, _Clip>{};
+_Clip _clipFor(Mood m) => _clips.putIfAbsent(m, () => _Clip(m));
+
 class _AssistantMascotState extends State<AssistantMascot> {
-  final _players = <Mood, VideoPlayerController>{};
+  final _used = <Mood>{};
   final _ready = <Mood>{};
   bool _visible = true;
 
@@ -30,34 +64,31 @@ class _AssistantMascotState extends State<AssistantMascot> {
     _start(Mood.idle);
   }
 
-  Future<void> _start(Mood m) async {
-    if (_players.containsKey(m)) return;
-    final c = VideoPlayerController.asset(
-      'assets/video/assistant-${m.name}.webm',
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-    );
-    _players[m] = c;
-    try {
-      await c.initialize();
-      await c.setLooping(true);
-      await c.setVolume(0);
-      if (!mounted) return;
+  void _start(Mood m) {
+    final clip = _clipFor(m);
+    _used.add(m);
+    if (clip.ready) {
+      _ready.add(m); // already loaded by someone else: no still picture, no wait
+      _sync();
+      return;
+    }
+    clip.load().then((_) {
+      if (!mounted || !clip.ready) return;
       setState(() => _ready.add(m));
       _sync();
-    } catch (_) {
-      // A phone that can't play it keeps the still picture.
-    }
+    });
   }
 
-  /// Only the current mood plays; the page being offscreen (another tab) pauses everything.
+  /// Only the current mood plays; the page being offscreen (another tab) stops asking for it.
   void _sync() {
-    for (final MapEntry(:key, :value) in _players.entries) {
-      if (!value.value.isInitialized) continue;
-      if (_visible && key == widget.mood) {
-        value.play();
+    for (final m in _used) {
+      final clip = _clipFor(m);
+      if (_visible && m == widget.mood && _ready.contains(m)) {
+        clip.users.add(this);
       } else {
-        value.pause();
+        clip.users.remove(this);
       }
+      clip.sync();
     }
   }
 
@@ -79,8 +110,9 @@ class _AssistantMascotState extends State<AssistantMascot> {
 
   @override
   void dispose() {
-    for (final c in _players.values) {
-      c.dispose();
+    for (final m in _used) {
+      final clip = _clipFor(m)..users.remove(this);
+      clip.sync();
     }
     super.dispose();
   }
@@ -109,7 +141,7 @@ class _AssistantMascotState extends State<AssistantMascot> {
                   duration: fade,
                   curve: Curves.easeInOut,
                   opacity: m == widget.mood ? 1 : 0,
-                  child: ColorFiltered(colorFilter: _cutout, child: VideoPlayer(_players[m]!)),
+                  child: ColorFiltered(colorFilter: _cutout, child: VideoPlayer(_clipFor(m).controller)),
                 ),
           ],
         ),

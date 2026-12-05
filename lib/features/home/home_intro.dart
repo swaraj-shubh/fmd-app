@@ -59,12 +59,13 @@ class _Spark {
 List<_Spark> _makeSparks() {
   final r = math.Random(11);
   double rr(double a, double b) => a + r.nextDouble() * (b - a);
-  _Spark one(double ts, double speed, double spread) {
-    final a = rr(0, math.pi * 2), v = rr(.4, 1) * speed;
+  // [near, far]: how far from the mascot's middle a spark starts, so they spray around the body and don't cover it.
+  _Spark one(double ts, double speed, double near, double far, {double down = 0}) {
+    final a = rr(0, math.pi * 2), v = rr(.4, 1) * speed, d = rr(near, far);
     return _Spark(
       ts,
-      math.cos(a) * rr(0, spread),
-      math.sin(a) * rr(0, spread),
+      math.cos(a) * d,
+      math.sin(a) * d + down,
       math.cos(a) * v,
       math.sin(a) * v - speed * .25,
       rr(7, 16),
@@ -75,9 +76,9 @@ List<_Spark> _makeSparks() {
   }
 
   return [
-    for (var i = 0; i < 24; i++) one(rr(.1, .26), 420, 10), // the tile waking up
-    for (var i = 0; i < 100; i++) one(rr(.27, .72), 380, 70), // shed along the flight
-    for (var i = 0; i < 44; i++) one(rr(.70, .74), 640, 14), // the landing burst
+    for (var i = 0; i < 24; i++) one(rr(.1, .26), 420, 0, 14), // the tile waking up
+    for (var i = 0; i < 90; i++) one(rr(.27, .72), 380, 70, 120), // shed along the flight, clear of the body
+    for (var i = 0; i < 44; i++) one(rr(.70, .74), 640, 60, 110, down: 60), // the landing burst, around the feet
   ];
 }
 
@@ -182,7 +183,7 @@ class _SparkPainter extends CustomPainter {
       canvas.save();
       canvas.translate(pos.dx, pos.dy);
       canvas.rotate(p.spin + dt * 4);
-      canvas.drawCircle(Offset.zero, r * 1.2, halo..color = col.withValues(alpha: a * .4));
+      canvas.drawCircle(Offset.zero, r * 1.2, halo..color = col.withValues(alpha: a * .22));
       canvas.drawPath(
         Path()
           ..moveTo(0, -r)
@@ -350,4 +351,90 @@ class _IntroState extends State<_Intro> with SingleTickerProviderStateMixin {
       },
     ),
   );
+}
+
+/// The mascot's resting glow on Home, in the same language as the cold-open: one slow blue ribbon circling it (behind,
+/// then in front) and a few sparkles that twinkle and drift up. [phase] runs 0 to 1 and repeats.
+class MascotAura extends CustomPainter {
+  const MascotAura(this.phase, {required this.front});
+  final double phase;
+  final bool front;
+
+  static final _stars = () {
+    final r = math.Random(5);
+    return [for (var i = 0; i < 11; i++) (r.nextDouble(), r.nextDouble(), r.nextDouble(), 4 + r.nextDouble() * 5)];
+  }();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height * .66), rx = size.width * .62, ry = rx * .27;
+    Offset at(double th) => c + Offset(rx * math.cos(th), ry * math.sin(th));
+    final glow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = _blur;
+    final core = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    for (var k = 0; k < 2; k++) {
+      final head = math.pi * 2 * phase + k * math.pi;
+      const n = 34;
+      Offset? prev;
+      double prevTh = 0;
+      for (var i = 0; i <= n; i++) {
+        final s = i / n, th = head - s * 2.6, p = at(th);
+        if (prev != null && (math.sin((th + prevTh) / 2) > 0) == front) {
+          final a = math.pow(1 - s, 1.4).toDouble() * (k == 0 ? .9 : .5);
+          final col = Color.lerp(const Color(0xFFD6E4FF), T.accent, math.pow(s, .45).toDouble())!;
+          final w = (k == 0 ? 5 : 3.5) * (1 - s) + .6;
+          canvas.drawLine(
+            prev,
+            p,
+            glow
+              ..color = T.accent.withValues(alpha: a * .5)
+              ..strokeWidth = w * 2.6,
+          );
+          canvas.drawLine(
+            prev,
+            p,
+            core
+              ..color = col.withValues(alpha: a)
+              ..strokeWidth = w,
+          );
+        }
+        prev = p;
+        prevTh = th;
+      }
+    }
+    if (!front) return;
+    final fill = Paint(), halo = Paint()..maskFilter = _blur;
+    for (var i = 0; i < _stars.length; i++) {
+      final (rx0, ry0, off, sz) = _stars[i];
+      final k = (phase * 2 + off) % 1; // each star twinkles about twice per turn of the ribbon
+      final a = math.pow(math.sin(k * math.pi), 2).toDouble();
+      if (a < .02) continue;
+      final p = Offset(
+        -size.width * .12 + rx0 * size.width * 1.24,
+        size.height * .05 + ry0 * size.height * .9 - 16 * k,
+      );
+      final r = sz * (.4 + .6 * a);
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.rotate(k * 1.5);
+      canvas.drawCircle(Offset.zero, r * 1.2, halo..color = _sparkColours[i % 4].withValues(alpha: a * .4));
+      canvas.drawPath(
+        Path()
+          ..moveTo(0, -r)
+          ..quadraticBezierTo(0, 0, r, 0)
+          ..quadraticBezierTo(0, 0, 0, r)
+          ..quadraticBezierTo(0, 0, -r, 0)
+          ..quadraticBezierTo(0, 0, 0, -r),
+        fill..color = _sparkColours[i % 4].withValues(alpha: a),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(MascotAura old) => old.phase != phase;
 }
