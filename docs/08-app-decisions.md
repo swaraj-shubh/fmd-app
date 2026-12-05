@@ -132,3 +132,12 @@ Where the demo is simpler than the backend, so check these against the real one:
 - Not copied: the website's cover photos (unclear origin); `data/covers/` are generated bokeh covers. The four
   Highlights pictures are the website's own small treatment illustrations (`assets/img/hl-*.webp`).
 - Reference screenshots of the website are in `website-shots/` (git-ignored, local only).
+
+## Synced with the website's 4 Dec 2026 changes (5 Dec 2026)
+
+- Added: the "Join FMD as" role step before sign-up (`/join`: Patient, Dentist, Clinic owner). Clinic owner creates the
+  account first, then sets up the clinic, because the backend registers clinics only for signed-in accounts.
+- Already in the app: the emergency contact (Edit details; the backend keeps it optional, both fields or neither).
+- Not ported, the backend can't serve them: star ratings (also against the no-reviews rule), consultation case cards,
+  employer profile pages, student and company sign-up. The light themes (Porcelain/Midnight) are web-only; the app
+  stays dark.

@@ -161,7 +161,7 @@ class _FindScreenState extends ConsumerState<FindScreen> {
               const Spacer(),
               Btn.small('Log in', onPressed: () => context.push('/login')),
               const SizedBox(width: 8),
-              Btn.small('Create account', kind: BtnKind.primary, onPressed: () => context.push('/register')),
+              Btn.small('Create account', kind: BtnKind.primary, onPressed: () => context.push('/join')),
             ],
           ),
         )

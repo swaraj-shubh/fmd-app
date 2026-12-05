@@ -33,7 +33,7 @@ class _AuthTabs extends StatelessWidget {
     child: Segmented(
       tabs: const ['Login', 'Register'],
       index: index,
-      onChanged: (i) => i == index ? null : context.go(i == 0 ? '/login' : '/register'),
+      onChanged: (i) => i == index ? null : context.go(i == 0 ? '/login' : '/join'),
     ),
   );
 }
@@ -115,7 +115,7 @@ class WelcomeScreen extends StatelessWidget {
           const Gap(28),
           Btn('Log in', onPressed: () => context.push('/login')),
           const Gap(10),
-          Btn.secondary('Create account', onPressed: () => context.push('/register')),
+          Btn.secondary('Create account', onPressed: () => context.push('/join')),
           const Gap(14),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -271,7 +271,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text('New to FMD? ', style: T.bodyMuted),
-              LinkText('Register', onTap: () => context.go('/register')),
+              LinkText('Register', onTap: () => context.go('/join')),
             ],
           ),
         ],
@@ -405,6 +405,90 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ],
     );
   }
+}
+
+/// "Join FMD as": who you are, before your details (as on the website). Only roles the backend can register.
+class JoinScreen extends StatefulWidget {
+  const JoinScreen({super.key});
+  @override
+  State<JoinScreen> createState() => _JoinScreenState();
+}
+
+class _JoinScreenState extends State<JoinScreen> {
+  static const _roles = [
+    (
+      '/register',
+      'Patient',
+      'heart',
+      'Ask FMD AI, find dentists, book visits and keep your dental records in one place.',
+    ),
+    (
+      '/register/dentist',
+      'Dentist',
+      'stethoscope',
+      'A verified profile patients can find, posts in Explore, and dental jobs.',
+    ),
+    (
+      '/register',
+      'Clinic owner',
+      'building',
+      'Create your account, then set up your clinic, add your team and run bookings in FMD Clinic.',
+    ),
+  ];
+  String? _pick;
+
+  @override
+  Widget build(BuildContext context) => AuthPage(
+    children: [
+      const _AuthTabs(1),
+      Semantics(header: true, child: Text('Join FMD as', style: T.title)),
+      Text('You can change this later in your account.', style: T.bodyMuted),
+      const Gap(14),
+      RadioGroup<String>(
+        groupValue: _pick,
+        onChanged: (v) => setState(() => _pick = v),
+        child: Column(
+          children: [
+            for (final (_, label, icon, blurb) in _roles)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: CardBox(
+                  color: _pick == label ? T.soft : null,
+                  edge: _pick == label ? T.accent : null,
+                  onTap: () => setState(() => _pick = label),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: _pick == label ? T.accent : T.fg.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Center(child: FmdIcon(icon, size: 20, color: _pick == label ? Colors.white : T.fg)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label, style: T.h3),
+                            Text(blurb, style: T.small),
+                          ],
+                        ),
+                      ),
+                      Radio<String>(value: label),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const Gap(6),
+      Btn('Continue', onPressed: _pick == null ? null : () => context.push(_roles.firstWhere((r) => r.$2 == _pick).$1)),
+    ],
+  );
 }
 
 // ───────────────────────────── A6 Forgot password ─────────────────────────────

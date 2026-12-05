@@ -31,6 +31,7 @@ void main() {
     for (final p in [
       '/welcome',
       '/login',
+      '/join',
       '/register',
       '/register/dentist',
       '/forgot',

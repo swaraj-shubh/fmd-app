@@ -37,7 +37,7 @@ import '../shells/dock.dart';
 import 'config.dart';
 import 'splash.dart';
 
-const _authPaths = {'/welcome', '/login', '/register', '/register/dentist', '/forgot'};
+const _authPaths = {'/welcome', '/login', '/join', '/register', '/register/dentist', '/forgot'};
 const _clinicTabs = {
   '/clinic/home',
   '/clinic/staff',
@@ -114,6 +114,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       r('/splash', (_) => const SplashScreen()),
       r('/welcome', (_) => const WelcomeScreen()),
       r('/login', (_) => const LoginScreen()),
+      r('/join', (_) => const JoinScreen()),
       r('/register', (_) => const RegisterScreen()),
       r('/register/dentist', (_) => const RegisterScreen(dentist: true)),
       r('/forgot', (_) => const ForgotScreen()),
