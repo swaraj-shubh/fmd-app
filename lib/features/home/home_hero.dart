@@ -55,8 +55,7 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 2800),
   );
-  late final AnimationController _ring = AnimationController(vsync: this, duration: const Duration(milliseconds: 7000))
-    ..repeat();
+  late final AnimationController _ring = AnimationController(vsync: this, duration: MascotAura.loop)..repeat();
   late final AnimationController _bounce = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 520),
@@ -85,6 +84,7 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
       _nudges[(day + 2) % _nudges.length],
     ];
     _timer = Timer.periodic(const Duration(milliseconds: 32), (_) => _tick());
+    AssistantMascot.preload(Mood.explaining); // ready by the time the first line is typed
     WidgetsBinding.instance.addPostFrameCallback((_) => _startIntro());
   }
 
@@ -180,6 +180,8 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
     final still = MediaQuery.disableAnimationsOf(context);
     final text = _script[_line].characters.take(_chars).toString();
     const mh = 210.0;
+    // It talks while its words are being typed (or when tapped), and settles back to idle when it has said them.
+    final speaking = !_intro && !still && (_going || _chars < _script[_line].characters.length);
     return SizedBox(
       height: 250,
       child: Stack(
@@ -254,7 +256,11 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
                         key: _mascotKey,
                         height: mh,
                         width: mh * 576 / 768,
-                        child: const AssistantMascot(mood: Mood.idle, height: mh),
+                        child: AssistantMascot(
+                          mood: speaking ? Mood.explaining : Mood.idle,
+                          height: mh,
+                          fade: Duration.zero,
+                        ),
                       ),
                     ),
                   ),

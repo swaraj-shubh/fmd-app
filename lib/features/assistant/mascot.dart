@@ -1,5 +1,7 @@
 // FMD AI's live mascot: the website's four mood videos (fmd-website/web/public/models/videos/assistant-*.webm),
 // crossfading as the chat moves between waiting, listening, thinking and explaining.
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
@@ -12,9 +14,20 @@ enum Mood { idle, listening, thinking, explaining }
 const _cutout = ColorFilter.matrix(<double>[1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 6, 6, 6, 0, 0]);
 
 class AssistantMascot extends StatefulWidget {
-  const AssistantMascot({super.key, required this.mood, this.height = 120});
+  const AssistantMascot({
+    super.key,
+    required this.mood,
+    this.height = 120,
+    this.fade = const Duration(milliseconds: 500),
+  });
   final Mood mood;
   final double height;
+
+  /// How long the cross-fade between two moods takes. The clips share a standing pose, so a short one reads as a cut.
+  final Duration fade;
+
+  /// Loads a mood's clip ahead of its first use, so switching to it later is instant.
+  static Future<void> preload(Mood m) => _clipFor(m).load();
   @override
   State<AssistantMascot> createState() => _AssistantMascotState();
 }
@@ -46,7 +59,11 @@ class _Clip {
   /// Plays while anyone wants it, pauses when nobody does.
   void sync() {
     if (!ready) return;
-    users.isNotEmpty ? controller.play() : controller.pause();
+    if (users.isEmpty) {
+      controller.pause();
+    } else {
+      controller.play();
+    }
   }
 }
 
@@ -57,6 +74,8 @@ class _AssistantMascotState extends State<AssistantMascot> {
   final _used = <Mood>{};
   final _ready = <Mood>{};
   bool _visible = true;
+  Mood? _prev; // the mood just left: stays solid underneath while the new one fades in over it
+  Timer? _settle;
 
   @override
   void initState() {
@@ -103,6 +122,11 @@ class _AssistantMascotState extends State<AssistantMascot> {
   void didUpdateWidget(AssistantMascot old) {
     super.didUpdateWidget(old);
     if (old.mood != widget.mood) {
+      _prev = old.mood;
+      _settle?.cancel();
+      _settle = Timer(widget.fade, () {
+        if (mounted) setState(() => _prev = null);
+      });
       _start(widget.mood);
       _sync();
     }
@@ -110,6 +134,7 @@ class _AssistantMascotState extends State<AssistantMascot> {
 
   @override
   void dispose() {
+    _settle?.cancel();
     for (final m in _used) {
       final clip = _clipFor(m)..users.remove(this);
       clip.sync();
@@ -121,7 +146,7 @@ class _AssistantMascotState extends State<AssistantMascot> {
   Widget build(BuildContext context) {
     final still = Image.asset('assets/img/mascot-guide-1024.webp', height: widget.height, excludeFromSemantics: true);
     if (MediaQuery.disableAnimationsOf(context)) return still;
-    final fade = const Duration(milliseconds: 500);
+    final fade = widget.fade;
     return ExcludeSemantics(
       child: SizedBox(
         height: widget.height,
@@ -135,12 +160,17 @@ class _AssistantMascotState extends State<AssistantMascot> {
               opacity: _ready.contains(Mood.idle) ? 0 : 1,
               child: FittedBox(child: still),
             ),
-            for (final m in Mood.values)
+            // The current mood is drawn last, fading in over the one it replaces (which stays fully solid until it is
+            // covered): a plain cross-fade dips both to half opacity and the page shows through as a ghost.
+            for (final m in [...Mood.values.where((m) => m != widget.mood), widget.mood])
               if (_ready.contains(m))
                 AnimatedOpacity(
+                  key: ValueKey(m),
                   duration: fade,
                   curve: Curves.easeInOut,
-                  opacity: m == widget.mood ? 1 : 0,
+                  // With no fade it is a plain cut: nothing is kept underneath (the clips' dark eyes are see-through, so
+                  // a clip kept under another shows through as double eyes).
+                  opacity: m == widget.mood || (m == _prev && fade > Duration.zero) ? 1 : 0,
                   child: ColorFiltered(colorFilter: _cutout, child: VideoPlayer(_clipFor(m).controller)),
                 ),
           ],

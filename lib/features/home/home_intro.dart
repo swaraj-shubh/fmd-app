@@ -110,11 +110,11 @@ class _RibbonPainter extends CustomPainter {
     const n = 44;
     final glow = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
+      ..strokeCap = StrokeCap.butt
       ..maskFilter = _blur;
     final core = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.butt;
     for (var k = 0; k < 2; k++) {
       (Offset, double)? prev;
       for (var i = 0; i <= n; i++) {
@@ -123,7 +123,7 @@ class _RibbonPainter extends CustomPainter {
         if (cur != null && prev != null && ((cur.$2 + prev.$2) / 2 > 0) == front) {
           final a = math.pow(1 - s, 1.3).toDouble();
           final col = Color.lerp(const Color(0xFFD6E4FF), T.accent, math.pow(s, .45).toDouble())!;
-          final w = 7 * (1 - s) + 1;
+          final w = 7 * (1 - s) * (s / .07).clamp(0.0, 1.0) + 1; // pointed head, tapering tail
           canvas.drawLine(
             prev.$1,
             cur.$1,
@@ -354,9 +354,14 @@ class _IntroState extends State<_Intro> with SingleTickerProviderStateMixin {
 }
 
 /// The mascot's resting glow on Home, in the same language as the cold-open: one slow blue ribbon circling it (behind,
-/// then in front) and a few sparkles that twinkle and drift up. [phase] runs 0 to 1 and repeats.
+/// then in front) and a few sparkles that twinkle and drift up. The ribbon has the look of the one around the rising
+/// mascot in the cold-open (same width and orbit; a shorter trail, so it reads as ribbons and not a ring), at a calmer pace. [phase] runs 0 to 1 and repeats every [loop].
 class MascotAura extends CustomPainter {
   const MascotAura(this.phase, {required this.front});
+  static const loop = Duration(milliseconds: 7500);
+
+  /// Turns of the ribbon per [loop]: 3 is 0.4 a second (the flight turns about 2 a second).
+  static const turns = 3;
   final double phase;
   final bool front;
 
@@ -367,26 +372,28 @@ class MascotAura extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height * .66), rx = size.width * .62, ry = rx * .27;
+    final c = Offset(size.width / 2, size.height * .66), rx = size.width * .72, ry = rx * .30;
     Offset at(double th) => c + Offset(rx * math.cos(th), ry * math.sin(th));
     final glow = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
+      ..strokeCap = StrokeCap.butt
       ..maskFilter = _blur;
     final core = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.butt;
     for (var k = 0; k < 2; k++) {
-      final head = math.pi * 2 * phase + k * math.pi;
-      const n = 34;
+      final head = math.pi * 2 * turns * phase + k * math.pi;
+      const n = 70;
       Offset? prev;
       double prevTh = 0;
       for (var i = 0; i <= n; i++) {
-        final s = i / n, th = head - s * 2.6, p = at(th);
+        final s = i / n,
+            th = head - s * 4.2,
+            p = at(th); // a trail of two-thirds of a turn so it never closes into a ring
         if (prev != null && (math.sin((th + prevTh) / 2) > 0) == front) {
-          final a = math.pow(1 - s, 1.4).toDouble() * (k == 0 ? .9 : .5);
+          final a = math.pow(1 - s, 1.3).toDouble();
           final col = Color.lerp(const Color(0xFFD6E4FF), T.accent, math.pow(s, .45).toDouble())!;
-          final w = (k == 0 ? 5 : 3.5) * (1 - s) + .6;
+          final w = 7 * (1 - s) * (s / .07).clamp(0.0, 1.0) + 1; // pointed head, tapering tail
           canvas.drawLine(
             prev,
             p,
