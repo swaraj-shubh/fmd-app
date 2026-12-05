@@ -260,3 +260,5 @@ Speaking mascot on Home: while a line is being typed (and when tapped) the Home 
 FMD AI thread: the mascot no longer sits beside the box; it is under the latest answer's copy and rating row (thinking while the answer comes, explaining while it types), with the follow-up questions in a column on the right beside it. The box is full width. A starter card closes the keyboard when it sends.
 
 FMD AI and the keyboard: the tab bar's Scaffold already shrinks a tab for the keyboard and reports a zero inset to it, so the page reads the keyboard from the view (`View.of(context).viewInsets`, refreshed in `didChangeMetrics`). That is what drops the dock-height spacer under the box (the "blank space above the keyboard") and shrinks the welcome while typing.
+
+Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntroDue` (lib/core/state.dart) is true at launch, Home clears it when it plays the intro, and it is set again whenever the session ends (sign-out, or the server ending it). Any other time Home is built (a rebuild, coming back to the tab, a refresh) the mascot is simply there, with no 10-second timer involved.

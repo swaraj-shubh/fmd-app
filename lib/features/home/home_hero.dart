@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/tokens.dart';
+import '../../core/state.dart' show homeIntroDue;
 import '../../core/widgets/motion.dart';
 import '../../shells/tab_slider.dart';
 import '../assistant/mascot.dart';
@@ -66,9 +67,6 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
   int _line = 0, _chars = 0;
   bool _going = false, _intro = true;
 
-  /// When the cold-open last started: a rebuild of Home soon after must not play it again.
-  static DateTime? _lastIntro;
-
   @override
   void initState() {
     super.initState();
@@ -90,12 +88,10 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
 
   /// Every cold start and every sign-in the mascot springs out of the FMD AI tab (see home_intro.dart).
   Future<void> _startIntro() async {
-    final last = _lastIntro;
     if (!mounted) return;
-    if (MediaQuery.disableAnimationsOf(context) || (last != null && DateTime.now().difference(last).inSeconds < 10)) {
-      return _settle();
-    }
-    _lastIntro = DateTime.now();
+    // Only a cold start or a fresh sign-in (see homeIntroDue); any other time Home is built it just appears.
+    if (!homeIntroDue || MediaQuery.disableAnimationsOf(context)) return _settle();
+    homeIntroDue = false;
     await Future<void>.delayed(const Duration(milliseconds: 350)); // let the page settle under it
     if (!mounted) return;
     playIntro(
