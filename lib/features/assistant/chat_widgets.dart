@@ -307,18 +307,7 @@ class UserBubble extends StatelessWidget {
 /// One answer from FMD AI: its name, the text (typed out while [live]), a note, what it is, buttons to FMD pages, and
 /// Copy / Helpful / Not helpful. An urgent answer is a red card with Call 112 instead.
 class Reply extends StatefulWidget {
-  const Reply(
-    this.m, {
-    super.key,
-    required this.live,
-    required this.onAction,
-    required this.onRate,
-    this.onGrow,
-    this.followUps = const [],
-    this.onAsk,
-  });
-  final List<String> followUps;
-  final ValueChanged<String>? onAsk;
+  const Reply(this.m, {super.key, required this.live, required this.onAction, required this.onRate, this.onGrow});
   final J m;
   final bool live;
   final ValueChanged<String> onAction;
@@ -496,46 +485,6 @@ class _ReplyState extends State<Reply> {
                   Text('Was this helpful?', style: T.small.copyWith(fontSize: 12.5)),
                 ],
               ),
-            ),
-          ),
-        if (!live && !urgent && widget.followUps.isNotEmpty && widget.onAsk != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (i, q) in widget.followUps.indexed)
-                  Rise(
-                    delay: Duration(milliseconds: 450 + i * 90),
-                    dy: 14,
-                    blur: 0,
-                    child: PressScale(
-                      child: GestureDetector(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          widget.onAsk!(q);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: T.accent.withValues(alpha: .10),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: T.accent.withValues(alpha: .35)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const FmdIcon('spark', size: 13, color: T.accent),
-                              const SizedBox(width: 6),
-                              Text(q, style: T.small.copyWith(color: const Color(0xFFBCD0FF), fontSize: 13)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
             ),
           ),
       ],

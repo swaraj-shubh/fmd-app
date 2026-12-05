@@ -256,3 +256,5 @@ Speaking mascot on Home: while a line is being typed (and when tapped) the Home 
 - **Welcome:** tap the mascot for a hop and an idea typed into the box; starter cards type their question into the box and send it; the box rotates example questions while empty and unfocused; a light circles the box border while focused; the send button is a glowing gradient that pops in when there is something to send and shows a spinner while it answers.
 - **Chat:** your messages are blue gradient bubbles; the avatar beside each answer breathes a ring of light and says "answering…" while it types; the thinking line rotates phrases; after the latest answer, three follow-up chips (what to do at home, when to see a dentist, explain simply) send a new question.
 - Still scripted replies behind the safety rules; nothing new is promised that the backend can't serve.
+
+FMD AI thread: the mascot no longer sits beside the box; it is under the latest answer's copy and rating row (thinking while the answer comes, explaining while it types), with the follow-up questions in a column on the right beside it. The box is full width. A starter card closes the keyboard when it sends.

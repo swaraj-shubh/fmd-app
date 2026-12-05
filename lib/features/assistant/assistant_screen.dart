@@ -231,7 +231,12 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerPr
       );
       if (n >= q.length) {
         t.cancel();
-        if (send) _typer = Timer(const Duration(milliseconds: 450), () => _ask(q));
+        if (send) {
+          _typer = Timer(const Duration(milliseconds: 450), () {
+            _focus.unfocus(); // the answer needs the room
+            _ask(q);
+          });
+        }
       }
     });
   }
@@ -532,6 +537,70 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerPr
     );
   }
 
+  /// Under the latest answer: the mascot on the left (thinking while the answer comes, explaining while it types), and on
+  /// the right either the thinking line or the follow-up questions, right-aligned.
+  Widget _tail() {
+    final last = _messages.isEmpty ? null : _messages.last;
+    final showAsk = !_busy && _live == null && last != null && last['role'] != 'user' && last['urgent'] != true;
+    final at = _messages.length ~/ 2;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        SizedBox(width: 75, height: 100, child: _mascot(100)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _busy
+              ? const Rise(key: ValueKey('thinking'), dy: 8, blur: 0, child: ThinkingDots())
+              : showAsk
+              ? Column(
+                  key: ValueKey('ask${last['id']}'),
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var k = 0; k < 3; k++)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: _followChip(_followUps[(at + k) % _followUps.length], k),
+                      ),
+                  ],
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  Widget _followChip(String q, int i) => Rise(
+    delay: Duration(milliseconds: 400 + i * 100),
+    dy: 14,
+    blur: 0,
+    child: PressScale(
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _ask(q);
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: T.accent.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: T.accent.withValues(alpha: .35)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const FmdIcon('spark', size: 13, color: T.accent),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(q, style: T.small.copyWith(color: const Color(0xFFBCD0FF), fontSize: 13)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _mascot(double height) => AssistantMascot(key: _mascotKey, mood: _mood, height: height);
 
   Widget _composer() {
@@ -798,7 +867,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerPr
                       controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       children: [
-                        for (final (i, m) in _messages.indexed)
+                        for (final m in _messages)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 28),
                             child: m['role'] == 'user'
@@ -813,10 +882,6 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerPr
                                     m,
                                     key: ValueKey(m['id']),
                                     live: _live == m['id'],
-                                    followUps: i == _messages.length - 1 && !_busy
-                                        ? [for (var k = 0; k < 3; k++) _followUps[(i ~/ 2 + k) % _followUps.length]]
-                                        : const [],
-                                    onAsk: _ask,
                                     onGrow: _toEnd,
                                     onAction: _go,
                                     onRate: (h) => _rate(m, h),
@@ -833,7 +898,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerPr
                               child: UserBubble(_pending!),
                             ),
                           ),
-                        if (_busy) const Rise(key: ValueKey('thinking'), dy: 8, blur: 0, child: ThinkingDots()),
+                        _tail(),
                         if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: ErrorBox(_error)),
                       ],
                     ),
@@ -842,26 +907,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerPr
               Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: ErrorBox(_error)),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: _stage(
-                .12,
-                .5,
-                dy: 70,
-                curve: Curves.easeOutCubic,
-                _fresh
-                    ? _composer()
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          SizedBox(
-                            width: 62,
-                            height: 86,
-                            child: Transform.translate(offset: const Offset(0, 8), child: _mascot(92)),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(child: _composer()),
-                        ],
-                      ),
-              ),
+              child: _stage(.12, .5, dy: 70, curve: Curves.easeOutCubic, _composer()),
             ),
             if (!keyboard) const Gap(dockClearance - 12),
           ],
