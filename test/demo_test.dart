@@ -596,7 +596,7 @@ void main() {
         .copySync('${Directory.systemTemp.createTempSync('fmd').path}/p.jpg');
     await expectLater(
       patient.read(exploreRepoProvider).publish(caption: 'hi', path: photo.path, filename: 'p.jpg'),
-      says('Only verified dentists and clinic owners can post on FMD.'),
+      says('Complete your verification first: only verified dentists can post on FMD.'),
     );
     final repo = patient.read(exploreRepoProvider);
     await repo.like('post1');
@@ -620,7 +620,7 @@ void main() {
     await signIn(newDentist, '9000000004');
     await expectLater(
       newDentist.read(exploreRepoProvider).publish(caption: 'x', path: photo.path, filename: 'p.jpg'),
-      says('Only verified dentists and clinic owners can post on FMD.'),
+      says('Complete your verification first: only verified dentists can post on FMD.'),
     );
 
     await repo.send('chat-smile', 'Saturday 11:30 please');
@@ -664,7 +664,7 @@ void main() {
     await expectLater(patient.read(businessRepoProvider).apply('job-assist', ''), says("You've already applied."));
     await expectLater(
       patient.read(businessRepoProvider).postJob({'title': 'x', 'kind': 'team'}),
-      says('Only clinic owners and dental companies can post jobs.'),
+      says('Complete your verification first: only verified dentists can post jobs.'),
     );
     final dentist = await as('9000000002');
     await dentist.read(businessRepoProvider).apply('job-assoc', '');
@@ -701,7 +701,12 @@ void main() {
         .replyQuote(quotes.single['id'] as String, '₹400 a box, delivered tomorrow');
     final back = objs((await owner.read(apiProvider).get<J>('/clinics/smile-studio/suppliers'))['quotes']);
     expect(back.single['status'], 'answered');
-    await company.read(businessRepoProvider).postJob({'title': 'Sales trainee', 'kind': 'team'});
+    // Only verified dentists list jobs: companies and unverified dentists are told to verify first.
+    await expectLater(
+      company.read(businessRepoProvider).postJob({'title': 'Sales trainee', 'kind': 'team'}),
+      says('Complete your verification first: only verified dentists can post jobs.'),
+    );
+    await owner.read(businessRepoProvider).postJob({'title': 'Chairside assistant', 'kind': 'team'});
     await expectLater(patient.read(apiProvider).get<J>('/company'), says('This is for dental company accounts.'));
 
     // Scholar: students with the membership only; the quiz is scored on the server.

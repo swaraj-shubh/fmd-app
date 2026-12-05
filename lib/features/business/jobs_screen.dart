@@ -5,6 +5,8 @@ import '../../app/theme/tokens.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/models/json.dart';
+import '../../core/state.dart';
+import '../../shells/gates.dart';
 import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
 import 'business_repository.dart';
@@ -40,6 +42,7 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
           loading: () => [const SkeletonList(count: 3, height: 120)],
           error: (e, _) => [ErrorView(e, onRetry: () => ref.invalidate(jobsProvider))],
           data: (d) {
+            final me = ref.watch(sessionProvider).value;
             final canPost = d['can_post'] == true;
             final jobs = objs(d['jobs']).where((j) => _kind == 'all' || j['kind'] == _kind).toList();
             return [
@@ -48,6 +51,16 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
                   tabs: const ['Find work', 'Your listings'],
                   index: _tab,
                   onChanged: (i) => setState(() => _tab = i),
+                ),
+                const Gap(14),
+              ],
+              if (!canPost && (me?.isDentist ?? false)) ...[
+                Btn.secondary(
+                  'Post a job',
+                  icon: 'plus',
+                  onPressed: () {
+                    if (requireVerified(context, me, 'post jobs')) _post(context);
+                  },
                 ),
                 const Gap(14),
               ],

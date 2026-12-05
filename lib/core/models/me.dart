@@ -57,6 +57,9 @@ class Me {
 
   /// Owns or works at a clinic: their desk is the FMD Clinic OS app.
   bool get hasClinic => workspaces.isNotEmpty;
+
+  /// Explore posts, job listings and other management are for dentists whose registration is verified.
+  bool get canManage => dentistProfile?.verified ?? false;
   bool get hasAddress => addressLine1 != null && addressLine1!.isNotEmpty;
 
   /// Every field PATCH /me replaces (it replaces them all: send each one).

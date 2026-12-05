@@ -2,9 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/config.dart';
 import '../../../app/theme/tokens.dart';
-import '../../../shells/handoff.dart';
+import '../../../shells/gates.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format.dart';
 import '../../../core/widgets/scaffolds.dart';
@@ -70,7 +69,7 @@ class NotificationsScreen extends ConsumerWidget {
     if (!n.read) await ref.read(notificationsRepoProvider).markRead(n.id);
     if (!context.mounted || n.link == null) return;
     // Clinic desk work is in the FMD Clinic OS app.
-    if (n.link!.startsWith('/clinic')) return openSisterApp(context, Config.clinicOsUrl);
+    if (n.link!.startsWith('/clinic')) return showGetApp(context, SisterApp.clinicOs);
     // Detail screens stack on top; tabs are switched to.
     if (n.link!.startsWith('/record/')) {
       context.push(n.link!);

@@ -10,9 +10,8 @@ import '../../../app/theme/tokens.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/country_names.dart';
 import '../../../core/format.dart';
-import '../../../app/config.dart';
 import '../../../core/models/clinic.dart';
-import '../../../shells/handoff.dart';
+import '../../../shells/gates.dart';
 import '../../../core/models/me.dart';
 import '../../../core/state.dart';
 import '../../../core/widgets/scaffolds.dart';
@@ -174,7 +173,7 @@ class _AccountTab extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionTitle('Clinic workspaces', sub: 'Clinics you manage in the FMD Clinic OS app.'),
+                const SectionTitle('Clinic workspaces', sub: 'Managed in the FMD Clinic OS app.'),
                 for (final w in me.workspaces)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -189,7 +188,7 @@ class _AccountTab extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        LinkText('Open in Clinic OS', onTap: () => openSisterApp(context, Config.clinicOsUrl)),
+                        LinkText('Get FMD Clinic OS', onTap: () => showGetApp(context, SisterApp.clinicOs)),
                       ],
                     ),
                   ),

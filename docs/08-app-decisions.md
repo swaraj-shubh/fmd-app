@@ -197,3 +197,19 @@ Where the demo is simpler than the backend, so check these against the real one:
   Explore, FMD AI, Jobs, Me (Find is a card on Home for them) · live build (no Explore, Jobs or FMD AI yet): Home,
   Find, Profile and Verify (dentists), Me. Jobs is a tab, not a pushed page; patients reach no Jobs.
 - The Settings gear is now a real cog (it looked like a sun).
+
+## Home, simplified, and who may post
+
+- Home is a greeting, one card for what matters most to your role, then big two-column shortcuts. The "Are you a dentist?"
+  card is gone (you pick your role when you sign up).
+  - Patient: next visit (or "Find a dentist"); Find, Ask FMD AI, My records, Appointments, Explore.
+  - Dentist: your dentist profile (verification status, or completeness once verified); Appointments, Share a post,
+    Post a job, Find, FMD AI, Jobs, FMD Clinic OS, Membership.
+  - Clinic staff: FMD Clinic OS card; Find, FMD AI, Explore, Jobs, Clinic OS. Student: FMD Scholar card; Find, FMD AI,
+    Jobs, Explore, Membership. Company: company page card; Jobs, Explore, FMD AI, Find, Membership.
+- **No Clinic OS or Scholar content in this app.** Anything about them (Home cards and tiles, a clinic notification,
+  "Get FMD Clinic OS" in the account) opens a "Get the app" sheet that links to the app.
+- **Only dentists with a verified registration** post on Explore, list jobs, or do other management. Unverified
+  dentists see the buttons and a lock; tapping says "Complete your verification first" with a link to verification.
+  Patients, students, companies and staff are told it is for verified dentists. The demo backend enforces it too
+  (companies and clinic owners who aren't verified dentists can no longer post).

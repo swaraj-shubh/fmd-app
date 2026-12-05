@@ -13,6 +13,7 @@ import '../../../core/models/me.dart';
 import '../../../core/state.dart';
 import '../../../core/widgets/profile_kit.dart';
 import '../../../core/widgets/ui.dart';
+import '../../../shells/gates.dart';
 import '../../explore/data/explore_repository.dart';
 import '../../explore/ui/explore_screen.dart' show MomentViewer, composePost;
 import '../../explore/ui/explore_widgets.dart';
@@ -102,7 +103,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
     final dp = me.dentistProfile;
     final kind = me.raw['account_kind'] as String? ?? (dp != null ? 'dentist' : 'patient');
     final clinic = me.workspaces.firstOrNull?.clinicName;
-    final canPost = Config.demo && (ref.watch(feedProvider((tab: 'foryou', q: ''))).value?['can_post'] == true);
+    final canPost = Config.demo && me.canManage;
     final mine = Config.demo ? ref.watch(myPostsProvider('mine')).value : null;
     final savedPosts = Config.demo ? ref.watch(myPostsProvider('saved')).value : null;
     final following = Config.demo ? ref.watch(followingProvider).value : null;
@@ -144,8 +145,15 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
         role: _Role(kind, dp != null),
         headline: headline,
         actions: [
-          if (canPost) ...[
-            HyButton('New post', icon: 'edit', primary: true, onTap: () => composePost(context)),
+          if (Config.demo && me.isDentist) ...[
+            HyButton(
+              'New post',
+              icon: 'edit',
+              primary: true,
+              onTap: () {
+                if (requireVerified(context, me, 'post on Explore')) composePost(context);
+              },
+            ),
             HyButton('Edit profile', icon: 'edit', onTap: () => context.push('/account/edit')),
           ] else
             HyButton('Edit profile', icon: 'edit', primary: true, onTap: () => context.push('/account/edit')),

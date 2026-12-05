@@ -39,10 +39,8 @@ extension DemoExplore on DemoBackend {
     return {...base, 'following': me != null && _listFor('following', me['id'] as String).contains(id)};
   }
 
-  /// Verified dentists and clinic owners may post. (Students would too, once they exist in the backend.)
-  bool _canPost(J me) =>
-      (me['dentist_profile'] as J?)?['verification_status'] == 'verified' ||
-      _clinics.any((c) => objs(c['members']).any((m) => m['user_id'] == me['id'] && m['role'] == 'owner'));
+  /// Only dentists whose registration is verified may post.
+  bool _canPost(J me) => (me['dentist_profile'] as J?)?['verification_status'] == 'verified';
 
   List<J> _allPosts() => [
     ...objs(_social['posts']).reversed,
@@ -188,7 +186,7 @@ extension DemoExplore on DemoBackend {
       }
     }
     if (m == 'POST' && what == 'posts' && seg.length == 1) {
-      if (!_canPost(user)) _forbid('Only verified dentists and clinic owners can post on FMD.');
+      if (!_canPost(user)) _forbid('Complete your verification first: only verified dentists can post on FMD.');
       final form = o.data as FormData;
       final caption = ({for (final f in form.fields) f.key: f.value}['caption'] ?? '').trim();
       if (caption.isEmpty || caption.length > 600) _invalid('Write a caption of up to 600 characters');
