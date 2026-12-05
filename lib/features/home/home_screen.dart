@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,10 +8,14 @@ import '../../app/theme/tokens.dart';
 import '../../core/format.dart';
 import '../../core/models/me.dart';
 import '../../core/state.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
 import '../../shells/gates.dart';
 import '../booking/data/booking_repository.dart';
+import '../explore/data/explore_repository.dart';
+import 'habits.dart';
+import 'home_hero.dart';
 import '../notifications/ui/notifications_screen.dart';
 import '../verification/data/verification_repository.dart';
 import '../verification/ui/verification_banner.dart';
@@ -45,13 +50,30 @@ class HomeScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [_ChatButton(), SizedBox(width: 8), NotificationBell()],
           ),
-        const Gap(8),
-        Semantics(header: true, child: Text('Hello, ${me.firstName} 👋', style: T.title)),
-        const Gap(6),
-        Text(_subtitle(me, patient), style: T.bodyMuted.copyWith(fontSize: 15)),
-        const Gap(18),
+        if (Config.demo) ...[
+          Semantics(
+            header: true,
+            label: '${greetingFor(DateTime.now())}, ${me.firstName}',
+            child: MascotHero(name: me.firstName),
+          ),
+          const Gap(8),
+          Reveal(index: 2, child: _AskChips(ref)),
+          const Gap(18),
+        ] else ...[
+          const Gap(8),
+          Semantics(header: true, child: Text('Hello, ${me.firstName} 👋', style: T.title)),
+          const Gap(6),
+          Text(_subtitle(me, patient), style: T.bodyMuted.copyWith(fontSize: 15)),
+          const Gap(18),
+        ],
         const VerificationBanner(),
-        if (patient) _NextVisit(onFind: () => context.go('/find')) else ?_mainCard(context, me),
+        Reveal(
+          index: 3,
+          child: patient
+              ? _NextVisit(onFind: () => context.go('/find'))
+              : (_mainCard(context, me) ?? const SizedBox.shrink()),
+        ),
+        if (Config.demo) ...[const Gap(14), const Reveal(index: 4, child: HabitsCard())],
         const Gap(22),
         Text('What would you like to do?', style: T.cardTitle.copyWith(fontSize: 16)),
         const Gap(12),
@@ -61,7 +83,13 @@ class HomeScreen extends ConsumerWidget {
             return Wrap(
               spacing: 12,
               runSpacing: 12,
-              children: [for (final t in tiles) SizedBox(width: w, child: t)],
+              children: [
+                for (final (i, t) in tiles.indexed)
+                  SizedBox(
+                    width: w,
+                    child: Reveal(index: i % 6, scale: 0.94, child: t),
+                  ),
+              ],
             );
           },
         ),
@@ -236,50 +264,151 @@ class _Main extends StatelessWidget {
   );
 }
 
-/// A big, plain shortcut: an icon and a name. A lock means "verified dentists only".
+const _tileColors = {
+  'search': Color(0xFF5B8CFF),
+  'spark': Color(0xFFB06CFF),
+  'folder': Color(0xFFFFB066),
+  'cal': Color(0xFF34D399),
+  'compass': Color(0xFF2DD4BF),
+  'brief': Color(0xFFFF8A5B),
+  'wallet': Color(0xFFFF7AB6),
+  'building': Color(0xFF7C8CFF),
+  'edit': Color(0xFF5B8CFF),
+  'plus': Color(0xFF34D399),
+};
+
+/// A big, plain shortcut: a coloured icon and a name. A lock means "verified dentists only".
 class _Tile extends StatelessWidget {
   const _Tile({required this.icon, required this.label, required this.onTap, this.locked = false});
   final String icon, label;
   final VoidCallback onTap;
   final bool locked;
   @override
-  Widget build(BuildContext context) => PressScale(
-    child: Semantics(
-      button: true,
-      label: locked ? '$label, needs verification' : label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 92,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: T.surface,
-            border: Border.all(color: T.border),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  FmdIcon(icon, size: 24, color: locked ? T.muted : T.accent),
-                  if (locked) const FmdIcon('shield', size: 15, color: T.muted),
-                ],
+  Widget build(BuildContext context) {
+    final c = locked ? T.muted : (_tileColors[icon] ?? T.accent);
+    return PressScale(
+      child: Semantics(
+        button: true,
+        label: locked ? '$label, needs verification' : label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            height: 104,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [c.withValues(alpha: .16), T.surface],
               ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: T.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600, color: locked ? T.muted : T.fg),
-              ),
-            ],
+              border: Border.all(color: c.withValues(alpha: .22)),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: c.withValues(alpha: .18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      alignment: Alignment.center,
+                      child: FmdIcon(icon, size: 21, color: c),
+                    ),
+                    if (locked) const FmdIcon('shield', size: 15, color: T.muted),
+                  ],
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: T.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w700, color: locked ? T.muted : T.fg),
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Questions to try: a tap carries it into FMD AI.
+class _AskChips extends StatelessWidget {
+  const _AskChips(this.ref);
+  final WidgetRef ref;
+  static const _asks = [
+    ('Tooth sensitivity', 'My tooth hurts when I drink something cold'),
+    ('Braces or aligners', "Braces or clear aligners: what's the difference?"),
+    ('First visit', 'How do I prepare for my first dental visit?'),
+    ('Cleaning', 'How often should I get a cleaning?'),
+  ];
+
+  /// The chip's own jump: colour grows from the chip you tapped, the mascot rises with your question, then FMD AI opens
+  /// with it ready to send.
+  void _ask(BuildContext chip, String q) {
+    HapticFeedback.mediumImpact();
+    final box = chip.findRenderObject() as RenderBox?;
+    final origin = box == null ? const Offset(200, 600) : box.localToGlobal(box.size.center(Offset.zero));
+    final router = GoRouter.of(chip);
+    playPortal(
+      chip,
+      origin: origin,
+      from: const Size(70, 94),
+      subtitle: '“$q”',
+      go: () {
+        ref.read(aiDraftProvider.notifier).set(q);
+        router.go('/assistant');
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 40,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      children: [
+        for (final (label, q) in _asks)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: PressScale(
+              child: Builder(
+                builder: (chip) => GestureDetector(
+                  onTap: () => _ask(chip, q),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: T.soft,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0x335B8CFF)),
+                    ),
+                    child: Row(
+                      children: [
+                        const FmdIcon('spark', size: 14, color: T.accent),
+                        const SizedBox(width: 6),
+                        Text(label, style: T.label.copyWith(color: T.accent, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     ),
   );
 }

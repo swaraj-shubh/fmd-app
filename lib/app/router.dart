@@ -37,6 +37,7 @@ import '../features/records/ui/records_screen.dart';
 import '../features/invite/ui/invite_screen.dart';
 import '../features/verification/ui/verification_screen.dart';
 import '../shells/dock.dart';
+import '../shells/tab_slider.dart';
 import 'config.dart';
 import 'splash.dart';
 
@@ -149,7 +150,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/jobs/employers/:id', pageBuilder: (_, s) => jobPage(s, EmployerScreen(s.pathParameters['id']!))),
       GoRoute(path: '/jobs/:id', pageBuilder: (_, s) => jobPage(s, JobScreen(s.pathParameters['id']!))),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: (context, shell, children) => Consumer(
+          builder: (context, ref, _) => TabSlider(
+            current: shell.currentIndex,
+            order: [for (final t in dockTabsFor(ref.watch(sessionProvider).value, demo: Config.demo)) t.branch],
+            onGo: (branch) => shell.goBranch(branch),
+            children: children,
+          ),
+        ),
         builder: (context, state, shell) => Consumer(
           builder: (context, ref, _) => DockScaffold(
             shell: shell,
@@ -157,16 +166,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ),
         branches: [
-          StatefulShellBranch(routes: [r('/home', (_) => const HomeScreen())]),
-          StatefulShellBranch(routes: [r('/find', (_) => const FindScreen())]),
-          StatefulShellBranch(routes: [r('/profile', (_) => const MyProfileScreen())]),
-          StatefulShellBranch(routes: [r('/verify', (_) => const VerificationScreen())]),
-          StatefulShellBranch(routes: [r('/account', (_) => const MeProfileScreen())]),
-          StatefulShellBranch(routes: [r('/appointments', (_) => const AppointmentsScreen())]),
-          StatefulShellBranch(routes: [r('/records', (_) => const RecordsScreen())]),
-          StatefulShellBranch(routes: [r('/explore', (_) => const ExploreScreen())]),
-          StatefulShellBranch(routes: [r('/assistant', (_) => const AssistantScreen())]),
-          StatefulShellBranch(routes: [r('/jobs', (_) => const JobsScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/home', (_) => const HomeScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/find', (_) => const FindScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/profile', (_) => const MyProfileScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/verify', (_) => const VerificationScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/account', (_) => const MeProfileScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/appointments', (_) => const AppointmentsScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/records', (_) => const RecordsScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/explore', (_) => const ExploreScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/assistant', (_) => const AssistantScreen())]),
+          StatefulShellBranch(preload: Config.demo, routes: [r('/jobs', (_) => const JobsScreen())]),
         ],
       ),
     ],
