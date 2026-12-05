@@ -1,0 +1,444 @@
+// The top of Home: FMD's mascot greets you by name, says something kind, and invites a tap. A tap opens FMD AI through a
+// portal: a circle of colour grows from the mascot, the mascot flies to the middle, and the assistant appears behind it.
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/tokens.dart';
+import '../../core/widgets/motion.dart';
+import '../assistant/mascot.dart';
+
+String greetingFor(DateTime now) {
+  final h = now.hour;
+  if (h < 5) return 'Hello, night owl';
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  if (h < 21) return 'Good evening';
+  return 'Good night';
+}
+
+const _quotes = [
+  'A healthy smile is a quiet superpower.',
+  'Small habits, big smiles.',
+  'Brush today so you can grin tomorrow.',
+  'Two minutes, twice a day. That is the whole secret.',
+  'Your smile is the first thing people remember.',
+  'Take care of your teeth. They take care of your smile.',
+  'Every great day starts with a great smile.',
+  'Healthy gums, happy life.',
+  'Be kind to your teeth. They do so much for you.',
+  'A smile costs nothing and gives so much.',
+];
+
+const _nudges = [
+  'Psst… tap me! I can answer your dental questions. ✨',
+  'Try me! Ask anything about your teeth.',
+  "Got a question? Tap me, I'm all ears. 👂",
+  'Tap me and ask FMD AI about your smile.',
+];
+
+class MascotHero extends StatefulWidget {
+  const MascotHero({super.key, required this.name});
+  final String name;
+  @override
+  State<MascotHero> createState() => _MascotHeroState();
+}
+
+class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
+  late final AnimationController _float = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))
+    ..repeat(reverse: true);
+  late final AnimationController _ring = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))
+    ..repeat();
+  late final AnimationController _bounce = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+  final _mascotKey = GlobalKey();
+  Timer? _timer;
+  late final List<String> _script;
+  int _line = 0, _chars = 0;
+  bool _going = false, _tapped = false;
+  Mood _mood = Mood.idle;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    final day = now.difference(DateTime(now.year)).inDays;
+    _script = [
+      '${greetingFor(now)}, ${widget.name}! 👋',
+      _quotes[day % _quotes.length],
+      _nudges[day % _nudges.length],
+      _quotes[(day + 3) % _quotes.length],
+      _nudges[(day + 1) % _nudges.length],
+      _quotes[(day + 6) % _quotes.length],
+      _nudges[(day + 2) % _nudges.length],
+    ];
+    _timer = Timer.periodic(const Duration(milliseconds: 32), (_) => _tick());
+  }
+
+  int _hold = 0;
+
+  void _tick() {
+    if (!mounted || _going) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      if (_chars != _script[_line].length) setState(() => _chars = _script[_line].length);
+      return;
+    }
+    if (_chars < _script[_line].length) {
+      setState(() => _chars++);
+      _mood = Mood.explaining;
+      if (_chars == _script[_line].length) _hold = 0;
+      return;
+    }
+    if (_mood != Mood.idle) setState(() => _mood = Mood.idle);
+    _hold++;
+    // How long a finished line stays: the greeting a little, a quote or a nudge longer.
+    if (_hold > (_line == 0 ? 55 : 95)) {
+      setState(() {
+        _line = (_line + 1) % _script.length == 0 ? 1 : (_line + 1) % _script.length;
+        _chars = 0;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _float.dispose();
+    _ring.dispose();
+    _bounce.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    if (_going) return;
+    _going = true;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _tapped = true;
+      _mood = Mood.explaining;
+      _script[_line] = "Let's go! ✨";
+      _chars = _script[_line].length;
+    });
+    _bounce.forward(from: 0);
+    final box = _mascotKey.currentContext?.findRenderObject() as RenderBox?;
+    final origin = box == null ? const Offset(300, 400) : box.localToGlobal(box.size.center(Offset.zero));
+    final size = box?.size ?? const Size(150, 200);
+    final router = GoRouter.of(context);
+    final overlay = Overlay.of(context, rootOverlay: true);
+    await Future<void>.delayed(const Duration(milliseconds: 380));
+    if (!mounted) return;
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) =>
+          _Portal(origin: origin, from: size, onMid: () => router.go('/assistant'), onDone: () => entry.remove()),
+    );
+    overlay.insert(entry);
+    // Back on Home later, it is waiting again.
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
+    setState(() {
+      _going = false;
+      _tapped = false;
+      _mood = Mood.idle;
+      _script[_line] = _nudges[0];
+      _chars = 0;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final text = _script[_line].substring(0, math.min(_chars, _script[_line].length));
+    const mh = 210.0;
+    return SizedBox(
+      height: 250,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Positioned(left: -90, top: -60, child: Glow(size: 340)),
+          const Positioned(right: -120, bottom: -90, child: Glow(color: Color(0xFFB06CFF), size: 280)),
+          // The bubble.
+          Positioned(
+            left: 128,
+            right: 0,
+            top: 14,
+            child: Reveal(
+              dy: 18,
+              child: _Bubble(text: text, done: _chars >= _script[_line].length, big: _line == 0, onTap: _open),
+            ),
+          ),
+          // The mascot: a ring that pulses to invite a tap, a gentle float, and a bounce when tapped.
+          Positioned(
+            left: -6,
+            bottom: 0,
+            child: Semantics(
+              button: true,
+              label: 'Ask FMD AI. Opens the assistant',
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: _open,
+                behavior: HitTestBehavior.opaque,
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([_float, _ring, _bounce]),
+                  builder: (_, child) {
+                    final f = still ? 0.0 : math.sin(_float.value * math.pi) * 7;
+                    final b = _bounce.isAnimating ? math.sin(_bounce.value * math.pi) * 0.14 : 0.0;
+                    return Stack(
+                      alignment: Alignment.bottomCenter,
+                      clipBehavior: Clip.none,
+                      children: [
+                        if (!still && !_tapped)
+                          for (final o in [0.0, 0.5])
+                            Positioned(
+                              bottom: 30,
+                              child: Opacity(
+                                opacity: (1 - ((_ring.value + o) % 1)) * 0.32,
+                                child: Container(
+                                  width: 70 + 150 * ((_ring.value + o) % 1),
+                                  height: 70 + 150 * ((_ring.value + o) % 1),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: T.accent, width: 2),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        Transform.translate(
+                          offset: Offset(0, -f),
+                          child: Transform.scale(scale: 1 + b, alignment: Alignment.bottomCenter, child: child),
+                        ),
+                      ],
+                    );
+                  },
+                  child: SizedBox(
+                    key: _mascotKey,
+                    height: mh,
+                    width: mh * 576 / 768,
+                    child: AssistantMascot(mood: _mood, height: mh),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A speech bubble whose tail points at the mascot on its left.
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.text, required this.done, required this.big, required this.onTap});
+  final String text;
+  final bool done, big;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    behavior: HitTestBehavior.opaque,
+    child: CustomPaint(
+      painter: _TailPainter(),
+      child: Container(
+        margin: const EdgeInsets.only(left: 10),
+        constraints: const BoxConstraints(minHeight: 112),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF16213F), Color(0xFF0F1630)],
+          ),
+          border: Border.all(color: const Color(0x335B8CFF)),
+          boxShadow: const [BoxShadow(color: Color(0x665B8CFF), blurRadius: 30, spreadRadius: -14)],
+        ),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: text),
+              if (!done)
+                const TextSpan(
+                  text: '▍',
+                  style: TextStyle(color: T.accent),
+                ),
+            ],
+          ),
+          style: T.title.copyWith(
+            fontSize: big ? 21 : 17,
+            height: 1.25,
+            letterSpacing: -0.3,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _TailPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height * 0.62;
+    final p = Path()
+      ..moveTo(21, y - 11)
+      ..lineTo(4, y + 6)
+      ..lineTo(21, y + 12)
+      ..close();
+    canvas.drawPath(p, Paint()..color = const Color(0xFF111A36));
+    canvas.drawPath(
+      p,
+      Paint()
+        ..color = const Color(0x335B8CFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_) => false;
+}
+
+/// The jump into FMD AI: colour grows from the mascot, the mascot flies to the middle, then it all melts into the page.
+class _Portal extends StatefulWidget {
+  const _Portal({required this.origin, required this.from, required this.onMid, required this.onDone});
+  final Offset origin;
+  final Size from;
+  final VoidCallback onMid, onDone;
+  @override
+  State<_Portal> createState() => _PortalState();
+}
+
+class _PortalState extends State<_Portal> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1250));
+  bool _mid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(() {
+      if (!_mid && _c.value >= 0.52) {
+        _mid = true;
+        widget.onMid();
+      }
+    });
+    _c.forward().whenComplete(widget.onDone);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final far = [
+      widget.origin,
+      Offset(size.width, 0) - widget.origin,
+      Offset(0, size.height) - widget.origin,
+      size.bottomRight(Offset.zero) - widget.origin,
+    ].map((o) => o.distance).reduce(math.max);
+    return IgnorePointer(
+      ignoring: false,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) {
+          final grow = Curves.easeInCubic.transform((_c.value / 0.52).clamp(0, 1));
+          final fly = Curves.easeInOutCubic.transform((_c.value / 0.6).clamp(0, 1));
+          final out = ((_c.value - 0.62) / 0.38).clamp(0.0, 1.0);
+          final fade = 1 - Curves.easeIn.transform(out);
+          // The mascot goes from where it stood to the middle and grows.
+          final centre = Offset(size.width / 2, size.height * 0.4);
+          final pos = Offset.lerp(widget.origin, centre, fly)!;
+          final h = widget.from.height + (300 - widget.from.height) * fly;
+          final hello = Curves.easeOut.transform(((_c.value - 0.3) / 0.3).clamp(0, 1));
+          return Opacity(
+            opacity: fade,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClipPath(
+                  clipper: _CircleClip(widget.origin, far * grow),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment(
+                          (widget.origin.dx / size.width) * 2 - 1,
+                          (widget.origin.dy / size.height) * 2 - 1,
+                        ),
+                        radius: 1.3,
+                        colors: const [Color(0xFF2F55D6), Color(0xFF16245C), T.bg],
+                        stops: const [0, .45, 1],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: pos.dx - h * 0.375,
+                  top: pos.dy - h / 2 - out * 30,
+                  child: Transform.scale(
+                    scale: 1 + out * 0.12,
+                    child: Image.asset('assets/img/mascot-guide-1024.webp', height: h, excludeFromSemantics: true),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: centre.dy + 170,
+                  child: Opacity(
+                    opacity: hello,
+                    child: Transform.translate(
+                      offset: Offset(0, (1 - hello) * 16),
+                      child: const Column(
+                        children: [
+                          Text(
+                            'FMD AI',
+                            style: TextStyle(
+                              fontFamily: T.font,
+                              color: Colors.white,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            'Ask me anything about your smile',
+                            style: TextStyle(
+                              fontFamily: T.font,
+                              color: Colors.white70,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CircleClip extends CustomClipper<Path> {
+  const _CircleClip(this.c, this.r);
+  final Offset c;
+  final double r;
+  @override
+  Path getClip(Size size) => Path()..addOval(Rect.fromCircle(center: c, radius: r));
+  @override
+  bool shouldReclip(_CircleClip old) => old.r != r || old.c != c;
+}

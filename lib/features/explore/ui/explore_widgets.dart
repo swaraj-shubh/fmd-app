@@ -159,11 +159,11 @@ class _PostCardState extends ConsumerState<PostCard> {
                             ),
                             const SizedBox(width: 5),
                             const FmdIcon('tooth', size: 14, color: T.accent, label: 'Verified'),
-                            Text(' · ${fmtAgo(DateTime.parse(p['at'] as String))}', style: T.small),
+                            Text(' · ${fmtAgoShort(DateTime.parse(p['at'] as String))}', style: T.small),
                           ],
                         ),
                         Text(
-                          '${_creator['line']} · ${fmtAgo(DateTime.parse(p['at'] as String))}',
+                          '${_creator['line']} · ${fmtAgoShort(DateTime.parse(p['at'] as String))}',
                           style: T.small,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

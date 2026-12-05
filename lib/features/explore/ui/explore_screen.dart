@@ -536,7 +536,7 @@ class _MomentViewerState extends State<MomentViewer> with SingleTickerProviderSt
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            '${creator['name']} · ${fmtAgo(DateTime.parse(item['at'] as String))}',
+                            '${creator['name']} · ${fmtAgoShort(DateTime.parse(item['at'] as String))}',
                             style: T.label,
                           ),
                         ),
