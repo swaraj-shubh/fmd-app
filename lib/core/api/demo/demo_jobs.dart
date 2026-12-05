@@ -675,7 +675,7 @@ extension DemoJobs on DemoBackend {
       'city': me['city'] ?? '',
       'headline': '',
       'qualifications': degrees,
-      'council': dp?['council'] == null ? '' : '${dp!['council']}',
+      'council': dp?['council'] == null ? '' : '${data.councils['${dp!['council']}'] ?? dp['council']}',
       'registration_no': dp?['registration_no'] ?? '',
       'cv': null,
       ...?saved,

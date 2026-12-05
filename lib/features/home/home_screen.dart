@@ -145,7 +145,7 @@ class HomeScreen extends ConsumerWidget {
           if (requireVerified(context, me, 'post on Explore')) context.go('/explore');
         }, locked: !ok),
         t('plus', 'Post a job', () {
-          if (requireVerified(context, me, 'post jobs')) context.go('/jobs');
+          if (requireVerified(context, me, 'post jobs')) context.push('/jobs/new');
         }, locked: !ok),
         find,
         ai,

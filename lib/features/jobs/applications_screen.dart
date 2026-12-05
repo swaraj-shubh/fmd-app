@@ -63,7 +63,7 @@ class _Row extends StatelessWidget {
                 Text('${j['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.h3.copyWith(fontSize: 15.5)),
                 Text(
                   '${e['name']} · applied ${postedAgo(a['at'] as String).toLowerCase()}',
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: T.bodyMuted.copyWith(fontSize: 13),
                 ),
