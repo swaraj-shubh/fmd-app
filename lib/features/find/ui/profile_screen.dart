@@ -11,9 +11,9 @@ import '../../../core/rules/rules.dart' as rules;
 import '../../../core/state.dart';
 import '../../../core/widgets/profile_kit.dart';
 import '../../../core/widgets/ui.dart';
-import '../../booking/data/booking_repository.dart'
-    show providerClinicProvider, slotsProvider, visitTypes, weekdayNames;
+import '../../booking/data/booking_repository.dart' show providerClinicProvider, slotsProvider, venuesProvider;
 import '../../booking/ui/schedule_view.dart';
+import '../../booking/ui/slot_picker.dart';
 import '../../explore/data/explore_repository.dart';
 import '../../explore/ui/clips_view.dart' show openReels;
 import '../../explore/ui/explore_widgets.dart';
@@ -558,19 +558,6 @@ class _BookPanel extends ConsumerStatefulWidget {
 }
 
 class _BookPanelState extends ConsumerState<_BookPanel> {
-  int _day = 0;
-
-  String _dayLabel(String iso) {
-    final d = DateTime.parse(iso);
-    return '${weekdayNames[d.weekday - 1].substring(0, 3)}, ${d.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month - 1]}';
-  }
-
-  String _time(String hm) {
-    final p = hm.split(':');
-    final h = int.parse(p[0]);
-    return '${h % 12 == 0 ? 12 : h % 12}:${p[1]} ${h < 12 ? 'am' : 'pm'}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = ref.watch(slotsProvider(widget.id));
@@ -578,7 +565,7 @@ class _BookPanelState extends ConsumerState<_BookPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         HyCard(
-          title: 'When would you like to come?',
+          title: 'Choose a clinic and time',
           child: r.when(
             loading: () => const SkeletonList(count: 2, height: 56),
             error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(slotsProvider(widget.id))),
@@ -590,117 +577,22 @@ class _BookPanelState extends ConsumerState<_BookPanel> {
                   style: TextStyle(fontSize: 14, color: T.muted),
                 );
               }
-              final day = open[_day.clamp(0, open.length - 1)];
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      FmdIcon('cal', size: 14, color: T.muted),
-                      SizedBox(width: 6),
-                      Text('Live from the clinic’s calendar', style: TextStyle(fontSize: 13, color: T.muted)),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    height: 66,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final (i, d) in open.indexed)
-                          InkWell(
-                            onTap: () => setState(() => _day = i),
-                            child: Container(
-                              width: 112,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _day == i ? T.soft : Colors.transparent,
-                                border: Border(
-                                  bottom: BorderSide(color: _day == i ? T.accent : T.border, width: _day == i ? 2 : 1),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _dayLabel(d.date),
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: T.fg),
-                                  ),
-                                  Text(
-                                    '${d.slots.length} times',
-                                    style: TextStyle(fontSize: 13, color: _day == i ? T.accent : T.muted),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final s in day.slots.take(12))
-                        OutlinedButton(
-                          onPressed: () => context.push('/book/${widget.id}'),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(96, 44),
-                            backgroundColor: const Color(0x0FFFFFFF),
-                            side: BorderSide.none,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            foregroundColor: T.fg,
-                          ),
-                          child: Text(_time(s), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-                        ),
-                    ],
-                  ),
-                ],
+              return SlotPicker(
+                days: open,
+                onPick: (date, v, time) => context.push('/book/${widget.id}?clinic=${v.id}&date=$date&time=$time'),
               );
             },
           ),
         ),
-        HyCard(
-          title: 'Choose your visit',
-          child: Column(
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
             children: [
-              for (final e in visitTypes.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => context.push('/book/${widget.id}'),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: T.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            e.value.$1,
-                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: T.fg),
-                          ),
-                          Text(e.value.$2, style: const TextStyle(fontSize: 13.5, color: T.muted)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  HyButton(
-                    'Book an appointment',
-                    icon: 'cal',
-                    primary: true,
-                    onTap: () => context.push('/book/${widget.id}'),
-                  ),
-                ],
+              HyButton(
+                'Book an appointment',
+                icon: 'cal',
+                primary: true,
+                onTap: () => context.push('/book/${widget.id}'),
               ),
             ],
           ),
@@ -716,25 +608,103 @@ class _ClinicPanel extends ConsumerWidget {
   const _ClinicPanel(this.id);
   final String id;
   @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (Config.demo) return _VenuesPanel(id);
+    return ref
+        .watch(providerClinicProvider(id))
+        .when(
+          loading: () => const Skeleton(height: 160, radius: 16),
+          error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(providerClinicProvider(id))),
+          data: (c) => c == null
+              ? const StateView(icon: 'pin', title: 'No clinic listed yet')
+              : HyCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        c.name ?? 'Clinic',
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: T.fg),
+                      ),
+                      const SizedBox(height: 12),
+                      ScheduleView(c),
+                    ],
+                  ),
+                ),
+        );
+  }
+}
+
+/// Every clinic this dentist sees patients at, with the days and hours at each (demo).
+class _VenuesPanel extends ConsumerWidget {
+  const _VenuesPanel(this.id);
+  final String id;
+  @override
   Widget build(BuildContext context, WidgetRef ref) => ref
-      .watch(providerClinicProvider(id))
+      .watch(venuesProvider(id))
       .when(
         loading: () => const Skeleton(height: 160, radius: 16),
-        error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(providerClinicProvider(id))),
-        data: (c) => c == null
+        error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(venuesProvider(id))),
+        data: (venues) => venues.isEmpty
             ? const StateView(icon: 'pin', title: 'No clinic listed yet')
-            : HyCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      c.name ?? 'Clinic',
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: T.fg),
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (venues.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text('Sees patients at ${venues.length} clinics', style: T.small),
                     ),
-                    const SizedBox(height: 12),
-                    ScheduleView(c),
-                  ],
-                ),
+                  for (final v in venues)
+                    HyCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            v.name,
+                            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: T.fg),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: FmdIcon('pin', size: 14, color: T.muted),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  [v.address, v.area, v.city].where((e) => e.isNotEmpty).join(', '),
+                                  style: const TextStyle(fontSize: 14, color: T.muted),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: FmdIcon('clock', size: 14, color: T.muted),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(v.timing, style: const TextStyle(fontSize: 14, color: T.fg)),
+                              ),
+                            ],
+                          ),
+                          if (v.fee != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              'Consultation from ₹${v.fee} · pay at the clinic',
+                              style: const TextStyle(fontSize: 13, color: T.muted),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
               ),
       );
 }

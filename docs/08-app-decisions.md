@@ -260,3 +260,10 @@ Speaking mascot on Home: while a line is being typed (and when tapped) the Home 
 FMD AI thread: the mascot no longer sits beside the box; it is under the latest answer's copy and rating row (thinking while the answer comes, explaining while it types), with the follow-up questions in a column on the right beside it. The box is full width. A starter card closes the keyboard when it sends.
 
 FMD AI and the keyboard: the tab bar's Scaffold already shrinks a tab for the keyboard and reports a zero inset to it, so the page reads the keyboard from the view (`View.of(context).viewInsets`, refreshed in `didChangeMetrics`). That is what drops the dock-height spacer under the box (the "blank space above the keyboard") and shrinks the welcome while typing.
+
+## Booking by clinic (demo only, `lib/features/booking/`)
+- A dentist can practise at several clinics, with different days and hours at each (e.g. Mon–Sat mornings at one, Mon–Fri evenings at another). Times now belong to a clinic. The demo backend builds this in `lib/core/api/demo/demo_venues.dart`; the backend has no such thing yet, so it stays demo-only (see `docs/07-roadmap.md`).
+- Demo API: `GET /providers/{id}/venues`; each day in the slots response has `venues[]` (clinic, area, distance, fee, tags, `slots[{time,state}]`) beside the flat `slots` list; `POST /me/appointments` and reschedule take `clinic_id` and store the clinic name and area on the appointment.
+- Slot state is `open`, `few` (filling fast) or `full` (booked, struck through).
+- `SlotPicker` (`slot_picker.dart`) follows BookMyShow: a date strip, Morning/Afternoon/Evening chips, a legend, a note when the dentist is at more than one clinic that day, then one card per clinic with its time chips. The profile's Book tab and the booking screen share it. Tapping a time opens `/book/:id?clinic=&date=&time=` with it preselected.
+- The profile's "Choose your visit" card was removed: the Book tab is the picker plus one "Book an appointment" button. Review and Booked steps and the appointments list show the clinic; the Clinic tab lists every clinic with address, timing and fee.

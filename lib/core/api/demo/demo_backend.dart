@@ -22,6 +22,7 @@ part 'demo_jobs.dart';
 part 'demo_notifications.dart';
 part 'demo_records.dart';
 part 'demo_tools.dart';
+part 'demo_venues.dart';
 
 /// The demo's answer: status, JSON body (or raw bytes), cookies to set.
 class _Res {
@@ -726,35 +727,6 @@ class DemoBackend implements HttpClientAdapter {
   List<dynamic> get _appointmentList => (_s['appointments'] ??= <dynamic>[]) as List<dynamic>;
   List<J> get _appointments => objs(_appointmentList);
 
-  /// Mon–Sat for a week, India time, at least 2 hours ahead, minus what is already booked
-  /// (the website's POLICY in fmd-website/web/src/sample).
-  List<J> _openDays(String publicId) {
-    // Half-hour slots inside the clinic's opening hours.
-    final hours = (_providerClinic(publicId)?['hours'] as Map?) ?? _defaultHours();
-    int mins(Object? t) => int.parse('$t'.substring(0, 2)) * 60 + int.parse('$t'.substring(3));
-    String hhmm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
-    final earliest = DateTime.now().add(const Duration(hours: 2));
-    final today = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
-    final taken = {
-      for (final a in _appointments)
-        if (a['public_id'] == publicId && a['status'] != 'cancelled') '${a['date']} ${a['time']}',
-    };
-    final days = <J>[];
-    for (var i = 0; i < 7; i++) {
-      final d = today.add(Duration(days: i));
-      final open = hours['${d.weekday}'] as List?;
-      if (open == null) continue;
-      final times = [for (var m = mins(open[0]); m + 30 <= mins(open[1]); m += 30) hhmm(m)];
-      final date = d.toIso8601String().substring(0, 10);
-      final slots = [
-        for (final t in times)
-          if (!taken.contains('$date $t') && DateTime.parse('${date}T$t:00+05:30').isAfter(earliest)) t,
-      ];
-      if (slots.isNotEmpty) days.add({'date': date, 'slots': slots});
-    }
-    return days;
-  }
-
   _Res _appointmentRoutes(String m, List<String> seg, J b, J me) {
     J read(J a) {
       // Demo stand-in for the clinic: a request is confirmed after 20 s.
@@ -775,9 +747,20 @@ class DemoBackend implements HttpClientAdapter {
       if (!const ['consultation', 'cleaning', 'followup', 'treatment'].contains(b['reason'])) {
         _invalid('Choose what the visit is for');
       }
-      final open = _openDays(id).any((d) => d['date'] == b['date'] && (d['slots'] as List).contains(b['time']));
-      if (!open) _conflict("That time isn't open any more. Please pick another.");
+      if (!_slotOpen(id, '${b['date']}', '${b['time']}', b['clinic_id'] as String?)) {
+        _conflict("That time isn't open any more. Please pick another.");
+      }
+      // Where: the clinic they picked, else the first clinic with that time.
+      final where = _venues(id).firstWhere(
+        (v) =>
+            (b['clinic_id'] == null || v['id'] == b['clinic_id']) &&
+            _slotOpen(id, '${b['date']}', '${b['time']}', '${v['id']}'),
+      );
       final a = <String, dynamic>{
+        'clinic_id': where['id'],
+        'clinic_name': where['name'],
+        'clinic_area': where['area'],
+        'clinic_address': where['address'],
         'id': _id('appt'),
         'user_id': me['id'],
         'public_id': id,
@@ -797,10 +780,25 @@ class DemoBackend implements HttpClientAdapter {
       final a = mine.where((a) => a['id'] == seg[0]).firstOrNull;
       if (a == null) _notFound('Appointment not found');
       if (a['status'] == 'cancelled') _conflict('This appointment was cancelled. Book a new one.');
-      final open = _openDays(a['public_id'] as String)
-          .any((d) => d['date'] == b['date'] && (d['slots'] as List).contains(b['time']));
-      if (!open) _conflict("That time isn't open any more. Please pick another.");
-      a.addAll({'date': b['date'], 'time': b['time'], 'status': 'requested', 'created_at': _now()});
+      final pid = a['public_id'] as String;
+      if (!_slotOpen(pid, '${b['date']}', '${b['time']}', b['clinic_id'] as String?)) {
+        _conflict("That time isn't open any more. Please pick another.");
+      }
+      final where = _venues(pid).firstWhere(
+        (v) =>
+            (b['clinic_id'] == null || v['id'] == b['clinic_id']) &&
+            _slotOpen(pid, '${b['date']}', '${b['time']}', '${v['id']}'),
+      );
+      a.addAll({
+        'date': b['date'],
+        'time': b['time'],
+        'clinic_id': where['id'],
+        'clinic_name': where['name'],
+        'clinic_area': where['area'],
+        'clinic_address': where['address'],
+        'status': 'requested',
+        'created_at': _now(),
+      });
       _notifyBooking(a, 'A patient moved their appointment', 'Please confirm the new time');
       return _Res(200, read(a));
     }
@@ -1051,6 +1049,12 @@ class DemoBackend implements HttpClientAdapter {
       final c = _providerClinic(seg[1]);
       if (c == null) _notFound('No clinic listed');
       return _Res(200, c);
+    }
+    if (m == 'GET' && seg.length == 3 && seg[0] == 'providers' && seg[2] == 'venues') {
+      if (!_cards().containsKey(seg[1])) _notFound('Dentist not found');
+      return _Res(200, [
+        for (final v in _venues(seg[1])) {...v}..remove('hours'),
+      ]);
     }
     if (m == 'GET' && seg.length == 3 && seg[0] == 'providers' && seg[2] == 'slots') {
       if (!_cards().containsKey(seg[1])) _notFound('Dentist not found');

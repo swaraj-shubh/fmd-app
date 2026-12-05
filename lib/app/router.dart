@@ -120,7 +120,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       // Pushed over the shells (no dock).
-      r('/book/:id', (s) => BookScreen(s.pathParameters['id']!, rescheduleId: s.uri.queryParameters['appt'])),
+      r(
+        '/book/:id',
+        (s) => BookScreen(
+          s.pathParameters['id']!,
+          rescheduleId: s.uri.queryParameters['appt'],
+          clinicId: s.uri.queryParameters['clinic'],
+          date: s.uri.queryParameters['date'],
+          time: s.uri.queryParameters['time'],
+        ),
+      ),
       r('/account/edit', (_) => const EditDetailsScreen()),
       r('/assistant/tools/:tool', (s) => ToolScreen(s.pathParameters['tool']!)),
       r('/account/settings', (s) => AccountSettingsScreen(tab: s.uri.queryParameters['tab'])),
