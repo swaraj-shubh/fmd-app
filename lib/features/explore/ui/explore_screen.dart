@@ -10,6 +10,7 @@ import '../../../core/models/json.dart';
 import '../../../core/state.dart';
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
+import '../../../shells/gates.dart';
 import '../data/explore_repository.dart';
 import 'clips_view.dart';
 import 'explore_widgets.dart';
@@ -96,6 +97,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 
   List<Widget> _home(bool signedIn) {
+    final me = ref.watch(sessionProvider).value;
     final feed = ref.watch(feedProvider((tab: _tab, q: '')));
     return [
       const _Moments(),
@@ -111,7 +113,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             ),
           ),
           const Spacer(),
-          if (signedIn && feed.value?['can_post'] == true) RoundIconButton('plus', label: 'New post', onTap: _compose),
+          if (signedIn && (me?.isDentist ?? false))
+            RoundIconButton(
+              'plus',
+              label: 'New post',
+              onTap: () {
+                if (requireVerified(context, me, 'post on Explore')) composePost(context);
+              },
+            ),
         ],
       ),
       const Gap(14),
@@ -204,23 +213,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       ],
     ];
   }
+}
 
-  Future<void> _compose() async {
-    final photo = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1600,
-      maxHeight: 1600,
-      imageQuality: 80,
-    );
-    if (photo == null || !mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _Composer(path: photo.path, name: photo.name),
-    );
-  }
+/// Pick a photo, then write the caption (only verified dentists and clinic owners can post).
+Future<void> composePost(BuildContext context) async {
+  final photo = await ImagePicker().pickImage(
+    source: ImageSource.gallery,
+    maxWidth: 1600,
+    maxHeight: 1600,
+    imageQuality: 80,
+  );
+  if (photo == null || !context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _Composer(path: photo.path, name: photo.name),
+  );
 }
 
 class _Composer extends ConsumerStatefulWidget {

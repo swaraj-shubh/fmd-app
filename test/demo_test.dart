@@ -15,6 +15,7 @@ import 'package:fmd_app/core/reference.dart';
 import 'package:fmd_app/core/rules/rules.dart' as rules;
 import 'package:fmd_app/core/state.dart';
 import 'package:fmd_app/features/account/data/account_repository.dart';
+import 'package:fmd_app/features/assistant/assistant_repository.dart';
 import 'package:fmd_app/features/auth/data/auth_repository.dart';
 import 'package:fmd_app/features/booking/data/booking_repository.dart';
 import 'package:fmd_app/features/clinic/data/clinic_repository.dart';
@@ -512,6 +513,73 @@ void main() {
     }
   });
 
+  test('FMD AI chats and tools: history is opt-in, tools are yours, validation matches the website', () async {
+    final c = await newApp();
+    await signIn(c, '9000000001');
+    final explore = c.read(exploreRepoProvider);
+    final repo = c.read(assistantRepoProvider);
+    final tools = c.read(toolsRepoProvider);
+
+    final r = await explore.ask('My tooth hurts when I drink cold water and it costs a lot', null);
+    expect(r['stored'], isTrue);
+    expect(objs(await c.read(conversationsProvider.future)), hasLength(1));
+    await expectLater(explore.ask('', null), throwsA(isA<ApiError>()));
+
+    await repo.setHistory(false);
+    expect(await c.read(aiHistoryProvider.future), isFalse);
+    expect((await explore.ask('Is a first visit painful?', null))['stored'], isFalse);
+    expect(objs(await c.read(conversationsProvider.future)), isEmpty);
+    await repo.setHistory(true);
+    await repo.deleteAll();
+
+    // Budget: saved per account; a bad line is refused.
+    await expectLater(
+      tools.saveBudget({
+        'lines': [
+          {'label': '', 'amount': 5, 'qty': 1},
+        ],
+        'discount': 0,
+        'insurance': 0,
+      }),
+      throwsA(isA<ApiError>()),
+    );
+    await tools.saveBudget({
+      'lines': [
+        {'label': 'Filling', 'amount': 1500, 'qty': 2},
+      ],
+      'discount': 0,
+      'insurance': 0,
+    });
+    expect(objs((await tools.budget())['lines']), hasLength(1));
+
+    // Checklist ticks persist.
+    await tools.saveChecklist([true, false, false, false, false, false]);
+    expect((await tools.checklist()).first, isTrue);
+
+    // Reminders: add, switch off, delete; bad input is refused.
+    await expectLater(tools.addReminder({'title': '', 'every': 'day', 'time': '21:30'}), throwsA(isA<ApiError>()));
+    final list = await tools.addReminder({'title': 'Brush', 'every': 'day', 'days': 1, 'time': '21:30'});
+    expect(list, hasLength(1));
+    expect((await tools.setReminder(list.first['id'] as String, false)).first['on'], isFalse);
+    expect(await tools.deleteReminder(list.first['id'] as String), isEmpty);
+
+    // History: starts empty, keeps what you save, deleting removes all of it; another account never sees it.
+    expect(await tools.history(), isNull);
+    await tools.saveHistory({
+      'treatments': [],
+      'allergies': 'Latex',
+      'medicines': '',
+      'conditions': [],
+      'preferences': '',
+    });
+    expect((await tools.history())?['allergies'], 'Latex');
+    final other = await newApp(backend: null);
+    await signIn(other, '9000000002');
+    expect(await other.read(toolsRepoProvider).history(), isNull);
+    await tools.deleteHistory();
+    expect(await tools.history(), isNull);
+  });
+
   test('explore and chats (Phase 6): only verified people post; browse without an account', () async {
     final backend = DemoBackend(data, await DemoDb.open(data), latency: Duration.zero);
     final visitor = await newApp(backend: backend);
@@ -528,7 +596,7 @@ void main() {
         .copySync('${Directory.systemTemp.createTempSync('fmd').path}/p.jpg');
     await expectLater(
       patient.read(exploreRepoProvider).publish(caption: 'hi', path: photo.path, filename: 'p.jpg'),
-      says('Only verified dentists and clinic owners can post on FMD.'),
+      says('Complete your verification first: only verified dentists can post on FMD.'),
     );
     final repo = patient.read(exploreRepoProvider);
     await repo.like('post1');
@@ -552,7 +620,7 @@ void main() {
     await signIn(newDentist, '9000000004');
     await expectLater(
       newDentist.read(exploreRepoProvider).publish(caption: 'x', path: photo.path, filename: 'p.jpg'),
-      says('Only verified dentists and clinic owners can post on FMD.'),
+      says('Complete your verification first: only verified dentists can post on FMD.'),
     );
 
     await repo.send('chat-smile', 'Saturday 11:30 please');
@@ -560,7 +628,8 @@ void main() {
     expect(objs(chat['messages']).length, 4);
     await expectLater(dentist.read(apiProvider).get<J>('/me/chats/chat-smile'), says('Chat not found'));
     final ai = await repo.ask('my gums bleed', null);
-    expect(objs(ai['messages']).last['role'], 'assistant');
+    expect((ai['reply'] as J)['role'], 'assistant');
+    expect(ai['stored'], isTrue);
   });
 
   test('phases 7 and 8: jobs, memberships, billing, reports, suppliers, Scholar', () async {
@@ -595,7 +664,7 @@ void main() {
     await expectLater(patient.read(businessRepoProvider).apply('job-assist', ''), says("You've already applied."));
     await expectLater(
       patient.read(businessRepoProvider).postJob({'title': 'x', 'kind': 'team'}),
-      says('Only clinic owners and dental companies can post jobs.'),
+      says('Complete your verification first: only verified dentists can post jobs.'),
     );
     final dentist = await as('9000000002');
     await dentist.read(businessRepoProvider).apply('job-assoc', '');
@@ -632,7 +701,12 @@ void main() {
         .replyQuote(quotes.single['id'] as String, '₹400 a box, delivered tomorrow');
     final back = objs((await owner.read(apiProvider).get<J>('/clinics/smile-studio/suppliers'))['quotes']);
     expect(back.single['status'], 'answered');
-    await company.read(businessRepoProvider).postJob({'title': 'Sales trainee', 'kind': 'team'});
+    // Only verified dentists list jobs: companies and unverified dentists are told to verify first.
+    await expectLater(
+      company.read(businessRepoProvider).postJob({'title': 'Sales trainee', 'kind': 'team'}),
+      says('Complete your verification first: only verified dentists can post jobs.'),
+    );
+    await owner.read(businessRepoProvider).postJob({'title': 'Chairside assistant', 'kind': 'team'});
     await expectLater(patient.read(apiProvider).get<J>('/company'), says('This is for dental company accounts.'));
 
     // Scholar: students with the membership only; the quiz is scored on the server.
@@ -641,6 +715,40 @@ void main() {
     expect(objs((await student.read(apiProvider).get<J>('/scholar'))['topics']), hasLength(5));
     final r = await student.read(businessRepoProvider).submitQuiz('pulpitis', [2, 0, 1, 2, 1]);
     expect((r['score'], r['of']), (5, 5));
+  });
+
+  test('profile data: a dentist\'s posts, saved posts and dentists, following, cover', () async {
+    final backend = DemoBackend(data, await DemoDb.open(data), latency: Duration.zero);
+    final c = await newApp(backend: backend);
+    await signIn(c, '9000000001');
+    final api = c.read(apiProvider);
+    final repo = c.read(exploreRepoProvider);
+    final orthoPosts = objs((await api.get<J>('/explore/feed', query: {'by': 'FMD-D-14747285'}))['posts']);
+    expect(orthoPosts, isNotEmpty);
+    expect(orthoPosts.every((p) => (p['creator'] as J)['book'] == 'FMD-D-14747285'), isTrue);
+
+    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), isEmpty);
+    await repo.keep(orthoPosts.first['id'] as String);
+    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), hasLength(1));
+    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'mine'}))['posts']), isEmpty);
+
+    // The profile follows by the creator id the server gives for that dentist.
+    final before = await api.get<J>('/explore/creators/FMD-D-14747285');
+    expect(before['following'], isFalse);
+    await repo.follow(before['id'] as String);
+    final creator = await api.get<J>('/explore/creators/FMD-D-14747285');
+    expect((creator['following'], creator['posts']), (true, orthoPosts.length));
+    expect(objs(await api.get<List<dynamic>>('/me/following')).single['book'], 'FMD-D-14747285');
+
+    await repo.saveDentist('FMD-D-14747285');
+    expect(objs(await api.get<List<dynamic>>('/me/saved-dentists')).single['public_id'], 'FMD-D-14747285');
+    await repo.saveDentist('FMD-D-14747285');
+    expect(await api.get<List<dynamic>>('/me/saved-dentists'), isEmpty);
+    await expectLater(repo.saveDentist('nobody'), says('Dentist not found'));
+
+    await repo.setCover('data:image/jpeg;base64,AAAA');
+    expect(c.read(sessionProvider).value!.raw['cover'], 'data:image/jpeg;base64,AAAA');
+    await expectLater(repo.setCover('https://example.com/x.jpg'), says('Choose a picture under 500 KB'));
   });
 
   test('state persists between launches and sign-out ends the session', () async {

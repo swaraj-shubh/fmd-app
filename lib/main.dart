@@ -16,6 +16,7 @@ import 'core/storage/secure_cookie_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]); // phone app: portrait only
   SystemChrome.setSystemUIOverlayStyle(
     SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: T.bg),
   );
@@ -49,6 +50,10 @@ class FmdApp extends ConsumerWidget {
     title: 'FMD',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
+    // iPhone feel: content rubber-bands at the ends instead of the Android glow.
+    scrollBehavior: const MaterialScrollBehavior().copyWith(
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+    ),
     routerConfig: ref.watch(routerProvider),
   );
 }

@@ -11,9 +11,9 @@ import '../../../core/api/api_error.dart';
 import '../../../core/country_names.dart';
 import '../../../core/format.dart';
 import '../../../core/models/clinic.dart';
+import '../../../shells/gates.dart';
 import '../../../core/models/me.dart';
 import '../../../core/state.dart';
-import '../../../core/widgets/profile_header.dart';
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
 import '../../verification/ui/verification_banner.dart';
@@ -22,49 +22,35 @@ import 'security_widgets.dart';
 
 const genders = {'female': 'Female', 'male': 'Male', 'other': 'Other', 'undisclosed': 'Prefer not to say'};
 
-/// B5 "Your account": Account | Security & settings.
-class AccountScreen extends ConsumerStatefulWidget {
-  const AccountScreen({super.key, this.tab});
+/// Settings, pushed from the profile's gear: Account (details, registration) | Security & settings.
+class AccountSettingsScreen extends ConsumerStatefulWidget {
+  const AccountSettingsScreen({super.key, this.tab});
   final String? tab;
   @override
-  ConsumerState<AccountScreen> createState() => _AccountScreenState();
+  ConsumerState<AccountSettingsScreen> createState() => _AccountSettingsScreenState();
 }
 
-class _AccountScreenState extends ConsumerState<AccountScreen> {
+class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
   late int _tab = widget.tab == 'security' ? 1 : 0;
 
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(sessionProvider).value;
     if (me == null) return const SizedBox.shrink();
-    return TabPage(
-      onRefresh: () async {
-        await ref.read(sessionProvider.notifier).reload();
-        ref.invalidate(sessionsProvider);
-      },
+    return PushedPage(
+      title: 'Settings',
       children: [
         const VerificationBanner(),
-        ProfileHeader(
-          name: me.fullName,
-          avatar: OwnAvatar(me: me, size: 108),
-          badges: [Pill(me.isDentist ? 'Dentist' : 'Patient')],
-          lines: [?me.city],
-          actions: [
-            Expanded(
-              child: Btn('Edit profile', icon: 'edit', onPressed: () => context.push('/account/edit')),
-            ),
-            const SizedBox(width: 10),
-            RoundIconButton('gear', label: 'Security & settings', onTap: () => setState(() => _tab = 1)),
-          ],
-        ),
-        const Gap(16),
         Segmented(
           tabs: const ['Account', 'Security & settings'],
           index: _tab,
           onChanged: (i) => setState(() => _tab = i),
         ),
         const Gap(16),
-        if (_tab == 0) _AccountTab(me) else SecurityTab(me: me),
+        TabSwitch(
+          index: _tab,
+          child: _tab == 0 ? _AccountTab(me) : SecurityTab(me: me),
+        ),
       ],
     );
   }
@@ -187,7 +173,7 @@ class _AccountTab extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionTitle('Clinic workspaces', sub: 'Clinics you can manage in FMD Clinic OS.'),
+                const SectionTitle('Clinic workspaces', sub: 'Managed in the FMD Clinic OS app.'),
                 for (final w in me.workspaces)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -202,13 +188,7 @@ class _AccountTab extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        LinkText(
-                          'Open in Clinic OS',
-                          onTap: () {
-                            ref.read(activeClinicProvider.notifier).open(w.clinicId);
-                            context.go('/clinic/home');
-                          },
-                        ),
+                        LinkText('Get FMD Clinic OS', onTap: () => showGetApp(context, SisterApp.clinicOs)),
                       ],
                     ),
                   ),

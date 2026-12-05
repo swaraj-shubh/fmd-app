@@ -20,6 +20,7 @@ part 'demo_clinic_ops.dart';
 part 'demo_explore.dart';
 part 'demo_notifications.dart';
 part 'demo_records.dart';
+part 'demo_tools.dart';
 
 /// The demo's answer: status, JSON body (or raw bytes), cookies to set.
 class _Res {
@@ -167,7 +168,7 @@ class DemoBackend implements HttpClientAdapter {
         'security',
         'New sign-in to your account',
         "If this wasn't you, change your password and sign out other devices.",
-        '/account?tab=security',
+        '/account/settings?tab=security',
       );
     }
     _sessions[sid] = {
@@ -344,6 +345,7 @@ class DemoBackend implements HttpClientAdapter {
       'photo_url': a['photo'] == null ? null : '/api/v1/me/photo?v=${a['photo_v'] ?? a['photo']}',
       'mfa_method': a['mfa_enabled'] == true ? 'sms' : null,
       'mfa_methods': a['mfa_enabled'] == true ? ['sms'] : <String>[],
+      'cover': a['cover'],
       'account_kind': a['account_kind'] ?? (a['dentist_profile'] != null ? 'dentist' : 'patient'),
       'membership': a['membership'],
       'company': a['company'],
@@ -1354,7 +1356,7 @@ class DemoBackend implements HttpClientAdapter {
           'security',
           'Your password was changed',
           'Other devices were signed out.',
-          '/account?tab=security',
+          '/account/settings?tab=security',
         );
         final current = _cookie(o, 'fmd_access');
         _sessions.removeWhere((sid, s) => (s as J)['user_id'] == me['id'] && sid != current);
@@ -1531,6 +1533,18 @@ class DemoBackend implements HttpClientAdapter {
     }
 
     if (seg.length >= 2 && seg[1] == 'membership') return _membershipRoutes(m, seg.skip(2).toList(), b, me);
+    if (m == 'GET' && seg.length == 2 && seg[1] == 'following') {
+      return _Res(200, [for (final id in _listFor('following', me['id'] as String)) _creator(id as String, me)]);
+    }
+    if (m == 'PATCH' && seg.length == 2 && seg[1] == 'cover') {
+      final image = b['image'] as String?;
+      if (image != null && (!image.startsWith('data:image/') || image.length > 700000)) {
+        _invalid('Choose a picture under 500 KB');
+      }
+      me['cover'] = image;
+      return _Res(200, {'cover': image});
+    }
+    if (seg.length >= 2 && seg[1] == 'saved-dentists') return _savedRoutes(m, seg.skip(2).toList(), me);
     if (seg.length >= 2 && seg[1] == 'chats') return _chatRoutes(m, seg.skip(2).toList(), b, me);
     if (seg.length >= 2 && seg[1] == 'notifications') return _notificationRoutes(m, seg.skip(2).toList(), b, me);
     if (seg.length >= 2 && seg[1] == 'records') return _recordRoutes(m, seg.skip(2).toList(), q, me, o);

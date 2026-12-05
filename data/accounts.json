@@ -943,7 +943,7 @@
      "token": "demo-invite-smile-studio",
      "email": "neha.kulkarni@example.com",
      "role": "dentist",
-     "expires_at": "2026-12-05T10:00:00Z",
+     "expires_at": "2036-12-31T00:00:00Z",
      "created_at": "2026-11-28T10:00:00Z"
     }
    ]

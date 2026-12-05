@@ -49,6 +49,17 @@ class Me {
   String get firstName =>
       fullName.trim().replaceFirst(RegExp(r'^dr\.?\s+', caseSensitive: false), '').split(RegExp(r'\s+')).first;
   bool get isDentist => dentistProfile != null;
+
+  /// Demo accounts carry `account_kind` ('student', 'company'); the real API has none yet.
+  String? get accountKind => raw['account_kind'] as String?;
+  bool get isStudent => accountKind == 'student';
+  bool get isCompany => accountKind == 'company';
+
+  /// Owns or works at a clinic: their desk is the FMD Clinic OS app.
+  bool get hasClinic => workspaces.isNotEmpty;
+
+  /// Explore posts, job listings and other management are for dentists whose registration is verified.
+  bool get canManage => dentistProfile?.verified ?? false;
   bool get hasAddress => addressLine1 != null && addressLine1!.isNotEmpty;
 
   /// Every field PATCH /me replaces (it replaces them all: send each one).

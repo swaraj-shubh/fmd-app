@@ -119,3 +119,97 @@ Where the demo is simpler than the backend, so check these against the real one:
 - Demo account 05 is now a dental student (FMD Scholar); 10 is a dental company. Scholar questions are copied
   from the website's sample topics.
 - Checkout is a demo: it activates the membership and writes an invoice number, and charges nothing.
+
+## Profile pages match the website's phone layout (5 Dec 2026)
+
+- One shared kit (`lib/core/widgets/profile_kit.dart`) with the website's sizes: 128 px cover, 112 px photo in a
+  ring (blue and "Verified" once checked, amber "In review", grey otherwise), Book/Follow/Save or New post/Edit
+  profile/Settings, counts, bio, highlights, a pinned tab bar.
+- **Dentist profile** (`/dentists/:id`): Posts | About | Book | Clinic. **Me** (`/account`): Posts | Videos | Saved |
+  About; Settings (details, security) moved behind the gear to `/account/settings`.
+- Left out on purpose: the **Reviews** tab and the review count (the brief says no ratings or reviews), and **fees**
+  (the backend has no fee fields). Both are one tab / one card to add if the owner decides otherwise.
+- Not copied: the website's cover photos (unclear origin); `data/covers/` are generated bokeh covers. The four
+  Highlights pictures are the website's own small treatment illustrations (`assets/img/hl-*.webp`).
+- Reference screenshots of the website are in `website-shots/` (git-ignored, local only).
+
+## Synced with the website's 4 Dec 2026 changes (5 Dec 2026)
+
+- Added: the "Join FMD as" role step before sign-up (`/join`: Patient, Dentist, Clinic owner). Clinic owner creates the
+  account first, then sets up the clinic, because the backend registers clinics only for signed-in accounts.
+- Already in the app: the emergency contact (Edit details; the backend keeps it optional, both fields or neither).
+- Not ported, the backend can't serve them: star ratings (also against the no-reviews rule), consultation case cards,
+  employer profile pages, student and company sign-up. The light themes (Porcelain/Midnight) are web-only; the app
+  stays dark.
+
+## Dentist preview sheet and iPhone feel (5 Dec 2026)
+
+- **Find: a tap on a result opens a preview sheet** (`features/find/ui/dentist_sheet.dart`), ported from the website's
+  `DentistSheet` (Search.tsx): rises over 67% of the screen on a 600 ms ease (`cubic-bezier(.22,1,.36,1)`) with a 60% scrim,
+  28 px top corners, a grab handle. Photo, name, Verified, clinic, next slot and languages show at once (they come with the
+  result); about and treatments load behind a skeleton. Footer: Full profile / Book.
+  Drag the handle down past 110 px (or tap outside, or the X) to close; drag up past 70 px and release to grow to full
+  screen (480 ms) and open the profile. The sheet is dropped without a second animation when a page opens from it.
+- Left out: the consultation fee row (the backend has no fee fields), the website's double-click to open and the wide-screen side panel.
+- **iPhone feel, app-wide:** Cupertino page slide with swipe-back (already), rubber-band scrolling (`BouncingScrollPhysics`),
+  no Android ripple, cards and buttons shrink to 97% while pressed (`PressScale`), light haptics on dock switches and the
+  sheet, 28 px bottom-sheet corners. All respect "reduce motion" (animations off).
+
+## Tab animations (5 Dec 2026)
+
+- Profile tab bar (dentist and Me): one underline slides between tabs, the icon and label fade to the active colour, the
+  active icon grows a little, and a light haptic click marks the switch.
+- Tab content (`TabSwitch` in `core/widgets/ui.dart`): fades and slides 7% in the direction of travel (next tab from the
+  right, previous from the left) over 300 ms on the website's ease; the leaving tab floats on top so the page doesn't keep its
+  height. Used for the profile tabs, Posts | Reels, and Settings (Account | Security).
+- `Segmented` pills (all screens): the highlight slides between options.
+- "Reduce motion" swaps instantly.
+
+## FMD AI, ported from the website (assistant page)
+
+- **Live mascot**: the website's four WebM clips (`assets/video/assistant-{idle,listening,thinking,explaining}.webm`)
+  play through `video_player` and crossfade by mood: idle, listening (you're typing), thinking (answer on its way),
+  explaining (answer typing out). Only the current mood plays, and it pauses when the tab is off-screen. Android's
+  player drops the alpha channel, so a colour-matrix cutout turns the black background transparent. Reduced motion
+  shows the still image.
+- **Chat**: new-chat greeting, the question typed in at the website's pace, thinking dots (min 1.8 s), the answer typed
+  out with a caret, pieces rising out of blur, urgent red card with Call 112, "Educational guidance, not a diagnosis",
+  action buttons, copy / helpful / not helpful. Languages en/hi/te/kn/ta (the demo answers in English and says so).
+  Attach up to 3 images (PDF and mic input are left out: need extra plugins and permissions).
+- **Drawer** (the website's sidebar): new chat, search, the four tools, saved chats with delete / delete all,
+  "Save my chats" switch (history is stored only when on), your account.
+- **Tools** (`/assistant/tools/:tool`): treatment budget (estimate, copy as CSV), insurance explainer (claim checklist,
+  policy terms), reminders (yours; FMD doesn't monitor), dental history (kept only if you choose; delete removes it all).
+  Demo-only data kept per account in the demo backend; the website keeps these in the browser.
+- Left out: the website's desktop rail, voice input, PDF attachments.
+
+## Three apps: FMD One, FMD Clinic OS, FMD Scholar
+
+- **FMD One** is used by everyone. Clinic desk work (workspaces, calendar, patients, tasks, staff, billing, reports,
+  suppliers, records shared with a clinic) belongs to **FMD Clinic OS**; study (topics, flashcards, quizzes) belongs
+  to **FMD Scholar**. Those screens are removed from this app. Home shows a handoff card instead
+  ("Open FMD Clinic OS" for dentists and clinic staff, "Open FMD Scholar" for students) that opens the sister app's
+  link (`Config.clinicOsUrl`, `Config.scholarUrl`; the installed app claims it, otherwise its web page opens).
+  Clinic notifications and the account's "Open in Clinic OS" use the same handoff. The data layer for the clinic
+  endpoints stays for those apps and for the tests.
+- **Bottom bar by role** (`dockTabsFor` in `lib/shells/dock.dart`, each tab has its name under the icon; FMD AI is
+  always the middle tab): patient: Home, Find, FMD AI, Explore, Me · dentist, clinic staff, student, company: Home,
+  Explore, FMD AI, Jobs, Me (Find is a card on Home for them) · live build (no Explore, Jobs or FMD AI yet): Home,
+  Find, Profile and Verify (dentists), Me. Jobs is a tab, not a pushed page; patients reach no Jobs.
+- The Settings gear is now a real cog (it looked like a sun).
+
+## Home, simplified, and who may post
+
+- Home is a greeting, one card for what matters most to your role, then big two-column shortcuts. The "Are you a dentist?"
+  card is gone (you pick your role when you sign up).
+  - Patient: next visit (or "Find a dentist"); Find, Ask FMD AI, My records, Appointments, Explore.
+  - Dentist: your dentist profile (verification status, or completeness once verified); Appointments, Share a post,
+    Post a job, Find, FMD AI, Jobs, FMD Clinic OS, Membership.
+  - Clinic staff: FMD Clinic OS card; Find, FMD AI, Explore, Jobs, Clinic OS. Student: FMD Scholar card; Find, FMD AI,
+    Jobs, Explore, Membership. Company: company page card; Jobs, Explore, FMD AI, Find, Membership.
+- **No Clinic OS or Scholar content in this app.** Anything about them (Home cards and tiles, a clinic notification,
+  "Get FMD Clinic OS" in the account) opens a "Get the app" sheet that links to the app.
+- **Only dentists with a verified registration** post on Explore, list jobs, or do other management. Unverified
+  dentists see the buttons and a lock; tapping says "Complete your verification first" with a link to verification.
+  Patients, students, companies and staff are told it is for verified dentists. The demo backend enforces it too
+  (companies and clinic owners who aren't verified dentists can no longer post).

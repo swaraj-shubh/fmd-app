@@ -52,20 +52,10 @@ class Session extends AsyncNotifier<Me?> {
       // Signed out locally either way.
     }
     await api.clearSession();
-    ref.invalidate(activeClinicProvider);
     ref.invalidate(pendingInviteProvider);
     expired = false;
     state = const AsyncData(null);
   }
-}
-
-/// Which clinic workspace Clinic OS shows (null = FMD Main).
-final activeClinicProvider = NotifierProvider<ActiveClinic, String?>(ActiveClinic.new);
-
-class ActiveClinic extends Notifier<String?> {
-  @override
-  String? build() => null;
-  void open(String? clinicId) => state = clinicId;
 }
 
 /// An invite opened while signed out: accepted after sign-in.

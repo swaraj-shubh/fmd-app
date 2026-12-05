@@ -16,6 +16,13 @@ class Config {
   /// Where the backend's invite emails point (Clinic OS web); the app claims these links.
   static const inviteHost = String.fromEnvironment('FMD_INVITE_HOST', defaultValue: 'clinic.findmydentist.io');
 
+  /// The sister apps FMD One hands off to (web links; an installed app claims them).
+  static const clinicOsUrl = String.fromEnvironment(
+    'FMD_CLINIC_OS_URL',
+    defaultValue: 'https://clinic.findmydentist.io',
+  );
+  static const scholarUrl = String.fromEnvironment('FMD_SCHOLAR_URL', defaultValue: 'https://scholar.findmydentist.io');
+
   /// The API origin, for resolving the relative `photo_url`s the API returns.
   static Uri get apiOrigin {
     final u = Uri.parse(apiBase);

@@ -8,6 +8,10 @@ Explore, chats and FMD AI. Only the demo backend answers them; the screens appea
 | `GET /explore/moments`, `/explore/topics`, `/explore/clips` | Public |
 | `GET /explore/posts/{id}/comments`, `POST` same `{text}` | Posting a comment needs sign-in |
 | `POST /explore/posts` (multipart `file`, `caption`) | **Verified dentists and clinic owners only** (403) |
+| `GET /explore/feed?by=<creator or FMD dentist id>` and `?tab=saved` / `mine` | A dentist's posts for their profile; your saved posts; your own |
+| `GET /explore/creators/{id}` | `{following, posts, followers}` for a profile |
+| `GET /me/following`, `GET /me/saved-dentists`, `POST /me/saved-dentists/{publicId}` (toggle) | Your own lists, private |
+| `PATCH /me/cover {image}` | Your profile cover (a picture, or null) |
 | `POST /explore/posts/{id}/like` / `keep`, `/explore/clips/{id}/like`, `/explore/creators/{id}/follow`, `/explore/moments/{creator}/seen` | Toggle / mark |
 | `GET /me/chats`, `POST /me/chats {creator_id}`, `GET /me/chats/{id}`, `POST /me/chats/{id}/messages {text}` | Own chats only. The demo answers with a canned reply |
 | `POST /assistant/messages {text, conversation_id?}` | Returns the conversation |

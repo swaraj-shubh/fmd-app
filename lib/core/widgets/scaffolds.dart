@@ -5,7 +5,7 @@ import '../../app/theme/tokens.dart';
 import 'ui.dart';
 
 /// Room left at the bottom of a tab page so content clears the floating dock.
-const dockClearance = 110.0;
+const dockClearance = 124.0;
 
 /// A tab page (inside a dock shell): edge-to-edge scroll, title block on top.
 class TabPage extends StatelessWidget {

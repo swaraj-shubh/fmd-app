@@ -19,20 +19,28 @@ extension DemoExplore on DemoBackend {
           })
           as J;
 
-  List<dynamic> _listFor(String table, String key) => ((_social[table] as J)[key] ??= <dynamic>[]) as List<dynamic>;
+  List<dynamic> _listFor(String table, String key) =>
+      (((_social[table] ??= <String, dynamic>{}) as J)[key] ??= <dynamic>[]) as List<dynamic>;
 
   String _ago(num hours) => DateTime.now().toUtc().subtract(Duration(minutes: (hours * 60).round())).toIso8601String();
 
   J _creator(String id, [J? me]) {
     final c = objs(data.explore['creators']).where((c) => c['id'] == id).firstOrNull;
-    final base = c ?? {'id': id, 'handle': id, 'name': _accountName(id), 'line': 'Dentist', 'book': null};
+    final card = _cards()[id];
+    final base =
+        c ??
+        {
+          'id': id,
+          'handle': id,
+          'name': card?['name'] ?? _accountName(id),
+          'line': 'Dentist',
+          'book': card == null ? null : id,
+        };
     return {...base, 'following': me != null && _listFor('following', me['id'] as String).contains(id)};
   }
 
-  /// Verified dentists and clinic owners may post. (Students would too, once they exist in the backend.)
-  bool _canPost(J me) =>
-      (me['dentist_profile'] as J?)?['verification_status'] == 'verified' ||
-      _clinics.any((c) => objs(c['members']).any((m) => m['user_id'] == me['id'] && m['role'] == 'owner'));
+  /// Only dentists whose registration is verified may post.
+  bool _canPost(J me) => (me['dentist_profile'] as J?)?['verification_status'] == 'verified';
 
   List<J> _allPosts() => [
     ...objs(_social['posts']).reversed,
@@ -73,6 +81,20 @@ extension DemoExplore on DemoBackend {
         final following = me == null ? const [] : _listFor('following', me['id'] as String);
         posts = posts.where((p) => following.contains(p['creator_id'])).toList();
       }
+      final by = q['by'] ?? '';
+      if (by.isNotEmpty) {
+        // One dentist's (or account's) posts, for their profile.
+        posts = posts.where((p) => p['creator_id'] == by || _creator(p['creator_id'] as String)['book'] == by).toList();
+      }
+      if (q['tab'] == 'saved' || q['tab'] == 'mine') {
+        final u = me ?? _unauth('Not authenticated');
+        if (q['tab'] == 'mine') {
+          posts = posts.where((p) => p['creator_id'] == u['id']).toList();
+        } else {
+          final kept = _listFor('kept', u['id'] as String);
+          posts = posts.where((p) => kept.contains(p['id'])).toList();
+        }
+      }
       final text = (q['q'] ?? '').trim().toLowerCase().replaceAll('#', '');
       if (text.isNotEmpty) {
         posts = posts
@@ -87,6 +109,18 @@ extension DemoExplore on DemoBackend {
       return _Res(200, {
         'posts': [for (final p in posts) _postRead(p, me)],
         'can_post': me != null && _canPost(me),
+      });
+    }
+    if (m == 'GET' && what == 'creators' && seg.length == 2) {
+      // A dentist's profile numbers: id is the creator id or the dentist's FMD id.
+      final c = objs(data.explore['creators']).where((c) => c['id'] == seg[1] || c['book'] == seg[1]).firstOrNull;
+      final id = c?['id'] as String? ?? seg[1];
+      final theirs = _allPosts().where((p) => p['creator_id'] == id).length;
+      final followers = _social['following'] as J;
+      return _Res(200, {
+        ..._creator(id, me),
+        'posts': theirs,
+        'followers': followers.values.where((l) => (l as List).contains(id)).length,
       });
     }
     if (m == 'GET' && what == 'topics') return _Res(200, data.explore['topics']);
@@ -152,7 +186,7 @@ extension DemoExplore on DemoBackend {
       }
     }
     if (m == 'POST' && what == 'posts' && seg.length == 1) {
-      if (!_canPost(user)) _forbid('Only verified dentists and clinic owners can post on FMD.');
+      if (!_canPost(user)) _forbid('Complete your verification first: only verified dentists can post on FMD.');
       final form = o.data as FormData;
       final caption = ({for (final f in form.fields) f.key: f.value}['caption'] ?? '').trim();
       if (caption.isEmpty || caption.length > 600) _invalid('Write a caption of up to 600 characters');
@@ -252,28 +286,103 @@ extension DemoExplore on DemoBackend {
   _Res _assistantRoutes(String m, List<String> seg, J b, J me) {
     final uid = me['id'] as String;
     final all = ((_social['ai'] as J)[uid] ??= <dynamic>[]) as List<dynamic>;
-    if (m == 'GET' && seg.length == 1 && seg[0] == 'conversations') return _Res(200, all.reversed.toList());
+    if (seg.firstOrNull == 'tools') return _toolRoutes(m, seg.skip(1).toList(), b, uid);
+    final prefs = (_social['ai_prefs'] ??= <String, dynamic>{}) as J;
+    bool historyOn() => (prefs[uid] as bool?) ?? true; // "Save my FMD AI conversations"; on for demo accounts
+
+    if (m == 'GET' && seg.length == 1 && seg[0] == 'conversations') {
+      if (!historyOn()) return _Res(200, <dynamic>[]);
+      return _Res(200, objs(all)..sort((a, b) => '${b['updated_at']}'.compareTo('${a['updated_at']}')));
+    }
     if (m == 'DELETE' && seg.firstOrNull == 'conversations') {
       all.removeWhere((c) => seg.length == 1 || (c as Map)['id'] == seg[1]);
       return _Res(204);
     }
+    if (seg.length == 1 && seg[0] == 'history' && (m == 'GET' || m == 'PUT')) {
+      if (m == 'PUT') prefs[uid] = b['on'] == true;
+      return _Res(200, {'on': historyOn()});
+    }
+    if (m == 'POST' && seg.length == 1 && seg[0] == 'feedback') {
+      for (final c in objs(all).where((c) => c['id'] == b['conversation_id'])) {
+        for (final msg in objs(c['messages']).where((x) => x['id'] == b['message_id'])) {
+          msg['helpful'] = b['helpful'] as bool?;
+        }
+      }
+      return _Res(204);
+    }
     if (m == 'POST' && seg.length == 1 && seg[0] == 'messages') {
       final text = '${b['text'] ?? ''}'.trim();
-      if (text.isEmpty || text.length > 1000) _invalid('Write up to 1000 characters');
-      var c = objs(all).where((c) => c['id'] == b['conversation_id']).firstOrNull;
-      if (c == null) {
-        c = <String, dynamic>{
-          'id': _id('ai'),
-          'title': text.length > 40 ? '${text.substring(0, 40)}…' : text,
-          'messages': <dynamic>[],
-        };
-        all.add(c);
-        if (all.length > 20) all.removeAt(0);
+      final files = objs(b['attachments']);
+      if (text.isEmpty && files.isEmpty) _invalid('Type a question, or attach a file.');
+      if (text.length > 2000) _invalid('Write up to 2000 characters');
+      for (final f in files) {
+        if (!const ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].contains(f['type'])) {
+          _invalid('Attach a PDF, JPG, PNG or WebP.');
+        }
+        if (((f['size'] as num?) ?? 0) > 20 * 1024 * 1024) _invalid('Attach a file under 20 MB.');
       }
-      (c['messages'] as List)
-        ..add(<String, dynamic>{'role': 'user', 'text': text})
-        ..add(assistantReply(text));
-      return _Res(200, c);
+      final now = DateTime.now().toUtc().toIso8601String();
+      final user = <String, dynamic>{
+        'id': _id('m'),
+        'role': 'user',
+        'text': text,
+        'at': now,
+        if (files.isNotEmpty) 'attachments': files,
+      };
+      final reply = <String, dynamic>{
+        ...assistantReply(
+          text.isEmpty ? 'about this file' : text,
+          lang: '${b['language'] ?? 'en'}',
+          attachments: files,
+        ),
+        'id': _id('m'),
+        'at': now,
+        'helpful': null,
+      };
+      final stored = historyOn();
+      var c = objs(all).where((c) => c['id'] == b['conversation_id']).firstOrNull;
+      final title = (text.isEmpty ? '${files[0]['name']}' : text);
+      if (stored) {
+        if (c == null) {
+          c = <String, dynamic>{
+            'id': _id('c'),
+            'title': title.length > 60 ? title.substring(0, 60) : title,
+            'messages': <dynamic>[],
+          };
+          all.add(c);
+          if (all.length > 20) all.removeAt(0);
+        }
+        (c['messages'] as List).addAll([user, reply]);
+        c['updated_at'] = now;
+      }
+      return _Res(200, {
+        'conversation_id': c?['id'] ?? b['conversation_id'] ?? _id('c'),
+        'title': c?['title'] ?? title,
+        'stored': stored,
+        'user': user,
+        'reply': reply,
+      });
+    }
+    _notFound('Not Found');
+  }
+}
+
+// Saved dentists (the bookmark on a profile): your own list, never shown to anyone else.
+extension DemoSaved on DemoBackend {
+  _Res _savedRoutes(String m, List<String> seg, J me) {
+    final list = _listFor('saved_dentists', me['id'] as String);
+    if (m == 'GET' && seg.isEmpty) {
+      final cards = _cards();
+      return _Res(200, [
+        for (final id in list)
+          if (cards[id] != null)
+            {'public_id': id, 'name': cards[id]!['name'], 'specialties': cards[id]!['specialties']},
+      ]);
+    }
+    if (m == 'POST' && seg.length == 1) {
+      if (!_cards().containsKey(seg[0])) _notFound('Dentist not found');
+      list.contains(seg[0]) ? list.remove(seg[0]) : list.add(seg[0]);
+      return _Res(200, {'saved': list.contains(seg[0])});
     }
     _notFound('Not Found');
   }

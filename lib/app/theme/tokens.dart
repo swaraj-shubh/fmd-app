@@ -1,6 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
+/// The website's ease for things that rise or slide (cubic-bezier .22,1,.36,1).
+const fmdEase = Cubic(0.22, 1, 0.36, 1);
+
 /// "Obsidian Royal", with the values of the website's phone view (fmd-website/web/src/app/globals.css). Dark only in v1 (owner decision, 29 Nov 2026).
 abstract final class T {
   static const bg = Color(0xFF04050A);
@@ -74,6 +77,7 @@ ThemeData buildTheme() {
   final base = ThemeData(
     brightness: Brightness.dark,
     useMaterial3: true,
+    splashFactory: NoSplash.splashFactory, // iPhone: no ripple; cards and buttons shrink when pressed instead
     fontFamily: T.font,
     scaffoldBackgroundColor: T.bg,
     colorScheme: const ColorScheme.dark(
@@ -116,7 +120,7 @@ ThemeData buildTheme() {
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: T.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(T.radius))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: T.surface,

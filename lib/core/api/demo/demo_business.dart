@@ -116,13 +116,16 @@ extension DemoBusiness on DemoBackend {
       ],
   };
 
-  /// Clinics where [me] is the owner, and their company, may post.
-  List<String> _postersFor(J me) => [
-    for (final c in _clinics)
-      if (objs(c['members']).any((x) => x['user_id'] == me['id'] && x['role'] == 'owner' && x['status'] == 'active'))
-        c['id'] as String,
-    if (_kind(me) == 'company') me['id'] as String,
-  ];
+  /// Only verified dentists list jobs: for a clinic they own, or for themselves.
+  List<String> _postersFor(J me) {
+    if ((me['dentist_profile'] as J?)?['verification_status'] != 'verified') return [];
+    return [
+      for (final c in _clinics)
+        if (objs(c['members']).any((x) => x['user_id'] == me['id'] && x['role'] == 'owner' && x['status'] == 'active'))
+          c['id'] as String,
+      me['id'] as String,
+    ];
+  }
 
   _Res _jobRoutes(String m, List<String> seg, J b, J me) {
     final jobs = _biz['jobs'] as List;
@@ -135,13 +138,13 @@ extension DemoBusiness on DemoBackend {
       });
     }
     if (m == 'POST' && seg.isEmpty) {
-      if (mine.isEmpty) _forbid('Only clinic owners and dental companies can post jobs.');
+      if (mine.isEmpty) _forbid('Complete your verification first: only verified dentists can post jobs.');
       final by = '${b['by'] ?? mine.first}';
-      if (!mine.contains(by)) _forbid('Post for your own clinic or company.');
+      if (!mine.contains(by)) _forbid('Post for your own clinic or practice.');
       final title = '${b['title'] ?? ''}'.trim();
       if (title.isEmpty || title.length > 100) _invalid('Give the job a title');
       if (!const ['dentist', 'team'].contains(b['kind'])) _invalid('Choose who the job is for');
-      final name = _clinics.where((c) => c['id'] == by).firstOrNull?['name'] ?? (me['company'] as J?)?['name'];
+      final name = _clinics.where((c) => c['id'] == by).firstOrNull?['name'] ?? me['full_name'];
       jobs.add(<String, dynamic>{
         'id': _id('job'),
         'by': by,
