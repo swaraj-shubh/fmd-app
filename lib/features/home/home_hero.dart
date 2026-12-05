@@ -11,6 +11,7 @@ import '../../app/theme/tokens.dart';
 import '../../core/widgets/motion.dart';
 import '../../shells/tab_slider.dart';
 import '../assistant/mascot.dart';
+import 'home_intro.dart';
 
 String greetingFor(DateTime now) {
   final h = now.hour;
@@ -49,8 +50,11 @@ class MascotHero extends StatefulWidget {
 }
 
 class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
-  late final AnimationController _float = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))
-    ..repeat(reverse: true);
+  // Starts floating once the cold-open has put the mascot in its place.
+  late final AnimationController _float = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  );
   late final AnimationController _ring = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))
     ..repeat();
   late final AnimationController _bounce = AnimationController(
@@ -61,7 +65,10 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
   Timer? _timer;
   late final List<String> _script;
   int _line = 0, _chars = 0;
-  bool _going = false, _tapped = false;
+  bool _going = false, _tapped = false, _intro = true;
+
+  /// When the cold-open last started: a rebuild of Home soon after must not play it again.
+  static DateTime? _lastIntro;
   Mood _mood = Mood.idle;
 
   @override
@@ -79,20 +86,50 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
       _nudges[(day + 2) % _nudges.length],
     ];
     _timer = Timer.periodic(const Duration(milliseconds: 32), (_) => _tick());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startIntro());
+  }
+
+  /// Every cold start and every sign-in the mascot springs out of the FMD AI tab (see home_intro.dart).
+  Future<void> _startIntro() async {
+    final last = _lastIntro;
+    if (!mounted) return;
+    if (MediaQuery.disableAnimationsOf(context) || (last != null && DateTime.now().difference(last).inSeconds < 10)) {
+      return _settle();
+    }
+    _lastIntro = DateTime.now();
+    await Future<void>.delayed(const Duration(milliseconds: 350)); // let the page settle under it
+    if (!mounted) return;
+    playIntro(
+      context,
+      landing: () {
+        final box = _mascotKey.currentContext?.findRenderObject() as RenderBox?;
+        if (box == null || !box.attached) return const Rect.fromLTWH(60, 300, 157, 210);
+        return box.localToGlobal(Offset.zero) & box.size;
+      },
+      onLanded: () {
+        if (mounted) _settle();
+      },
+    );
+  }
+
+  void _settle() {
+    if (!_intro && _float.isAnimating) return;
+    setState(() => _intro = false);
+    _float.repeat(reverse: true);
   }
 
   int _hold = 0;
 
   void _tick() {
-    if (!mounted || _going) return;
+    if (!mounted || _going || _intro) return;
     if (MediaQuery.disableAnimationsOf(context)) {
-      if (_chars != _script[_line].length) setState(() => _chars = _script[_line].length);
+      if (_chars != _script[_line].characters.length) setState(() => _chars = _script[_line].characters.length);
       return;
     }
-    if (_chars < _script[_line].length) {
+    if (_chars < _script[_line].characters.length) {
       setState(() => _chars++);
       _mood = Mood.explaining;
-      if (_chars == _script[_line].length) _hold = 0;
+      if (_chars == _script[_line].characters.length) _hold = 0;
       return;
     }
     if (_mood != Mood.idle) setState(() => _mood = Mood.idle);
@@ -123,7 +160,7 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
       _tapped = true;
       _mood = Mood.explaining;
       _script[_line] = "Let's go! ✨";
-      _chars = _script[_line].length;
+      _chars = _script[_line].characters.length;
     });
     _bounce.forward(from: 0);
     final box = _mascotKey.currentContext?.findRenderObject() as RenderBox?;
@@ -148,7 +185,7 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final text = _script[_line].substring(0, math.min(_chars, _script[_line].length));
+    final text = _script[_line].characters.take(_chars).toString();
     const mh = 210.0;
     return SizedBox(
       height: 250,
@@ -162,59 +199,73 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
             left: 128,
             right: 0,
             top: 14,
-            child: Reveal(
-              dy: 18,
-              child: _Bubble(text: text, done: _chars >= _script[_line].length, big: _line == 0, onTap: _open),
+            child: AnimatedScale(
+              scale: _intro ? 0 : 1,
+              alignment: Alignment.centerLeft,
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutBack,
+              child: _Bubble(
+                text: text,
+                done: _chars >= _script[_line].characters.length,
+                big: _line == 0,
+                onTap: _open,
+              ),
             ),
           ),
           // The mascot: a ring that pulses to invite a tap, a gentle float, and a bounce when tapped.
           Positioned(
             left: -6,
             bottom: 0,
-            child: Semantics(
-              button: true,
-              label: 'Ask FMD AI. Opens the assistant',
-              excludeSemantics: true,
-              child: GestureDetector(
-                onTap: _open,
-                behavior: HitTestBehavior.opaque,
-                child: AnimatedBuilder(
-                  animation: Listenable.merge([_float, _ring, _bounce]),
-                  builder: (_, child) {
-                    final f = still ? 0.0 : math.sin(_float.value * math.pi) * 7;
-                    final b = _bounce.isAnimating ? math.sin(_bounce.value * math.pi) * 0.14 : 0.0;
-                    return Stack(
-                      alignment: Alignment.bottomCenter,
-                      clipBehavior: Clip.none,
-                      children: [
-                        if (!still && !_tapped)
-                          for (final o in [0.0, 0.5])
-                            Positioned(
-                              bottom: 30,
-                              child: Opacity(
-                                opacity: (1 - ((_ring.value + o) % 1)) * 0.32,
-                                child: Container(
-                                  width: 70 + 150 * ((_ring.value + o) % 1),
-                                  height: 70 + 150 * ((_ring.value + o) % 1),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: T.accent, width: 2),
+            child: Opacity(
+              opacity: _intro ? 0 : 1,
+              child: IgnorePointer(
+                ignoring: _intro,
+                child: Semantics(
+                  button: true,
+                  label: 'Ask FMD AI. Opens the assistant',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap: _open,
+                    behavior: HitTestBehavior.opaque,
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([_float, _ring, _bounce]),
+                      builder: (_, child) {
+                        final f = still ? 0.0 : math.sin(_float.value * math.pi) * 7;
+                        final b = _bounce.isAnimating ? math.sin(_bounce.value * math.pi) * 0.14 : 0.0;
+                        return Stack(
+                          alignment: Alignment.bottomCenter,
+                          clipBehavior: Clip.none,
+                          children: [
+                            if (!still && !_tapped)
+                              for (final o in [0.0, 0.5])
+                                Positioned(
+                                  bottom: 30,
+                                  child: Opacity(
+                                    opacity: (1 - ((_ring.value + o) % 1)) * 0.32,
+                                    child: Container(
+                                      width: 70 + 150 * ((_ring.value + o) % 1),
+                                      height: 70 + 150 * ((_ring.value + o) % 1),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: T.accent, width: 2),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                            Transform.translate(
+                              offset: Offset(0, -f),
+                              child: Transform.scale(scale: 1 + b, alignment: Alignment.bottomCenter, child: child),
                             ),
-                        Transform.translate(
-                          offset: Offset(0, -f),
-                          child: Transform.scale(scale: 1 + b, alignment: Alignment.bottomCenter, child: child),
-                        ),
-                      ],
-                    );
-                  },
-                  child: SizedBox(
-                    key: _mascotKey,
-                    height: mh,
-                    width: mh * 576 / 768,
-                    child: AssistantMascot(mood: _mood, height: mh),
+                          ],
+                        );
+                      },
+                      child: SizedBox(
+                        key: _mascotKey,
+                        height: mh,
+                        width: mh * 576 / 768,
+                        child: AssistantMascot(mood: _mood, height: mh),
+                      ),
+                    ),
                   ),
                 ),
               ),
