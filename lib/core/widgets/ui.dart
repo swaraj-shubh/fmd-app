@@ -113,17 +113,23 @@ class _BtnState extends State<Btn> {
       enabled: enabled,
       child: Opacity(
         opacity: widget.onPressed == null ? .45 : 1,
-        child: Material(
-          color: bg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(widget.small ? 999 : T.radius), side: side),
-          child: InkWell(
-            onTap: enabled ? _tap : null,
-            borderRadius: BorderRadius.circular(widget.small ? 999 : T.radius),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: h < 44 ? 44 : h),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: widget.small ? 16 : 20, vertical: 8),
-                child: Center(widthFactor: 1, child: child),
+        child: PressScale(
+          enabled: enabled,
+          child: Material(
+            color: bg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(widget.small ? 999 : T.radius),
+              side: side,
+            ),
+            child: InkWell(
+              onTap: enabled ? _tap : null,
+              borderRadius: BorderRadius.circular(widget.small ? 999 : T.radius),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: h < 44 ? 44 : h),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: widget.small ? 16 : 20, vertical: 8),
+                  child: Center(widthFactor: 1, child: child),
+                ),
               ),
             ),
           ),
@@ -532,6 +538,35 @@ class SelectField<V> extends StatelessWidget {
 
 // ───────────────────────────── display ─────────────────────────────
 
+/// iPhone-style press: the control shrinks a little while a finger is on it.
+class PressScale extends StatefulWidget {
+  const PressScale({super.key, required this.child, this.enabled = true});
+  final Widget child;
+  final bool enabled;
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _down = false;
+  void _set(bool v) {
+    if (widget.enabled && _down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) => _set(true),
+    onPointerUp: (_) => _set(false),
+    onPointerCancel: (_) => _set(false),
+    child: AnimatedScale(
+      scale: _down ? 0.97 : 1,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 140),
+      curve: Curves.easeOut,
+      child: widget.child,
+    ),
+  );
+}
+
 class CardBox extends StatelessWidget {
   const CardBox({
     super.key,
@@ -562,7 +597,7 @@ class CardBox extends StatelessWidget {
         ),
       );
     }
-    return Material(
+    final card = Material(
       color: color ?? T.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -571,6 +606,7 @@ class CardBox extends StatelessWidget {
       ),
       child: onTap == null ? c : InkWell(onTap: onTap, child: c),
     );
+    return onTap == null ? card : PressScale(child: card);
   }
 }
 

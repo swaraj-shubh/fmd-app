@@ -74,6 +74,7 @@ ThemeData buildTheme() {
   final base = ThemeData(
     brightness: Brightness.dark,
     useMaterial3: true,
+    splashFactory: NoSplash.splashFactory, // iPhone: no ripple; cards and buttons shrink when pressed instead
     fontFamily: T.font,
     scaffoldBackgroundColor: T.bg,
     colorScheme: const ColorScheme.dark(
@@ -116,7 +117,7 @@ ThemeData buildTheme() {
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: T.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(T.radius))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: T.surface,

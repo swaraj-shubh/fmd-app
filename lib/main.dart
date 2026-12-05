@@ -49,6 +49,10 @@ class FmdApp extends ConsumerWidget {
     title: 'FMD',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
+    // iPhone feel: content rubber-bands at the ends instead of the Android glow.
+    scrollBehavior: const MaterialScrollBehavior().copyWith(
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+    ),
     routerConfig: ref.watch(routerProvider),
   );
 }

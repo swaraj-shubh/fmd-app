@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,7 +51,10 @@ class DockScaffold extends StatelessWidget {
                     excludeSemantics: true,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(999),
-                      onTap: () => shell.goBranch(t.branch, initialLocation: t.branch == shell.currentIndex),
+                      onTap: () {
+                        if (t.branch != shell.currentIndex) HapticFeedback.selectionClick();
+                        shell.goBranch(t.branch, initialLocation: t.branch == shell.currentIndex);
+                      },
                       child: SizedBox(
                         height: 44,
                         child: Center(

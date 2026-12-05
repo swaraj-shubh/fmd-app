@@ -141,3 +141,16 @@ Where the demo is simpler than the backend, so check these against the real one:
 - Not ported, the backend can't serve them: star ratings (also against the no-reviews rule), consultation case cards,
   employer profile pages, student and company sign-up. The light themes (Porcelain/Midnight) are web-only; the app
   stays dark.
+
+## Dentist preview sheet and iPhone feel (5 Dec 2026)
+
+- **Find: a tap on a result opens a preview sheet** (`features/find/ui/dentist_sheet.dart`), ported from the website's
+  `DentistSheet` (Search.tsx): rises over 67% of the screen on a 600 ms ease (`cubic-bezier(.22,1,.36,1)`) with a 60% scrim,
+  28 px top corners, a grab handle. Photo, name, Verified, clinic, next slot and languages show at once (they come with the
+  result); about and treatments load behind a skeleton. Footer: Full profile / Book.
+  Drag the handle down past 110 px (or tap outside, or the X) to close; drag up past 70 px and release to grow to full
+  screen (480 ms) and open the profile. The sheet is dropped without a second animation when a page opens from it.
+- Left out: the consultation fee row (the backend has no fee fields), the website's double-click to open and the wide-screen side panel.
+- **iPhone feel, app-wide:** Cupertino page slide with swipe-back (already), rubber-band scrolling (`BouncingScrollPhysics`),
+  no Android ripple, cards and buttons shrink to 97% while pressed (`PressScale`), light haptics on dock switches and the
+  sheet, 28 px bottom-sheet corners. All respect "reduce motion" (animations off).

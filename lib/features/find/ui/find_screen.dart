@@ -15,6 +15,7 @@ import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
 import '../../verification/ui/verification_banner.dart';
 import '../data/find_repository.dart';
+import 'dentist_sheet.dart';
 import 'web_widgets.dart';
 
 const _sorts = {'relevance': 'Best match', 'experience': 'Most experienced', 'name': 'Name (A–Z)'};
@@ -559,8 +560,13 @@ class _Results extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: DentistCard(
                   d,
-                  onTap: () => context.push(
-                    Uri(
+                  // A tap previews the dentist in a sheet; the sheet opens the full profile.
+                  onTap: () => showDentistSheet(
+                    context,
+                    d,
+                    sid: r.searchId,
+                    pos: (r.page - 1) * 20 + i + 1,
+                    profilePath: Uri(
                       path: '/dentists/${d.publicId}',
                       queryParameters: {'sid': ?r.searchId, 'pos': '${(r.page - 1) * 20 + i + 1}'},
                     ).toString(),
