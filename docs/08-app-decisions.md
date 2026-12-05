@@ -258,3 +258,5 @@ Speaking mascot on Home: while a line is being typed (and when tapped) the Home 
 - Still scripted replies behind the safety rules; nothing new is promised that the backend can't serve.
 
 FMD AI thread: the mascot no longer sits beside the box; it is under the latest answer's copy and rating row (thinking while the answer comes, explaining while it types), with the follow-up questions in a column on the right beside it. The box is full width. A starter card closes the keyboard when it sends.
+
+FMD AI and the keyboard: the tab bar's Scaffold already shrinks a tab for the keyboard and reports a zero inset to it, so the page reads the keyboard from the view (`View.of(context).viewInsets`, refreshed in `didChangeMetrics`). That is what drops the dock-height spacer under the box (the "blank space above the keyboard") and shrinks the welcome while typing.

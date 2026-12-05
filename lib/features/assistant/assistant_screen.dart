@@ -72,7 +72,8 @@ class AssistantScreen extends ConsumerStatefulWidget {
   ConsumerState<AssistantScreen> createState() => _AssistantScreenState();
 }
 
-class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerProviderStateMixin {
+class _AssistantScreenState extends ConsumerState<AssistantScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   // Plays each time this tab comes on screen: the welcome builds up piece by piece (see _stage).
   late final AnimationController _enter = AnimationController(
     vsync: this,
@@ -99,11 +100,19 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerPr
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _focus.addListener(() => setState(() => _hasFocus = _focus.hasFocus));
     _input.addListener(() => setState(() {}));
     _hintTimer = Timer.periodic(const Duration(milliseconds: 3600), (_) {
       if (mounted && _active && _fresh && !_hasFocus && _input.text.isEmpty) setState(() => _hint++);
     });
+  }
+
+  // The tab bar's Scaffold already shrinks this page for the keyboard and reports no inset to it, so the keyboard is
+  // read from the view itself.
+  @override
+  void didChangeMetrics() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -116,6 +125,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerPr
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _hintTimer?.cancel();
     _enter.dispose();
     _spin.dispose();
@@ -818,7 +828,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerPr
         _input.text = draft;
       });
     }
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final keyboard = View.of(context).viewInsets.bottom > 0;
     final langLabel = languages.firstWhere((l) => l.$1 == _lang).$2;
     return Scaffold(
       body: SafeArea(
