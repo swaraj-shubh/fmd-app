@@ -643,6 +643,40 @@ void main() {
     expect((r['score'], r['of']), (5, 5));
   });
 
+  test('profile data: a dentist\'s posts, saved posts and dentists, following, cover', () async {
+    final backend = DemoBackend(data, await DemoDb.open(data), latency: Duration.zero);
+    final c = await newApp(backend: backend);
+    await signIn(c, '9000000001');
+    final api = c.read(apiProvider);
+    final repo = c.read(exploreRepoProvider);
+    final orthoPosts = objs((await api.get<J>('/explore/feed', query: {'by': 'FMD-D-14747285'}))['posts']);
+    expect(orthoPosts, isNotEmpty);
+    expect(orthoPosts.every((p) => (p['creator'] as J)['book'] == 'FMD-D-14747285'), isTrue);
+
+    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), isEmpty);
+    await repo.keep(orthoPosts.first['id'] as String);
+    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), hasLength(1));
+    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'mine'}))['posts']), isEmpty);
+
+    // The profile follows by the creator id the server gives for that dentist.
+    final before = await api.get<J>('/explore/creators/FMD-D-14747285');
+    expect(before['following'], isFalse);
+    await repo.follow(before['id'] as String);
+    final creator = await api.get<J>('/explore/creators/FMD-D-14747285');
+    expect((creator['following'], creator['posts']), (true, orthoPosts.length));
+    expect(objs(await api.get<List<dynamic>>('/me/following')).single['book'], 'FMD-D-14747285');
+
+    await repo.saveDentist('FMD-D-14747285');
+    expect(objs(await api.get<List<dynamic>>('/me/saved-dentists')).single['public_id'], 'FMD-D-14747285');
+    await repo.saveDentist('FMD-D-14747285');
+    expect(await api.get<List<dynamic>>('/me/saved-dentists'), isEmpty);
+    await expectLater(repo.saveDentist('nobody'), says('Dentist not found'));
+
+    await repo.setCover('data:image/jpeg;base64,AAAA');
+    expect(c.read(sessionProvider).value!.raw['cover'], 'data:image/jpeg;base64,AAAA');
+    await expectLater(repo.setCover('https://example.com/x.jpg'), says('Choose a picture under 500 KB'));
+  });
+
   test('state persists between launches and sign-out ends the session', () async {
     String? saved;
     Future<DemoBackend> launch() async => DemoBackend(

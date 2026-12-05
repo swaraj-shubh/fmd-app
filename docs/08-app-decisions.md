@@ -119,3 +119,16 @@ Where the demo is simpler than the backend, so check these against the real one:
 - Demo account 05 is now a dental student (FMD Scholar); 10 is a dental company. Scholar questions are copied
   from the website's sample topics.
 - Checkout is a demo: it activates the membership and writes an invoice number, and charges nothing.
+
+## Profile pages match the website's phone layout (5 Dec 2026)
+
+- One shared kit (`lib/core/widgets/profile_kit.dart`) with the website's sizes: 128 px cover, 112 px photo in a
+  ring (blue and "Verified" once checked, amber "In review", grey otherwise), Book/Follow/Save or New post/Edit
+  profile/Settings, counts, bio, highlights, a pinned tab bar.
+- **Dentist profile** (`/dentists/:id`): Posts | About | Book | Clinic. **Me** (`/account`): Posts | Videos | Saved |
+  About; Settings (details, security) moved behind the gear to `/account/settings`.
+- Left out on purpose: the **Reviews** tab and the review count (the brief says no ratings or reviews), and **fees**
+  (the backend has no fee fields). Both are one tab / one card to add if the owner decides otherwise.
+- Not copied: the website's cover photos (unclear origin); `data/covers/` are generated bokeh covers. The four
+  Highlights pictures are the website's own small treatment illustrations (`assets/img/hl-*.webp`).
+- Reference screenshots of the website are in `website-shots/` (git-ignored, local only).

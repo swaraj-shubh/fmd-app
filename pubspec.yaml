@@ -47,6 +47,7 @@ flutter:
     - data/records/
     - data/explore/
     - data/reels/
+    - data/covers/
   fonts:
     - family: PlusJakartaSans
       fonts:

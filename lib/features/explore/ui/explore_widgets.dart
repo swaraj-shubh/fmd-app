@@ -382,3 +382,44 @@ class _CommentsState extends ConsumerState<_Comments> {
     );
   }
 }
+
+/// A profile's posts as a grid of square pictures (the website's grid); a tap opens the post.
+class PostTiles extends StatelessWidget {
+  const PostTiles(this.posts, {super.key});
+  final List<J> posts;
+  @override
+  Widget build(BuildContext context) => GridView.count(
+    crossAxisCount: 3,
+    mainAxisSpacing: 3,
+    crossAxisSpacing: 3,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    children: [
+      for (final p in posts)
+        Semantics(
+          button: true,
+          label: 'Open post: ${p['caption']}',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: () => showModalBottomSheet<void>(
+              context: context,
+              useRootNavigator: true,
+              isScrollControlled: true,
+              useSafeArea: true,
+              showDragHandle: true,
+              builder: (_) =>
+                  SingleChildScrollView(padding: const EdgeInsets.fromLTRB(T.pad, 0, T.pad, 24), child: PostCard(p)),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image(image: exploreImage(strs(p['images']).first), fit: BoxFit.cover, excludeFromSemantics: true),
+                if (strs(p['images']).length > 1)
+                  const Positioned(top: 6, right: 6, child: FmdIcon('grid', size: 16, color: Colors.white)),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+}

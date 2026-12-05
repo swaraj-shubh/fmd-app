@@ -51,3 +51,7 @@ app.*.map.json
 env/*.local.json
 .playwright-mcp/
 .vscode/
+
+# website reference screenshots (local only)
+/website-shots/
+/.shots/

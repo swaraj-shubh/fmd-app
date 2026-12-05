@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/state.dart';
 import '../features/account/ui/account_screen.dart';
+import '../features/account/ui/me_profile_screen.dart';
 import '../features/account/ui/edit_details_screen.dart';
 import '../features/assistant/assistant_screen.dart';
 import '../features/auth/ui/auth_screens.dart';
@@ -130,6 +131,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Pushed over the shells (no dock).
       r('/book/:id', (s) => BookScreen(s.pathParameters['id']!, rescheduleId: s.uri.queryParameters['appt'])),
       r('/account/edit', (_) => const EditDetailsScreen()),
+      r('/account/settings', (s) => AccountSettingsScreen(tab: s.uri.queryParameters['tab'])),
       r('/dentist/join', (_) => const BecomeDentistScreen()),
       r('/profile/registration', (_) => const RegistrationScreen()),
       r('/profile/about', (_) => const AboutEditor()),
@@ -180,7 +182,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(routes: [r('/find', (_) => const FindScreen())]),
           StatefulShellBranch(routes: [r('/profile', (_) => const MyProfileScreen())]),
           StatefulShellBranch(routes: [r('/verify', (_) => const VerificationScreen())]),
-          StatefulShellBranch(routes: [r('/account', (s) => AccountScreen(tab: s.uri.queryParameters['tab']))]),
+          StatefulShellBranch(routes: [r('/account', (_) => const MeProfileScreen())]),
           StatefulShellBranch(routes: [r('/appointments', (_) => const AppointmentsScreen())]),
           StatefulShellBranch(routes: [r('/records', (_) => const RecordsScreen())]),
           StatefulShellBranch(routes: [r('/explore', (_) => const ExploreScreen())]),

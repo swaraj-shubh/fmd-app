@@ -19,13 +19,23 @@ extension DemoExplore on DemoBackend {
           })
           as J;
 
-  List<dynamic> _listFor(String table, String key) => ((_social[table] as J)[key] ??= <dynamic>[]) as List<dynamic>;
+  List<dynamic> _listFor(String table, String key) =>
+      (((_social[table] ??= <String, dynamic>{}) as J)[key] ??= <dynamic>[]) as List<dynamic>;
 
   String _ago(num hours) => DateTime.now().toUtc().subtract(Duration(minutes: (hours * 60).round())).toIso8601String();
 
   J _creator(String id, [J? me]) {
     final c = objs(data.explore['creators']).where((c) => c['id'] == id).firstOrNull;
-    final base = c ?? {'id': id, 'handle': id, 'name': _accountName(id), 'line': 'Dentist', 'book': null};
+    final card = _cards()[id];
+    final base =
+        c ??
+        {
+          'id': id,
+          'handle': id,
+          'name': card?['name'] ?? _accountName(id),
+          'line': 'Dentist',
+          'book': card == null ? null : id,
+        };
     return {...base, 'following': me != null && _listFor('following', me['id'] as String).contains(id)};
   }
 
@@ -73,6 +83,20 @@ extension DemoExplore on DemoBackend {
         final following = me == null ? const [] : _listFor('following', me['id'] as String);
         posts = posts.where((p) => following.contains(p['creator_id'])).toList();
       }
+      final by = q['by'] ?? '';
+      if (by.isNotEmpty) {
+        // One dentist's (or account's) posts, for their profile.
+        posts = posts.where((p) => p['creator_id'] == by || _creator(p['creator_id'] as String)['book'] == by).toList();
+      }
+      if (q['tab'] == 'saved' || q['tab'] == 'mine') {
+        final u = me ?? _unauth('Not authenticated');
+        if (q['tab'] == 'mine') {
+          posts = posts.where((p) => p['creator_id'] == u['id']).toList();
+        } else {
+          final kept = _listFor('kept', u['id'] as String);
+          posts = posts.where((p) => kept.contains(p['id'])).toList();
+        }
+      }
       final text = (q['q'] ?? '').trim().toLowerCase().replaceAll('#', '');
       if (text.isNotEmpty) {
         posts = posts
@@ -87,6 +111,18 @@ extension DemoExplore on DemoBackend {
       return _Res(200, {
         'posts': [for (final p in posts) _postRead(p, me)],
         'can_post': me != null && _canPost(me),
+      });
+    }
+    if (m == 'GET' && what == 'creators' && seg.length == 2) {
+      // A dentist's profile numbers: id is the creator id or the dentist's FMD id.
+      final c = objs(data.explore['creators']).where((c) => c['id'] == seg[1] || c['book'] == seg[1]).firstOrNull;
+      final id = c?['id'] as String? ?? seg[1];
+      final theirs = _allPosts().where((p) => p['creator_id'] == id).length;
+      final followers = _social['following'] as J;
+      return _Res(200, {
+        ..._creator(id, me),
+        'posts': theirs,
+        'followers': followers.values.where((l) => (l as List).contains(id)).length,
       });
     }
     if (m == 'GET' && what == 'topics') return _Res(200, data.explore['topics']);
@@ -274,6 +310,27 @@ extension DemoExplore on DemoBackend {
         ..add(<String, dynamic>{'role': 'user', 'text': text})
         ..add(assistantReply(text));
       return _Res(200, c);
+    }
+    _notFound('Not Found');
+  }
+}
+
+// Saved dentists (the bookmark on a profile): your own list, never shown to anyone else.
+extension DemoSaved on DemoBackend {
+  _Res _savedRoutes(String m, List<String> seg, J me) {
+    final list = _listFor('saved_dentists', me['id'] as String);
+    if (m == 'GET' && seg.isEmpty) {
+      final cards = _cards();
+      return _Res(200, [
+        for (final id in list)
+          if (cards[id] != null)
+            {'public_id': id, 'name': cards[id]!['name'], 'specialties': cards[id]!['specialties']},
+      ]);
+    }
+    if (m == 'POST' && seg.length == 1) {
+      if (!_cards().containsKey(seg[0])) _notFound('Dentist not found');
+      list.contains(seg[0]) ? list.remove(seg[0]) : list.add(seg[0]);
+      return _Res(200, {'saved': list.contains(seg[0])});
     }
     _notFound('Not Found');
   }

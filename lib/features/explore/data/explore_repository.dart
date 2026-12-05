@@ -29,6 +29,35 @@ final chatProvider = FutureProvider.autoDispose.family<J, String>(
   (ref, id) => ref.read(apiProvider).get<J>('/me/chats/$id'),
 );
 
+/// A dentist's (or account's) posts, for their profile.
+final postsByProvider = FutureProvider.autoDispose.family<List<J>, String>((ref, by) async {
+  ref.watch(sessionProvider.select((s) => s.value?.id));
+  return objs((await ref.read(apiProvider).get<J>('/explore/feed', query: {'by': by}))['posts']);
+});
+
+/// Your own posts, or the ones you saved (the Me tab).
+final myPostsProvider = FutureProvider.autoDispose.family<List<J>, String>((ref, tab) async {
+  ref.watch(sessionProvider.select((s) => s.value?.id));
+  return objs((await ref.read(apiProvider).get<J>('/explore/feed', query: {'tab': tab}))['posts']);
+});
+
+/// A creator's counts and whether you follow them (the id is the creator's or the dentist's FMD id).
+final creatorProvider = FutureProvider.autoDispose.family<J, String>((ref, id) {
+  ref.watch(sessionProvider.select((s) => s.value?.id));
+  return ref.read(apiProvider).get<J>('/explore/creators/$id');
+});
+
+/// Dentists and clinics you follow.
+final followingProvider = FutureProvider.autoDispose<List<J>>((ref) {
+  ref.watch(sessionProvider.select((s) => s.value?.id));
+  return _list(ref, '/me/following');
+});
+
+final savedDentistsProvider = FutureProvider.autoDispose<List<J>>((ref) {
+  ref.watch(sessionProvider.select((s) => s.value?.id));
+  return _list(ref, '/me/saved-dentists');
+});
+
 final exploreRepoProvider = Provider((ref) => ExploreRepository(ref));
 
 class ExploreRepository {
@@ -44,7 +73,21 @@ class ExploreRepository {
 
   Future<void> follow(String creator) async {
     await _post('/explore/creators/$creator/follow');
-    _ref.invalidate(feedProvider);
+    _ref
+      ..invalidate(feedProvider)
+      ..invalidate(followingProvider)
+      ..invalidate(creatorProvider);
+  }
+
+  /// Your cover picture (a data URL), or null to remove it.
+  Future<void> setCover(String? dataUrl) async {
+    await _ref.read(apiProvider).patch<dynamic>('/me/cover', {'image': dataUrl});
+    await _ref.read(sessionProvider.notifier).reload();
+  }
+
+  Future<void> saveDentist(String publicId) async {
+    await _post('/me/saved-dentists/$publicId');
+    _ref.invalidate(savedDentistsProvider);
   }
 
   Future<void> comment(String post, String text) async {
