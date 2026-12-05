@@ -40,7 +40,21 @@ class _DockScaffoldState extends State<DockScaffold> {
       return;
     }
     _lastBack = now;
-    toast(context, 'Press back again to exit');
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFF4F6FB),
+          duration: const Duration(seconds: 2),
+          margin: const EdgeInsets.fromLTRB(60, 0, 60, 112),
+          shape: const StadiumBorder(),
+          content: Text(
+            'Press back again to exit',
+            textAlign: TextAlign.center,
+            style: T.body.copyWith(color: T.bg, fontSize: 13.5, fontWeight: FontWeight.w600),
+          ),
+        ),
+      );
   }
 
   @override
