@@ -3,6 +3,7 @@
 // below and the mascot beside it. Scripted replies behind the safety rules (assistant_script.dart); it never books,
 // messages or pays for you.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,10 +15,13 @@ import '../../app/theme/tokens.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json.dart';
 import '../../core/state.dart';
+import '../../core/widgets/motion.dart' show Glow;
 import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
 import '../explore/data/explore_repository.dart';
 import '../find/data/find_repository.dart';
+import '../home/home_hero.dart' show greetingFor;
+import '../home/home_intro.dart' show MascotAura;
 import 'assistant_repository.dart';
 import 'chat_widgets.dart';
 import 'drawer.dart';
@@ -31,6 +35,32 @@ const _suggestions = [
   ('Cleaning', 'How often should I get a cleaning?'),
 ];
 
+/// The starter cards on a new chat: an emoji, a tint, then the chip's title and question.
+const _starterLook = [
+  ('❄️', Color(0xFF38BDF8)),
+  ('😁', Color(0xFFB06CFF)),
+  ('🗓️', Color(0xFF34D399)),
+  ('✨', Color(0xFFFBBF24)),
+];
+
+/// Example questions the empty box rotates through, so there is always something to try.
+const _hints = [
+  'Why does my tooth hurt with cold water?',
+  'Is teeth whitening safe?',
+  'What should I do about bleeding gums?',
+  'How do I prepare for a root canal?',
+  'How often should I really floss?',
+  'Do I need to replace my old filling?',
+];
+
+/// Quick next questions after an answer.
+const _followUps = [
+  'What can I do at home?',
+  'When should I see a dentist?',
+  'Explain it more simply',
+  'What would a dentist check?',
+];
+
 /// It thinks at least this long before an answer shows, so its thinking pose reads.
 const _minThink = Duration(milliseconds: 1800);
 
@@ -42,7 +72,17 @@ class AssistantScreen extends ConsumerStatefulWidget {
   ConsumerState<AssistantScreen> createState() => _AssistantScreenState();
 }
 
-class _AssistantScreenState extends ConsumerState<AssistantScreen> {
+class _AssistantScreenState extends ConsumerState<AssistantScreen> with TickerProviderStateMixin {
+  // Plays each time this tab comes on screen: the welcome builds up piece by piece (see _stage).
+  late final AnimationController _enter = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2000),
+  );
+  late final AnimationController _spin = AnimationController(vsync: this, duration: MascotAura.loop)..repeat();
+  late final AnimationController _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+  bool _active = false;
+  int _hint = 0;
+  Timer? _hintTimer;
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
@@ -61,10 +101,25 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     super.initState();
     _focus.addListener(() => setState(() => _hasFocus = _focus.hasFocus));
     _input.addListener(() => setState(() {}));
+    _hintTimer = Timer.periodic(const Duration(milliseconds: 3600), (_) {
+      if (mounted && _active && _fresh && !_hasFocus && _input.text.isEmpty) setState(() => _hint++);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final on = TickerMode.valuesOf(context).enabled;
+    if (on && !_active) _enter.forward(from: MediaQuery.disableAnimationsOf(context) ? 1 : 0);
+    _active = on;
   }
 
   @override
   void dispose() {
+    _hintTimer?.cancel();
+    _enter.dispose();
+    _spin.dispose();
+    _hop.dispose();
     _typer?.cancel();
     _liveTimer?.cancel();
     _input.dispose();
@@ -287,27 +342,209 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     );
   }
 
+  /// A piece of the entrance: it rises (and grows from [from]) between [a] and [b] of the entrance, then stays put.
+  Widget _stage(double a, double b, Widget child, {double dy = 26, double from = 1, Curve curve = fmdEase}) =>
+      AnimatedBuilder(
+        animation: _enter,
+        child: child,
+        builder: (_, c) {
+          final t = curve.transform(((_enter.value - a) / (b - a)).clamp(0.0, 1.0));
+          return Opacity(
+            opacity: t.clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset(0, (1 - t) * dy),
+              child: Transform.scale(scale: from + (1 - from) * t, child: c),
+            ),
+          );
+        },
+      );
+
+  /// Tapping the mascot makes it hop and puts an idea in the box.
+  void _tapMascot() {
+    HapticFeedback.mediumImpact();
+    _hop.forward(from: 0);
+    _suggest();
+  }
+
+  Widget _mascotStage(double h) => SizedBox(
+    width: 280,
+    height: h + 14,
+    child: Stack(
+      alignment: Alignment.bottomCenter,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          bottom: -h * .35,
+          child: Glow(size: h * 2.1),
+        ),
+        AnimatedBuilder(
+          animation: Listenable.merge([_spin, _hop]),
+          builder: (_, _) {
+            final still = MediaQuery.disableAnimationsOf(context);
+            final lift = still ? 0.0 : math.sin(_spin.value * math.pi * 4) * 5 + math.sin(_hop.value * math.pi) * 22;
+            return Transform.translate(
+              offset: Offset(0, -lift),
+              child: SizedBox(
+                width: h * .75,
+                height: h,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (!still) Positioned.fill(child: CustomPaint(painter: MascotAura(_spin.value, front: false))),
+                    Semantics(
+                      button: true,
+                      label: 'FMD AI mascot. Tap for an idea',
+                      child: GestureDetector(onTap: _tapMascot, behavior: HitTestBehavior.opaque, child: _mascot(h)),
+                    ),
+                    if (!still)
+                      Positioned.fill(
+                        child: IgnorePointer(child: CustomPaint(painter: MascotAura(_spin.value, front: true))),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    ),
+  );
+
+  Widget _starter(int i) {
+    final (title, q) = _suggestions[i];
+    final (emoji, tint) = _starterLook[i];
+    return Expanded(
+      child: _stage(
+        .46 + i * .07,
+        .8 + i * .05,
+        PressScale(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              _typeIn(q, send: true);
+            },
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [tint.withValues(alpha: .20), tint.withValues(alpha: .05)],
+                ),
+                border: Border.all(color: tint.withValues(alpha: .32)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: tint.withValues(alpha: .22),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(emoji, style: const TextStyle(fontSize: 18)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      style: T.label.copyWith(color: T.fg, fontSize: 13.5, height: 1.2, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        dy: 30,
+        from: .9,
+        curve: Curves.easeOutBack,
+      ),
+    );
+  }
+
+  Widget _welcome(bool keyboard, String name) {
+    final now = DateTime.now();
+    final hello = name.isEmpty ? greetingFor(now) : '${greetingFor(now)}, $name';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: T.pad),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _stage(0, .5, _mascotStage(keyboard ? 88 : 168), dy: 70, from: .45, curve: Curves.easeOutBack),
+            const Gap(8),
+            _stage(
+              .2,
+              .55,
+              Column(
+                children: [
+                  Text(hello, style: T.bodyMuted.copyWith(fontSize: 15)),
+                  const Gap(4),
+                  ShaderMask(
+                    shaderCallback: (r) =>
+                        const LinearGradient(colors: [Colors.white, Color(0xFFB7CBFF)]).createShader(r),
+                    child: Text(
+                      "What's on your smile today?",
+                      textAlign: TextAlign.center,
+                      style: T.title.copyWith(fontSize: 28, height: 1.15, letterSpacing: -0.7, color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Gap(8),
+            _stage(
+              .3,
+              .62,
+              Text(
+                'Ask in your own words. I explain, and point you to the right care.',
+                textAlign: TextAlign.center,
+                style: T.small.copyWith(fontSize: 13.5),
+              ),
+            ),
+            if (!keyboard) ...[
+              const Gap(18),
+              Row(children: [_starter(0), const SizedBox(width: 10), _starter(1)]),
+              const SizedBox(height: 10),
+              Row(children: [_starter(2), const SizedBox(width: 10), _starter(3)]),
+              const Gap(14),
+              _stage(
+                .85,
+                1,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const FmdIcon('shield', size: 13, color: T.muted),
+                    const SizedBox(width: 6),
+                    Text("Doesn't diagnose, prescribe, or book for you", style: T.small.copyWith(fontSize: 12)),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _mascot(double height) => AssistantMascot(key: _mascotKey, mood: _mood, height: height);
 
   Widget _composer() {
     final focused = _hasFocus;
     final canSend = !_busy && (_input.text.trim().isNotEmpty || _files.isNotEmpty);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+    final hint = !_fresh
+        ? 'Ask anything about your teeth…'
+        : focused
+        ? "Describe what you're noticing…"
+        : _hints[_hint % _hints.length];
+    final inner = Container(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: T.surface2,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: focused ? T.accent.withValues(alpha: 0.6) : const Color(0x2B96B4FF)),
-        boxShadow: [
-          BoxShadow(
-            color: focused ? T.accent.withValues(alpha: 0.3) : const Color(0xA6000000),
-            blurRadius: focused ? 30 : 22,
-            offset: const Offset(0, 14),
-            spreadRadius: -12,
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(color: T.surface2, borderRadius: BorderRadius.circular(25.5)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -366,26 +603,56 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                 ],
               ),
             ),
-          TextField(
-            controller: _input,
-            focusNode: _focus,
-            minLines: 1,
-            maxLines: 5,
-            maxLength: 2000,
-            keyboardType: TextInputType.text,
-            textInputAction: TextInputAction.send,
-            textCapitalization: TextCapitalization.sentences,
-            onSubmitted: (_) => _ask(),
-            style: T.body.copyWith(fontSize: 16, color: T.fg),
-            decoration: InputDecoration(
-              counterText: '',
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              hintText: _fresh ? "Describe what you're noticing…" : 'Ask anything about your teeth…',
-            ),
+          Stack(
+            children: [
+              TextField(
+                controller: _input,
+                focusNode: _focus,
+                minLines: 1,
+                maxLines: 5,
+                maxLength: 2000,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.send,
+                textCapitalization: TextCapitalization.sentences,
+                onSubmitted: (_) => _ask(),
+                style: T.body.copyWith(fontSize: 16, color: T.fg),
+                decoration: InputDecoration(
+                  counterText: '',
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+              ),
+              if (_input.text.isEmpty)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 420),
+                        switchInCurve: fmdEase,
+                        transitionBuilder: (c, a) => FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween(begin: const Offset(0, .35), end: Offset.zero).animate(a),
+                            child: c,
+                          ),
+                        ),
+                        layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
+                        child: Text(
+                          hint,
+                          key: ValueKey(hint),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: T.body.copyWith(fontSize: 16, color: T.muted),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           Row(
             children: [
@@ -393,22 +660,45 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
               const SizedBox(width: 6),
               _CircleButton(icon: 'bulb', label: 'Suggest a question', onTap: _suggest),
               const Spacer(),
-              AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
-                opacity: canSend ? 1 : 0.35,
+              AnimatedScale(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutBack,
+                scale: canSend || _busy ? 1 : .88,
                 child: PressScale(
                   enabled: canSend,
                   child: Semantics(
                     button: true,
                     enabled: canSend,
-                    label: 'Send',
+                    label: _busy ? 'FMD AI is answering' : 'Send',
                     child: GestureDetector(
                       onTap: canSend ? _ask : null,
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: const BoxDecoration(color: T.primary, shape: BoxShape.circle),
-                        child: const Center(child: FmdIcon('arrowup', size: 20, color: T.onPrimary)),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: canSend || _busy ? null : const Color(0x14FFFFFF),
+                          gradient: canSend || _busy
+                              ? const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Color(0xFF8FB2FF), T.accent, Color(0xFF3D5BD9)],
+                                )
+                              : null,
+                          boxShadow: canSend
+                              ? [BoxShadow(color: T.accent.withValues(alpha: .6), blurRadius: 18, spreadRadius: -3)]
+                              : const [],
+                        ),
+                        child: Center(
+                          child: _busy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                                )
+                              : FmdIcon('arrowup', size: 20, color: canSend ? Colors.white : T.muted),
+                        ),
                       ),
                     ),
                   ),
@@ -417,6 +707,33 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
             ],
           ),
         ],
+      ),
+    );
+    // The border is a light that circles the box while you are writing in it.
+    return AnimatedBuilder(
+      animation: _spin,
+      child: inner,
+      builder: (_, child) => Container(
+        padding: const EdgeInsets.all(1.5),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(27),
+          color: focused ? null : const Color(0x2B96B4FF),
+          gradient: focused
+              ? SweepGradient(
+                  transform: GradientRotation(_spin.value * math.pi * 2),
+                  colors: const [T.accent, Color(0xFF9CE7FF), Color(0xFFB06CFF), Color(0x335B8CFF), T.accent],
+                )
+              : null,
+          boxShadow: [
+            BoxShadow(
+              color: focused ? T.accent.withValues(alpha: 0.32) : const Color(0xA6000000),
+              blurRadius: focused ? 32 : 22,
+              offset: const Offset(0, 14),
+              spreadRadius: -12,
+            ),
+          ],
+        ),
+        child: child,
       ),
     );
   }
@@ -476,41 +793,12 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
             ),
             Expanded(
               child: _fresh
-                  ? Center(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(horizontal: T.pad),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _mascot(keyboard ? 80 : 136),
-                            const Gap(10),
-                            Rise(
-                              key: const ValueKey('greeting'),
-                              delay: const Duration(milliseconds: 150),
-                              child: Text(
-                                'Ask about your teeth, in your own words',
-                                textAlign: TextAlign.center,
-                                style: T.title.copyWith(fontSize: 26, height: 1.2, letterSpacing: -0.65),
-                              ),
-                            ),
-                            const Gap(10),
-                            Rise(
-                              delay: const Duration(milliseconds: 300),
-                              child: Text(
-                                "It explains and points you to the right care. It doesn't diagnose, prescribe, or book anything for you.",
-                                textAlign: TextAlign.center,
-                                style: T.small.copyWith(fontSize: 13.5),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
+                  ? _welcome(keyboard, ref.watch(sessionProvider).value?.firstName ?? '')
                   : ListView(
                       controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       children: [
-                        for (final m in _messages)
+                        for (final (i, m) in _messages.indexed)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 28),
                             child: m['role'] == 'user'
@@ -525,6 +813,10 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                                     m,
                                     key: ValueKey(m['id']),
                                     live: _live == m['id'],
+                                    followUps: i == _messages.length - 1 && !_busy
+                                        ? [for (var k = 0; k < 3; k++) _followUps[(i ~/ 2 + k) % _followUps.length]]
+                                        : const [],
+                                    onAsk: _ask,
                                     onGrow: _toEnd,
                                     onAction: _go,
                                     onRate: (h) => _rate(m, h),
@@ -550,20 +842,26 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
               Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: ErrorBox(_error)),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: _fresh
-                  ? _composer()
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        SizedBox(
-                          width: 62,
-                          height: 86,
-                          child: Transform.translate(offset: const Offset(0, 8), child: _mascot(92)),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(child: _composer()),
-                      ],
-                    ),
+              child: _stage(
+                .12,
+                .5,
+                dy: 70,
+                curve: Curves.easeOutCubic,
+                _fresh
+                    ? _composer()
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          SizedBox(
+                            width: 62,
+                            height: 86,
+                            child: Transform.translate(offset: const Offset(0, 8), child: _mascot(92)),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(child: _composer()),
+                        ],
+                      ),
+              ),
             ),
             if (!keyboard) const Gap(dockClearance - 12),
           ],
