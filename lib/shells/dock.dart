@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme/tokens.dart';
+import '../core/models/me.dart';
 import '../core/widgets/ui.dart';
 
 class DockTab {
@@ -56,30 +57,68 @@ class DockScaffold extends StatelessWidget {
                         shell.goBranch(t.branch, initialLocation: t.branch == shell.currentIndex);
                       },
                       child: SizedBox(
-                        height: 44,
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-                            decoration: BoxDecoration(
-                              color: shell.currentIndex == t.branch ? T.dockSoft : Colors.transparent,
-                              borderRadius: BorderRadius.circular(999),
+                        height: 56,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: fmdEase,
+                              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 16),
+                              decoration: BoxDecoration(
+                                color: shell.currentIndex == t.branch ? T.dockSoft : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: FmdIcon(
+                                t.icon,
+                                size: 21,
+                                color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
+                              ),
                             ),
-                            child: FmdIcon(
-                              t.icon,
-                              size: 21,
-                              color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
+                            const SizedBox(height: 2),
+                            Text(
+                              t.label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                height: 1.1,
+                                fontWeight: shell.currentIndex == t.branch ? FontWeight.w700 : FontWeight.w500,
+                                color: shell.currentIndex == t.branch ? T.dockAccent : T.muted,
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
-              for (var i = tabs.length; i < 5; i++) const Spacer(),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// The bottom bar for each kind of account (branch numbers are the shell's, in router.dart).
+/// Patients: Home, Find, Explore, FMD AI, Me. Dentists, clinic staff and students swap FMD AI for Jobs.
+/// Companies: Home, Explore, Jobs, Me. Clinic desk work lives in FMD Clinic OS and study in FMD Scholar.
+/// Live build (no Explore, Jobs or FMD AI yet): Home, Find, a dentist's Profile and Verify, Me.
+List<DockTab> dockTabsFor(Me? me, {required bool demo}) {
+  const home = DockTab('home', 'Home', 0), find = DockTab('search', 'Find', 1), you = DockTab('user', 'Me', 4);
+  const explore = DockTab('compass', 'Explore', 7),
+      ai = DockTab('spark', 'FMD AI', 8),
+      jobs = DockTab('brief', 'Jobs', 9);
+  if (!demo) {
+    return [
+      home,
+      find,
+      if (me?.isDentist ?? false) ...const [DockTab('tooth', 'Profile', 2), DockTab('shield', 'Verify', 3)],
+      you,
+    ];
+  }
+  if (me == null) return [home, find, explore, ai, you];
+  if (me.isCompany) return [home, explore, jobs, you];
+  final works = me.isDentist || me.hasClinic || me.isStudent;
+  return [home, find, explore, works ? jobs : ai, you];
 }

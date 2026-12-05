@@ -28,11 +28,10 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
   Future<void> _accept() async {
     setState(() => _error = null);
     try {
-      final r = await ref.read(apiProvider).post<J>('/invitations/${widget.token}/accept');
+      await ref.read(apiProvider).post<J>('/invitations/${widget.token}/accept');
       ref.read(pendingInviteProvider.notifier).set(null);
       await ref.read(sessionProvider.notifier).reload();
-      ref.read(activeClinicProvider.notifier).open(r['clinic_id'] as String);
-      if (mounted) context.go('/clinic/home');
+      if (mounted) context.go('/home');
     } catch (e) {
       setState(() => _error = ApiError.from(e).message);
     }

@@ -8,7 +8,7 @@ import '../../core/models/me.dart';
 import '../../core/state.dart';
 import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
-import '../../shells/app_switcher.dart';
+import '../../shells/handoff.dart';
 import '../notifications/ui/notifications_screen.dart';
 import '../verification/data/verification_repository.dart';
 import '../verification/ui/verification_banner.dart';
@@ -28,7 +28,6 @@ class HomeScreen extends ConsumerWidget {
     final me = ref.watch(sessionProvider).value;
     if (me == null) return const SizedBox.shrink();
     final dp = me.dentistProfile;
-    final ws = me.workspaces.length;
     return TabPage(
       onRefresh: () async {
         await ref.read(sessionProvider.notifier).reload();
@@ -38,13 +37,12 @@ class HomeScreen extends ConsumerWidget {
         const Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            AppSwitcherButton(),
-            if (Config.demo) ...[SizedBox(width: 8), _ChatButton(), SizedBox(width: 8), NotificationBell()],
+            if (Config.demo) ...[_ChatButton(), SizedBox(width: 8), NotificationBell()],
           ],
         ),
         const Gap(8),
         const VerificationBanner(),
-        const Eyebrow('FMD Main'),
+        const Eyebrow('FMD One'),
         const Gap(6),
         Semantics(header: true, child: Text('Hello, ${me.firstName} 👋', style: T.title)),
         const Gap(8),
@@ -85,16 +83,39 @@ class HomeScreen extends ConsumerWidget {
           )
         else
           _dentistCard(context, dp),
-        if (Config.demo && me.raw['account_kind'] == 'student') ...[
+        if (me.isStudent) ...[
           const Gap(12),
           _Card(
-            icon: 'spark',
+            icon: 'graduation',
             title: 'FMD Scholar',
-            body: 'Notes, flashcards, quizzes and viva practice by topic.',
-            actions: [Btn.small('Open FMD Scholar', kind: BtnKind.primary, onPressed: () => context.push('/scholar'))],
+            body: 'Notes, flashcards, quizzes and viva practice by topic, in the FMD Scholar app.',
+            actions: [
+              Btn.small(
+                'Open FMD Scholar',
+                kind: BtnKind.primary,
+                onPressed: () => openSisterApp(context, Config.scholarUrl),
+              ),
+            ],
           ),
         ],
-        if (Config.demo && me.raw['account_kind'] == 'company') ...[
+        if (me.isDentist || me.hasClinic) ...[
+          const Gap(12),
+          _Card(
+            icon: 'building',
+            title: 'FMD Clinic OS',
+            body: me.hasClinic
+                ? 'Run your clinic in the FMD Clinic OS app: calendar, patients, tasks, staff and billing.'
+                : 'Run your practice in the FMD Clinic OS app: calendar, patients, tasks and billing.',
+            actions: [
+              Btn.small(
+                'Open FMD Clinic OS',
+                kind: BtnKind.primary,
+                onPressed: () => openSisterApp(context, Config.clinicOsUrl),
+              ),
+            ],
+          ),
+        ],
+        if (Config.demo && me.isCompany) ...[
           const Gap(12),
           _Card(
             icon: 'brief',
@@ -121,28 +142,13 @@ class HomeScreen extends ConsumerWidget {
             actions: [Btn.small('Open records', onPressed: () => context.go('/records'))],
           ),
         ],
-        if (Config.demo) ...[
+        if (Config.demo && (me.isDentist || me.hasClinic || me.isStudent || me.isCompany)) ...[
           const Gap(12),
           _Card(
             icon: 'brief',
-            title: 'FMD Jobs',
-            body: 'Careers in dentistry. Every listing is free.',
-            actions: [
-              Btn.small('Browse jobs', onPressed: () => context.push('/jobs')),
-              Btn.small('Membership', onPressed: () => context.push('/membership')),
-            ],
-          ),
-        ],
-        if (ws > 0) ...[
-          const Gap(12),
-          _Card(
-            icon: 'home',
-            title: 'FMD Clinic OS',
-            body: 'You have access to $ws clinic workspace${ws > 1 ? 's' : ''}.',
-            actions: [
-              Btn.small('Open Clinic OS', kind: BtnKind.primary, onPressed: () => context.go('/clinic')),
-              Btn.small('Register another clinic', onPressed: () => context.push('/clinic/register')),
-            ],
+            title: 'FMD Membership',
+            body: 'Plans for dental professionals. Every job listing stays free.',
+            actions: [Btn.small('Membership', onPressed: () => context.push('/membership'))],
           ),
         ],
       ],

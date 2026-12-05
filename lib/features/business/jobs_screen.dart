@@ -23,8 +23,8 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
   @override
   Widget build(BuildContext context) {
     final r = ref.watch(jobsProvider);
-    return PushedPage(
-      title: 'FMD Jobs',
+    return TabPage(
+      onRefresh: () async => ref.invalidate(jobsProvider),
       children: [
         Eyebrow('FMD Jobs', color: T.accent),
         const Gap(8),

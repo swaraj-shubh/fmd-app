@@ -182,3 +182,18 @@ Where the demo is simpler than the backend, so check these against the real one:
   policy terms), reminders (yours; FMD doesn't monitor), dental history (kept only if you choose; delete removes it all).
   Demo-only data kept per account in the demo backend; the website keeps these in the browser.
 - Left out: the website's desktop rail, voice input, PDF attachments.
+
+## Three apps: FMD One, FMD Clinic OS, FMD Scholar
+
+- **FMD One** is used by everyone. Clinic desk work (workspaces, calendar, patients, tasks, staff, billing, reports,
+  suppliers, records shared with a clinic) belongs to **FMD Clinic OS**; study (topics, flashcards, quizzes) belongs
+  to **FMD Scholar**. Those screens are removed from this app. Home shows a handoff card instead
+  ("Open FMD Clinic OS" for dentists and clinic staff, "Open FMD Scholar" for students) that opens the sister app's
+  link (`Config.clinicOsUrl`, `Config.scholarUrl`; the installed app claims it, otherwise its web page opens).
+  Clinic notifications and the account's "Open in Clinic OS" use the same handoff. The data layer for the clinic
+  endpoints stays for those apps and for the tests.
+- **Bottom bar by role** (`dockTabsFor` in `lib/shells/dock.dart`, each tab has its name under the icon):
+  patient: Home, Find, Explore, FMD AI, Me · dentist, clinic staff, student: Home, Find, Explore, Jobs, Me ·
+  company: Home, Explore, Jobs, Me · live build (no Explore, Jobs or FMD AI yet): Home, Find, Profile and Verify
+  (dentists), Me. Jobs is a tab, not a pushed page; patients reach no Jobs (it isn't theirs).
+- The Settings gear is now a real cog (it looked like a sun).

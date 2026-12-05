@@ -2,10 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/config.dart';
 import '../../../app/theme/tokens.dart';
+import '../../../shells/handoff.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format.dart';
-import '../../../core/state.dart';
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/notifications_repository.dart';
@@ -68,14 +69,10 @@ class NotificationsScreen extends ConsumerWidget {
   Future<void> _open(BuildContext context, WidgetRef ref, AppNotification n) async {
     if (!n.read) await ref.read(notificationsRepoProvider).markRead(n.id);
     if (!context.mounted || n.link == null) return;
-    // A clinic link needs a workspace: with one clinic, open it.
-    if (n.link!.startsWith('/clinic') && ref.read(activeClinicProvider) == null) {
-      final mine = ref.read(sessionProvider).value?.workspaces ?? const [];
-      if (mine.length != 1) return context.go('/clinic');
-      ref.read(activeClinicProvider.notifier).open(mine.first.clinicId);
-    }
+    // Clinic desk work is in the FMD Clinic OS app.
+    if (n.link!.startsWith('/clinic')) return openSisterApp(context, Config.clinicOsUrl);
     // Detail screens stack on top; tabs are switched to.
-    if (n.link!.startsWith('/record/') || n.link == '/clinic-shared') {
+    if (n.link!.startsWith('/record/')) {
       context.push(n.link!);
     } else {
       context.go(n.link!);
