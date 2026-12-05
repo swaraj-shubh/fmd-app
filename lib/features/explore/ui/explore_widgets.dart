@@ -10,6 +10,7 @@ import '../../../core/api/api_error.dart';
 import '../../../core/format.dart';
 import '../../../core/models/json.dart';
 import '../../../core/state.dart';
+import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/explore_repository.dart';
 
@@ -47,6 +48,30 @@ class Monogram extends StatelessWidget {
   }
 }
 
+/// A dentist's or clinic's face: their profile photo when there is one, otherwise their initials.
+class CreatorAvatar extends StatelessWidget {
+  const CreatorAvatar(this.creator, {super.key, this.size = 44, this.ring = false});
+  final J creator;
+  final double size;
+  final bool ring;
+  @override
+  Widget build(BuildContext context) {
+    final photo = creator['photo'] as String?;
+    if (photo == null) return Monogram(creator['name'] as String, size: size, ring: ring);
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * .32),
+          border: ring ? Border.all(color: T.accent, width: 2) : null,
+          image: DecorationImage(image: exploreImage(photo), fit: BoxFit.cover, alignment: Alignment.topCenter),
+        ),
+      ),
+    );
+  }
+}
+
 /// True when signed in; otherwise offers to log in.
 bool requireSignIn(BuildContext context, WidgetRef ref) {
   if (ref.read(sessionProvider).value != null) return true;
@@ -68,6 +93,7 @@ class _PostCardState extends ConsumerState<PostCard> {
   late bool _kept = widget.post['kept'] == true;
   late int _likes = widget.post['likes'] as int;
   int _page = 0;
+  int _burst = 0;
   bool _more = false;
 
   String get _id => widget.post['id'] as String;
@@ -83,6 +109,11 @@ class _PostCardState extends ConsumerState<PostCard> {
       setState(apply); // undo
       toast(context, ApiError.from(e).message);
     }
+  }
+
+  void _openProfile() {
+    final book = _creator['book'] as String?;
+    if (book != null) context.push('/dentists/$book');
   }
 
   void _like() => _toggle(() => ref.read(exploreRepoProvider).like(_id), () {
@@ -112,24 +143,33 @@ class _PostCardState extends ConsumerState<PostCard> {
             padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
             child: Row(
               children: [
-                Monogram(name),
+                GestureDetector(onTap: _openProfile, child: CreatorAvatar(_creator)),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(name, style: T.h3, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          ),
-                          const SizedBox(width: 5),
-                          const FmdIcon('tooth', size: 14, color: T.accent, label: 'Verified'),
-                          Text(' · ${fmtAgo(DateTime.parse(p['at'] as String))}', style: T.small),
-                        ],
-                      ),
-                      Text(_creator['line'] as String, style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ],
+                  child: GestureDetector(
+                    onTap: _openProfile,
+                    behavior: HitTestBehavior.opaque,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(name, style: T.h3, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ),
+                            const SizedBox(width: 5),
+                            const FmdIcon('tooth', size: 14, color: T.accent, label: 'Verified'),
+                            Text(' · ${fmtAgo(DateTime.parse(p['at'] as String))}', style: T.small),
+                          ],
+                        ),
+                        Text(
+                          '${_creator['line']} · ${fmtAgo(DateTime.parse(p['at'] as String))}',
+                          style: T.small,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (_creator['book'] != null)
@@ -169,7 +209,12 @@ class _PostCardState extends ConsumerState<PostCard> {
               fit: StackFit.expand,
               children: [
                 GestureDetector(
-                  onDoubleTap: () => _liked ? null : _like(),
+                  onDoubleTap: () {
+                    HapticFeedback.lightImpact();
+                    if (!requireSignIn(context, ref)) return;
+                    setState(() => _burst++);
+                    if (!_liked) _like();
+                  },
                   child: PageView(
                     onPageChanged: (i) => setState(() => _page = i),
                     children: [
@@ -178,6 +223,30 @@ class _PostCardState extends ConsumerState<PostCard> {
                     ],
                   ),
                 ),
+                HeartBurst(_burst),
+                if (images.length > 1)
+                  Positioned(
+                    bottom: 12,
+                    left: 0,
+                    right: 0,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < images.length; i++)
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 260),
+                            curve: fmdEase,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: i == _page ? 18 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: i == _page ? Colors.white : Colors.white54,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 if (p['label'] != null)
                   Positioned(
                     top: 12,
@@ -217,7 +286,10 @@ class _PostCardState extends ConsumerState<PostCard> {
                 IconButton(
                   tooltip: _liked ? 'Remove appreciation' : 'Appreciate',
                   onPressed: _like,
-                  icon: FmdIcon('heart', size: 24, color: _liked ? T.error : T.fg),
+                  icon: Pop(
+                    on: _liked,
+                    child: FmdIcon('heart', size: 24, color: _liked ? T.error : T.fg),
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Comments',
@@ -245,7 +317,10 @@ class _PostCardState extends ConsumerState<PostCard> {
                 IconButton(
                   tooltip: _kept ? 'Remove from kept' : 'Keep',
                   onPressed: () => _toggle(() => ref.read(exploreRepoProvider).keep(_id), () => _kept = !_kept),
-                  icon: FmdIcon(_kept ? 'keep' : 'tooth', size: 23, color: _kept ? T.accent : T.fg),
+                  icon: Pop(
+                    on: _kept,
+                    child: FmdIcon(_kept ? 'keep' : 'tooth', size: 23, color: _kept ? T.accent : T.fg),
+                  ),
                 ),
               ],
             ),
@@ -255,7 +330,18 @@ class _PostCardState extends ConsumerState<PostCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('$_likes appreciation${_likes == 1 ? '' : 's'}', style: T.h3),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  transitionBuilder: (c, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a),
+                      child: c,
+                    ),
+                  ),
+                  layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+                  child: Text('$_likes appreciation${_likes == 1 ? '' : 's'}', key: ValueKey(_likes), style: T.h3),
+                ),
                 const Gap(5),
                 GestureDetector(
                   onTap: () => setState(() => _more = true),
@@ -395,28 +481,98 @@ class PostTiles extends StatelessWidget {
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
     children: [
-      for (final p in posts)
-        Semantics(
-          button: true,
-          label: 'Open post: ${p['caption']}',
-          excludeSemantics: true,
-          child: InkWell(
-            onTap: () => showModalBottomSheet<void>(
-              context: context,
-              useRootNavigator: true,
-              isScrollControlled: true,
-              useSafeArea: true,
-              showDragHandle: true,
-              builder: (_) =>
-                  SingleChildScrollView(padding: const EdgeInsets.fromLTRB(T.pad, 0, T.pad, 24), child: PostCard(p)),
+      for (final (i, p) in posts.indexed)
+        Reveal(
+          index: i % 6,
+          scale: 0.9,
+          dy: 14,
+          child: Semantics(
+            button: true,
+            label: 'Open post: ${p['caption']}',
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: () => showModalBottomSheet<void>(
+                context: context,
+                useRootNavigator: true,
+                isScrollControlled: true,
+                useSafeArea: true,
+                showDragHandle: true,
+                builder: (_) =>
+                    SingleChildScrollView(padding: const EdgeInsets.fromLTRB(T.pad, 0, T.pad, 24), child: PostCard(p)),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image(image: exploreImage(strs(p['images']).first), fit: BoxFit.cover, excludeFromSemantics: true),
+                  if (strs(p['images']).length > 1)
+                    const Positioned(top: 6, right: 6, child: FmdIcon('grid', size: 16, color: Colors.white)),
+                ],
+              ),
             ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image(image: exploreImage(strs(p['images']).first), fit: BoxFit.cover, excludeFromSemantics: true),
-                if (strs(p['images']).length > 1)
-                  const Positioned(top: 6, right: 6, child: FmdIcon('grid', size: 16, color: Colors.white)),
-              ],
+          ),
+        ),
+    ],
+  );
+}
+
+/// A profile's reels as a grid of posters with the like count; a tap opens them full screen.
+class ReelTiles extends StatelessWidget {
+  const ReelTiles(this.clips, {super.key, required this.onOpen});
+  final List<J> clips;
+  final ValueChanged<int> onOpen;
+  @override
+  Widget build(BuildContext context) => GridView.count(
+    crossAxisCount: 3,
+    mainAxisSpacing: 3,
+    crossAxisSpacing: 3,
+    childAspectRatio: 9 / 14,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    children: [
+      for (final (i, c) in clips.indexed)
+        Reveal(
+          index: i % 6,
+          scale: 0.9,
+          dy: 14,
+          child: Semantics(
+            button: true,
+            label: 'Play reel: ${c['title']}',
+            excludeSemantics: true,
+            child: PressScale(
+              child: GestureDetector(
+                onTap: () => onOpen(i),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image(image: exploreImage(c['poster'] as String), fit: BoxFit.cover, excludeFromSemantics: true),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.center,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00000000), Color(0xB3000000)],
+                        ),
+                      ),
+                    ),
+                    const Positioned(top: 6, right: 6, child: FmdIcon('videos', size: 16, color: Colors.white)),
+                    Positioned(
+                      left: 6,
+                      bottom: 6,
+                      right: 6,
+                      child: Row(
+                        children: [
+                          const FmdIcon('play', size: 12, color: Colors.white),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${c['likes']}',
+                            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

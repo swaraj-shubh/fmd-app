@@ -15,6 +15,7 @@ import '../../booking/data/booking_repository.dart'
     show providerClinicProvider, slotsProvider, visitTypes, weekdayNames;
 import '../../booking/ui/schedule_view.dart';
 import '../../explore/data/explore_repository.dart';
+import '../../explore/ui/clips_view.dart' show openReels;
 import '../../explore/ui/explore_widgets.dart';
 import '../data/find_repository.dart';
 import 'find_screen.dart' show publicPhoto;
@@ -280,13 +281,17 @@ class _PostsPanelState extends ConsumerState<_PostsPanel> {
   @override
   Widget build(BuildContext context) {
     final posts = ref.watch(postsByProvider(widget.id));
+    final reels = ref.watch(clipsProvider(widget.id));
     final n = posts.value?.length ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            for (final (reels, icon, label, count) in [(false, 'grid', 'Posts', n), (true, 'videos', 'Reels', 0)])
+            for (final (reels, icon, label, count) in [
+              (false, 'grid', 'Posts', n),
+              (true, 'videos', 'Reels', reels.value?.length ?? 0),
+            ])
               Expanded(
                 child: Semantics(
                   button: true,
@@ -328,7 +333,16 @@ class _PostsPanelState extends ConsumerState<_PostsPanel> {
         TabSwitch(
           index: _reels ? 1 : 0,
           child: _reels
-              ? const StateView(icon: 'videos', title: 'No reels yet')
+              ? reels.when(
+                  loading: () => const SkeletonList(count: 1, height: 160),
+                  error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(clipsProvider(widget.id))),
+                  data: (list) => list.isEmpty
+                      ? const StateView(icon: 'videos', title: 'No reels yet')
+                      : ReelTiles(
+                          list,
+                          onOpen: (i) => openReels(context, by: widget.id, start: i),
+                        ),
+                )
               : posts.when(
                   loading: () => const SkeletonList(count: 1, height: 160),
                   error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(postsByProvider(widget.id))),

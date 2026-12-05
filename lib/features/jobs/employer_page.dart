@@ -6,7 +6,7 @@ import '../../app/theme/tokens.dart';
 import '../../core/models/json.dart';
 import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
-import 'job_motion.dart';
+import '../../core/widgets/motion.dart';
 import 'job_widgets.dart';
 import 'jobs_repository.dart';
 

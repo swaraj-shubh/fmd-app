@@ -229,3 +229,9 @@ Where the demo is simpler than the backend, so check these against the real one:
 
 ## Jobs motion (`lib/features/jobs/job_motion.dart`)
 Every Jobs page slides in (`jobPage`), lists and sections rise in with a stagger (`Reveal`), counts tick up (`CountUp`), in-place state changes cross-fade (`Swap`, `KeepIcon`), logos fly to the page they open (Hero), and a sent application ends on a drawn check (`DoneBadge`). All of it stops when the phone's "remove animations" setting is on. The job page has a swipeable photo header that collapses into a title bar.
+
+## Explore demo content and motion
+- **Photos:** ~44 free-licence photos from Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), cropped to 4:5 WebP in `data/explore/` (also used for Jobs employers in `assets/img/jobs/`). Each one's author and licence is in `data/explore.json` → `credits`. Keep that list if you add or swap photos.
+- **People:** 14 creators (verified dentists, a clinic, a student) with their real profile portraits as avatars; 26 posts (carousels, comments), 16 moments, 9 new reels by dentists (`data/reels/r-*.mp4`, built from the photos with ffmpeg: blurred backdrop, slow zoom, crossfades).
+- **Where they show:** posts, moments and reels in Explore; a dentist's profile (Posts and Reels tabs, `/explore/clips?by=<id or FMD id>`); Karthik's own Me tab. The demo patient follows three creators so Following isn't empty on a fresh install.
+- **Motion** (shared toolkit now in `lib/core/widgets/motion.dart`): staggered feed, topic and tile entrances, animated pills, gradient moment rings, auto-advancing moments with a filling bar, like and keep bounce, double-tap heart burst, image dots, animated like count, reel viewer transition.

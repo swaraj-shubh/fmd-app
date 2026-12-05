@@ -50,7 +50,7 @@ final _employers = <String, Map<String, dynamic>>{
     true,
     'kor',
     'DS',
-    ['lab-desk', 'instruments', 'kid-checkup', 'teeth-closeup'],
+    ['clinic-room', 'tools-set', 'hyg-clinician', 'smile-child'],
     'A busy four-chair general practice in Koramangala with a strong mentoring culture.',
     'Bengaluru',
     '12 people',
@@ -62,7 +62,7 @@ final _employers = <String, Map<String, dynamic>>{
     true,
     'hsr',
     'OC',
-    ['smile-1', 'teeth-closeup', 'lab-desk'],
+    ['clinic-colour', 'kids-exam', 'brush-kid'],
     'Braces and clear aligners for teens and adults, with in-house scanning.',
     'Bengaluru',
     '8 people',
@@ -74,7 +74,7 @@ final _employers = <String, Map<String, dynamic>>{
     true,
     'smile-studio',
     'SS',
-    ['instruments', 'lab-desk', 'implant-surgery', 'smile-2'],
+    ['tray-setup', 'hyg-loupes', 'implant-crowns', 'cbct'],
     'Four chairs, one calm team in Indiranagar. Same-day appointments on Saturdays; FMD Clinic OS runs our day.',
     'Bengaluru',
     '15 people',
@@ -86,7 +86,7 @@ final _employers = <String, Map<String, dynamic>>{
     true,
     'bnd',
     'SD',
-    ['family-smile', 'lab-desk', 'smile-3'],
+    ['kids-visit', 'crown-teeth', 'smile-girl'],
     'A family practice by the sea in Bandra West, open seven days.',
     'Mumbai',
     '10 people',
@@ -98,7 +98,7 @@ final _employers = <String, Map<String, dynamic>>{
     true,
     'bjh',
     'PD',
-    ['smile-4', 'instruments', 'teeth-closeup'],
+    ['rct-dam', 'lab-model', 'tools-set'],
     'Family dentistry and cosmetic care in Banjara Hills since 2009.',
     'Hyderabad',
     '14 people',
@@ -110,7 +110,7 @@ final _employers = <String, Map<String, dynamic>>{
     true,
     'skt',
     'CD',
-    ['implant-surgery', 'lab-desk', 'family-smile', 'xray-implant'],
+    ['cbct', 'implant-overdenture', 'tray-setup', 'student-clinic'],
     'Multi-speciality dental care in South Delhi, with an implant suite and CBCT.',
     'Delhi NCR',
     '22 people',
@@ -122,7 +122,7 @@ final _employers = <String, Map<String, dynamic>>{
     false,
     null,
     'AS',
-    ['kid-checkup', 'toothbrush', 'lab-desk'],
+    ['kids-chair', 'brush-trio', 'toothpaste'],
     'A neighbourhood clinic in Adyar that trains new graduates every year.',
     'Chennai',
     '6 people',
@@ -134,7 +134,7 @@ final _employers = <String, Map<String, dynamic>>{
     false,
     null,
     'AB',
-    ['students-group', 'smile-1', 'teeth-closeup'],
+    ['lab-aligner', 'aligners-pair', 'lab-bench'],
     'Clear aligner treatment planning and training for clinics across India.',
     'Pune',
     '120 people',
@@ -146,7 +146,7 @@ final _employers = <String, Map<String, dynamic>>{
     true,
     null,
     'KR',
-    ['smile-2', 'teeth-closeup'],
+    ['whitening-tray', 'shade-guide'],
     'A cosmetic practice run by Dr. Kavya Reddy: whitening, bonding and veneers.',
     'Hyderabad',
   ),
@@ -218,7 +218,11 @@ List<Map<String, dynamic>> _seedJobs() {
         'Rotary endodontics with a senior to review cases',
         'Monthly case discussions with the team',
       ],
-      ['BDS, registered with a state dental council', 'Comfortable with rotary endodontics', 'Kannada or Hindi helpful'],
+      [
+        'BDS, registered with a state dental council',
+        'Comfortable with rotary endodontics',
+        'Kannada or Hindi helpful',
+      ],
       perks: ['Paid CDE courses', 'Incentive on treatment completed', 'Sundays off'],
     ),
     j(
@@ -234,7 +238,11 @@ List<Map<String, dynamic>> _seedJobs() {
       null,
       6,
       'Take on our braces and aligner cases on Tuesdays and Saturdays, with an intraoral scanner and a dedicated assistant.',
-      ['New consultations and treatment plans', 'Aligner case set-ups on the planning software', 'Reviews and wire changes'],
+      [
+        'New consultations and treatment plans',
+        'Aligner case set-ups on the planning software',
+        'Reviews and wire changes',
+      ],
       ['MDS (Orthodontics)', 'Aligner certification preferred'],
       perks: ['Per-case fee plus a fixed day rate', 'Your own assistant on clinic days'],
       spec: 'Orthodontics',
@@ -343,11 +351,7 @@ List<Map<String, dynamic>> _seedJobs() {
       [60000, 90000],
       9,
       'Train clinics on aligner planning software and case selection. Travel across Maharashtra.',
-      [
-        'Hands-on workshops at partner clinics',
-        'Reviewing case set-ups with dentists',
-        'Building training material',
-      ],
+      ['Hands-on workshops at partner clinics', 'Reviewing case set-ups with dentists', 'Building training material'],
       ['BDS or MDS, registered', 'Good presentation skills'],
       perks: ['Travel allowance', 'Health insurance'],
     ),
@@ -631,8 +635,7 @@ extension DemoJobs on DemoBackend {
 
   J _per(String key) => (_biz[key] ??= <String, dynamic>{}) as J;
 
-  bool _isLive(J j, DateTime now) =>
-      j['status'] == 'active' && DateTime.parse(j['expires_at'] as String).isAfter(now);
+  bool _isLive(J j, DateTime now) => j['status'] == 'active' && DateTime.parse(j['expires_at'] as String).isAfter(now);
 
   String _state(J j) => j['status'] == 'closed'
       ? 'closed'
@@ -657,10 +660,7 @@ extension DemoJobs on DemoBackend {
       'application': mine == null ? null : {'id': mine['id'], 'status': mine['status'], 'at': mine['at']},
       'saved': ((_per('saved')[me['id']] as List?) ?? const []).contains(job['id']),
       'mine': owner,
-      if (owner) ...{
-        'applicant_count': apps.length,
-        'new_count': apps.where((x) => x['status'] == 'sent').length,
-      },
+      if (owner) ...{'applicant_count': apps.length, 'new_count': apps.where((x) => x['status'] == 'sent').length},
     };
   }
 
@@ -736,7 +736,9 @@ extension DemoJobs on DemoBackend {
           'dentist': open.where((j) => j['space'] == 'dentist').length,
           'team': open.where((j) => j['space'] == 'team').length,
         },
-        'featured': [for (final id in ['smile-studio', 'skt', 'bjh', 'bnd', 'kor', 'aligner']) _employers[id]],
+        'featured': [
+          for (final id in ['smile-studio', 'skt', 'bjh', 'bnd', 'kor', 'aligner']) _employers[id],
+        ],
         'can_post': posters.isNotEmpty,
         'is_dentist': me['dentist_profile'] != null,
       });
@@ -754,7 +756,9 @@ extension DemoJobs on DemoBackend {
       final mine = <J>[];
       for (final j in all) {
         for (final a in objs(j['applicants'])) {
-          if (a['user_id'] == me['id']) mine.add({'id': a['id'], 'status': a['status'], 'at': a['at'], 'job': _jobView(j, me)});
+          if (a['user_id'] == me['id']) {
+            mine.add({'id': a['id'], 'status': a['status'], 'at': a['at'], 'job': _jobView(j, me)});
+          }
         }
       }
       mine.sort((a, b) => '${b['at']}'.compareTo('${a['at']}'));

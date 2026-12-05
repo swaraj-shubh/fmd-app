@@ -10,7 +10,9 @@ extension DemoExplore on DemoBackend {
       (_s['social'] ??= <String, dynamic>{
             'liked': <String, dynamic>{},
             'kept': <String, dynamic>{},
-            'following': <String, dynamic>{},
+            'following': <String, dynamic>{
+              'demo-patient': <dynamic>['c-kids', 'c-implant', 'c-endo'],
+            },
             'seen': <String, dynamic>{},
             'comments': <String, dynamic>{},
             'posts': <dynamic>[],
@@ -125,15 +127,23 @@ extension DemoExplore on DemoBackend {
     }
     if (m == 'GET' && what == 'topics') return _Res(200, data.explore['topics']);
     if (m == 'GET' && what == 'clips') {
+      final by = q['by'] ?? '';
       return _Res(200, [
         for (final c in objs(data.explore['clips']))
-          {
-            ...c,
-            'video': 'data/reels/${c['id']}.mp4',
-            'poster': 'asset:data/reels/${c['id']}.jpg',
-            'likes': (c['likes'] as int) + _listFor('liked', c['id'] as String).length,
-            'liked': me != null && _listFor('liked', c['id'] as String).contains(me['id']),
-          },
+          if (by.isEmpty ||
+              c['creator_id'] == by ||
+              (c['creator_id'] != null && _creator(c['creator_id'] as String)['book'] == by))
+            {
+              ...c,
+              // Reels by a verified dentist link to them; the FMD explainers have no person behind them.
+              'by': c['creator_id'] == null
+                  ? {'id': 'fmd', 'name': 'FMD', 'handle': 'fmd', 'line': 'FindMyDentist', 'book': null, 'photo': null}
+                  : _creator(c['creator_id'] as String, me),
+              'video': 'data/reels/${c['id']}.mp4',
+              'poster': 'asset:data/reels/${c['id']}.jpg',
+              'likes': (c['likes'] as int) + _listFor('liked', c['id'] as String).length,
+              'liked': me != null && _listFor('liked', c['id'] as String).contains(me['id']),
+            },
       ]);
     }
     if (m == 'GET' && what == 'moments') {

@@ -9,7 +9,7 @@ import '../../core/state.dart';
 import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
 import '../../shells/gates.dart';
-import 'job_motion.dart';
+import '../../core/widgets/motion.dart';
 import 'job_widgets.dart';
 import 'jobs_repository.dart';
 
@@ -93,7 +93,7 @@ class JobsScreen extends ConsumerWidget {
           index: 4,
           dy: 34,
           child: _Door(
-            photo: 'implant-surgery',
+            photo: 'hyg-loupes',
             kicker: 'For verified dentists',
             title: jobSpaces['dentist']!.$1,
             line: jobSpaces['dentist']!.$2,
@@ -106,7 +106,7 @@ class JobsScreen extends ConsumerWidget {
           index: 5,
           dy: 34,
           child: _Door(
-            photo: 'kid-checkup',
+            photo: 'clinic-colour',
             kicker: 'For the whole clinic',
             title: jobSpaces['team']!.$1,
             line: jobSpaces['team']!.$2,

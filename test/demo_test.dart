@@ -585,7 +585,7 @@ void main() {
     final backend = DemoBackend(data, await DemoDb.open(data), latency: Duration.zero);
     final visitor = await newApp(backend: backend);
     final feed = await visitor.read(apiProvider).get<J>('/explore/feed');
-    expect((objs(feed['posts']).length, feed['can_post']), (6, false));
+    expect((objs(feed['posts']).length, feed['can_post']), (26, false));
     await expectLater(
       visitor.read(apiProvider).post<dynamic>('/explore/posts/post1/like'),
       throwsA(isA<ApiError>().having((e) => e.status, 'status', 401)),
@@ -604,11 +604,22 @@ void main() {
     await repo.comment('post1', 'Great result');
     await repo.follow('c-perio');
     final following = await patient.read(apiProvider).get<J>('/explore/feed', query: {'tab': 'following'});
-    expect(objs(following['posts']).every((p) => (p['creator'] as J)['id'] == 'c-perio'), isTrue);
+    expect(
+      objs(following['posts'])
+          .every((p) => ['c-perio', 'c-kids', 'c-implant', 'c-endo'].contains((p['creator'] as J)['id'])),
+      isTrue,
+    );
     expect(
       objs((await patient.read(apiProvider).get<J>('/explore/feed', query: {'q': 'flossing'}))['posts']),
-      hasLength(1),
+      hasLength(2),
     );
+    // Reels: everyone's, or one dentist's by their FMD id; each names who made it.
+    final reels = objs(await patient.read(apiProvider).get<List<dynamic>>('/explore/clips'));
+    expect(reels.length, greaterThan(8));
+    final implantReels = objs(
+      await patient.read(apiProvider).get<List<dynamic>>('/explore/clips', query: {'by': 'FMD-D-25349597'}),
+    );
+    expect(implantReels.map((c) => (c['by'] as J)['name']), ['Dr. Sanjay Gupta']);
 
     final dentist = await newApp(backend: backend);
     await signIn(dentist, '9000000002');
@@ -616,7 +627,7 @@ void main() {
         .read(exploreRepoProvider)
         .publish(caption: 'Brush gently #gumhealth', path: photo.path, filename: 'p.jpg');
     final after = objs((await dentist.read(apiProvider).get<J>('/explore/feed'))['posts']);
-    expect((after.length, (after.first['creator'] as J)['name']), (7, 'Dr. Karthik Iyer'));
+    expect((after.length, (after.first['creator'] as J)['name']), (27, 'Dr. Karthik Iyer'));
     final newDentist = await newApp(backend: backend);
     await signIn(newDentist, '9000000004');
     await expectLater(
@@ -680,11 +691,20 @@ void main() {
     await expectLater(jobsRepo.apply('job-assist-smile', ''), says("You've already applied."));
     final mine = objs((await api.get<J>('/jobs/applications'))['items']).single;
     expect(((mine['job'] as J)['id'], mine['status']), ('job-assist-smile', 'sent'));
-    expect((await jobsRepo.toggleSaved('job-assist-smile'), await jobsRepo.toggleSaved('job-assist-smile')), (true, false));
+    expect(
+      (await jobsRepo.toggleSaved('job-assist-smile'), await jobsRepo.toggleSaved('job-assist-smile')),
+      (true, false),
+    );
     await jobsRepo.report('job-assist-smile', 'fake', '');
-    await expectLater(jobsRepo.report('job-assist-smile', 'fake', ''), says("You've already reported this job. FMD's team is reviewing it."));
+    await expectLater(
+      jobsRepo.report('job-assist-smile', 'fake', ''),
+      says("You've already reported this job. FMD's team is reviewing it."),
+    );
     await expectLater(jobsRepo.report('job-desk-bjh', 'other', ''), says("Tell us what's wrong."));
-    await expectLater(api.get<J>('/jobs/mine'), says('Complete your verification first: only verified dentists can post jobs.'));
+    await expectLater(
+      api.get<J>('/jobs/mine'),
+      says('Complete your verification first: only verified dentists can post jobs.'),
+    );
     await expectLater(
       jobsRepo.post({'title': 'Chairside assistant', 'role': 'assistant'}),
       says('Complete your verification first: only verified dentists can post jobs.'),
@@ -697,7 +717,11 @@ void main() {
     await expectLater(dJobs.apply('job-assoc-smile', ''), says('Finish your profile first: City, CV'));
     final dc = (await dentist.read(apiProvider).get<J>('/jobs/career'))['profile'] as J;
     expect((dc['qualifications'], dc['registration_no']), ('BDS, MDS', 'KSDC-A-12345'));
-    await dJobs.saveCareer({...dc, 'city': 'Bengaluru', 'cv': {'name': 'cv.pdf'}});
+    await dJobs.saveCareer({
+      ...dc,
+      'city': 'Bengaluru',
+      'cv': {'name': 'cv.pdf'},
+    });
     await dJobs.apply('job-assoc-smile', '');
 
     final owner = await as('9000000003');
@@ -709,14 +733,8 @@ void main() {
     final applicants = objs((await oApi.get<J>('/jobs/job-assoc-smile/applicants'))['items']);
     expect(applicants.every((a) => a['status'] != 'sent'), isTrue, reason: 'opening them marks them seen');
     await owner.read(jobsRepoProvider).setStatus('job-assoc-smile', '${applicants.first['id']}', 'shortlisted');
-    await expectLater(
-      patient.read(apiProvider).get<J>('/jobs/job-assoc-smile/applicants'),
-      says('Not your job.'),
-    );
-    await expectLater(
-      owner.read(jobsRepoProvider).setStatus('job-assoc-kor', 'x', 'seen'),
-      says('Not your job.'),
-    );
+    await expectLater(patient.read(apiProvider).get<J>('/jobs/job-assoc-smile/applicants'), says('Not your job.'));
+    await expectLater(owner.read(jobsRepoProvider).setStatus('job-assoc-kor', 'x', 'seen'), says('Not your job.'));
 
     // Billing at the desk (any member), reports for owners only.
     final reception = await as('9000000009');
@@ -775,7 +793,10 @@ void main() {
       'salary_max': '20000',
     });
     expect((ok['space'], strs(ok['requirements']).length, (ok['employer'] as J)['id']), ('team', 2, 'smile-studio'));
-    expect(objs((await patient.read(apiProvider).get<J>('/jobs', query: {'q': 'dental nurse'}))['items']), hasLength(1));
+    expect(
+      objs((await patient.read(apiProvider).get<J>('/jobs', query: {'q': 'dental nurse'}))['items']),
+      hasLength(1),
+    );
     await owner.read(jobsRepoProvider).close('${ok['id']}');
     expect(objs((await patient.read(apiProvider).get<J>('/jobs', query: {'q': 'dental nurse'}))['items']), isEmpty);
     expect((await patient.read(apiProvider).get<J>('/jobs/${ok['id']}'))['state'], 'closed');
@@ -812,7 +833,7 @@ void main() {
     await repo.follow(before['id'] as String);
     final creator = await api.get<J>('/explore/creators/FMD-D-14747285');
     expect((creator['following'], creator['posts']), (true, orthoPosts.length));
-    expect(objs(await api.get<List<dynamic>>('/me/following')).single['book'], 'FMD-D-14747285');
+    expect(objs(await api.get<List<dynamic>>('/me/following')).map((c) => c['book']), contains('FMD-D-14747285'));
 
     await repo.saveDentist('FMD-D-14747285');
     expect(objs(await api.get<List<dynamic>>('/me/saved-dentists')).single['public_id'], 'FMD-D-14747285');

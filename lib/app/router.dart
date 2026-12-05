@@ -15,7 +15,7 @@ import '../features/business/company_screen.dart';
 import '../features/jobs/applications_screen.dart';
 import '../features/jobs/career_screen.dart';
 import '../features/jobs/employer_page.dart';
-import '../features/jobs/job_motion.dart';
+import '../core/widgets/motion.dart';
 import '../features/jobs/job_page.dart';
 import '../features/jobs/jobs_board.dart';
 import '../features/jobs/jobs_screen.dart';
@@ -143,7 +143,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/jobs/career', pageBuilder: (_, s) => jobPage(s, const CareerScreen())),
       GoRoute(path: '/jobs/mine', pageBuilder: (_, s) => jobPage(s, const MyListingsScreen())),
       GoRoute(path: '/jobs/mine/:id', pageBuilder: (_, s) => jobPage(s, ApplicantsScreen(s.pathParameters['id']!))),
-      GoRoute(path: '/jobs/new', pageBuilder: (_, s) => jobPage(s, PostJobScreen(editId: s.uri.queryParameters['edit']))),
+      GoRoute(
+        path: '/jobs/new',
+        pageBuilder: (_, s) => jobPage(s, PostJobScreen(editId: s.uri.queryParameters['edit'])),
+      ),
       GoRoute(path: '/jobs/employers/:id', pageBuilder: (_, s) => jobPage(s, EmployerScreen(s.pathParameters['id']!))),
       GoRoute(path: '/jobs/:id', pageBuilder: (_, s) => jobPage(s, JobScreen(s.pathParameters['id']!))),
       StatefulShellRoute.indexedStack(
