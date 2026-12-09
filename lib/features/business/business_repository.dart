@@ -31,11 +31,14 @@ class BusinessRepository {
   final Ref _ref;
   Future<Object?> _post(String path, [Object? body]) => _ref.read(apiProvider).post<dynamic>(path, body);
 
-  Future<J> checkout(String plan) async {
-    final r = _j(await _post('/me/membership/checkout', {'plan': plan}));
+  /// Opens a payment order for a plan (the server decides the amount). The plan is active only once the checkout
+  /// page has been paid and verified: call [refreshAfterPay] when it closes.
+  Future<String> checkout(String plan) async =>
+      _j(await _post('/me/membership/checkout', {'plan': plan}))['order_id'] as String;
+
+  Future<void> refreshAfterPay() async {
     _ref.invalidate(plansProvider);
     await _ref.read(sessionProvider.notifier).reload();
-    return r;
   }
 
   Future<void> bill(String clinic, J body) async {

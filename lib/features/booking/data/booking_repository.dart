@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/models/json.dart';
 import '../../../core/state.dart';
+import '../../payments/data/payments_repository.dart';
 
 /// Visit types as on the website (fmd-website/web/src/sample/bookings.ts).
 const visitTypes = {
@@ -92,6 +93,53 @@ final areasProvider = FutureProvider<List<String>>(
   (ref) async => (await ref.read(apiProvider).get<List<dynamic>>('/reference/areas')).cast<String>(),
 );
 
+/// One step in an appointment's history.
+class ApptEvent {
+  ApptEvent.fromJson(J j) : at = DateTime.parse(j['at'] as String), kind = j['kind'] as String, note = j['note'] as String?;
+  final DateTime at;
+  final String kind;
+  final String? note;
+}
+
+/// How an appointment is paid: at the clinic, or online (with its payment, refund and whether it can still be paid).
+class ApptPayment {
+  ApptPayment.fromJson(J j)
+    : status = j['status'] as String,
+      amount = (j['amount'] as num).toInt(),
+      orderId = j['order_id'] as String?,
+      paymentId = j['payment_id'] as String?,
+      method = j['method'] as String?,
+      paidAt = j['paid_at'] == null ? null : DateTime.parse(j['paid_at'] as String),
+      refund = j['refund'] == null ? null : Refund.fromJson(j['refund'] as J),
+      canPay = j['can_pay'] as bool? ?? false;
+  final String status; // free | pay_at_clinic | unpaid | paid | partially_refunded | refunded
+  final int amount;
+  final String? orderId, paymentId, method;
+  final DateTime? paidAt;
+  final Refund? refund;
+  final bool canPay;
+  bool get paid => const ['paid', 'partially_refunded', 'refunded'].contains(status);
+}
+
+/// What the dentist billed after the visit.
+class Bill {
+  Bill.fromJson(J j)
+    : items = objs(j['items']).map((i) => PayLine(i['name'] as String, (i['amount'] as num).toInt())).toList(),
+      subtotal = (j['subtotal'] as num).toInt(),
+      credit = (j['credit'] as num).toInt(),
+      total = (j['total'] as num).toInt(),
+      status = j['status'] as String,
+      orderId = j['order_id'] as String?,
+      method = j['method'] as String?,
+      note = j['note'] as String? ?? '';
+  final List<PayLine> items;
+  final int subtotal, credit, total;
+  final String status; // unpaid | paid | refunded ...
+  final String? orderId, method;
+  final String note;
+  bool get paid => status != 'unpaid' && status != 'created';
+}
+
 class Appointment {
   Appointment.fromJson(J j)
     : id = j['id'] as String,
@@ -103,14 +151,30 @@ class Appointment {
       note = j['note'] as String?,
       clinicName = j['clinic_name'] as String?,
       clinicArea = j['clinic_area'] as String?,
-      status = j['status'] as String;
-  final String id, publicId, dentistName, date, time, reason, status;
-  final String? note, clinicName, clinicArea;
+      clinicAddress = j['clinic_address'] as String?,
+      status = j['status'] as String,
+      bookingRef = j['booking_ref'] as String? ?? '',
+      createdAt = DateTime.tryParse('${j['created_at']}'),
+      fee = (j['fee'] as num?)?.toInt() ?? 0,
+      events = objs(j['events']).map(ApptEvent.fromJson).toList(),
+      payment = j['payment'] == null ? null : ApptPayment.fromJson(j['payment'] as J),
+      bill = j['bill'] == null ? null : Bill.fromJson(j['bill'] as J),
+      refundPercent = ((j['policy'] as Map?)?['percent'] as num?)?.toInt() ?? 0,
+      policyText = (j['policy'] as Map?)?['text'] as String? ?? '',
+      refundAmount = ((j['policy'] as Map?)?['refund_amount'] as num?)?.toInt() ?? 0;
+  final String id, publicId, dentistName, date, time, reason, status, bookingRef, policyText;
+  final String? note, clinicName, clinicArea, clinicAddress;
+  final DateTime? createdAt;
+  final int fee, refundPercent, refundAmount;
+  final List<ApptEvent> events;
+  final ApptPayment? payment;
+  final Bill? bill;
 
   /// The instant, from India's fixed +05:30.
   DateTime get startsAt => DateTime.parse('${date}T$time:00+05:30');
   bool get upcoming =>
       status == 'checked_in' || ((status == 'requested' || status == 'confirmed') && startsAt.isAfter(DateTime.now()));
+  bool get open => status == 'requested' || status == 'confirmed';
   String get statusLabel => switch (status) {
     'requested' => 'Requested',
     'confirmed' => 'Confirmed',
@@ -144,6 +208,12 @@ final appointmentsProvider = FutureProvider.autoDispose<List<Appointment>>((ref)
   return list.cast<J>().map(Appointment.fromJson).toList();
 });
 
+/// One appointment with everything on it (the page you open from your list).
+final appointmentProvider = FutureProvider.autoDispose.family<Appointment, String>((ref, id) async {
+  ref.watch(sessionProvider.select((s) => s.value?.id));
+  return Appointment.fromJson(await ref.read(apiProvider).get<J>('/me/appointments/$id'));
+});
+
 final bookingRepoProvider = Provider((ref) => BookingRepository(ref));
 
 class BookingRepository {
@@ -157,8 +227,10 @@ class BookingRepository {
     required String reason,
     String? note,
     String? clinicId,
+    bool payOnline = false,
   }) async {
     final r = await _ref.read(apiProvider).post<J>('/me/appointments', {
+      'pay': payOnline ? 'online' : 'clinic',
       'public_id': publicId,
       'date': date,
       'time': time,
@@ -184,8 +256,27 @@ class BookingRepository {
     _ref.invalidate(clinicScheduleProvider(clinicId));
   }
 
-  Future<void> cancel(String id) async {
-    await _ref.read(apiProvider).post<J>('/me/appointments/$id/cancel');
+  void _changed(String id) {
     _ref.invalidate(appointmentsProvider);
+    _ref.invalidate(appointmentProvider(id));
+    _ref.invalidate(paymentsProvider);
+  }
+
+  /// Cancels; an online payment is refunded by the policy shown before. Returns the appointment with its refund.
+  Future<Appointment> cancel(String id) async {
+    final a = Appointment.fromJson(await _ref.read(apiProvider).post<J>('/me/appointments/$id/cancel'));
+    _changed(id);
+    return a;
+  }
+
+  Future<void> update(String id, {String? note, String? reason}) async {
+    await _ref.read(apiProvider).patch<J>('/me/appointments/$id', {'note': note, 'reason': ?reason});
+    _changed(id);
+  }
+
+  /// Demo only: pretends the visit happened, so the dentist's bill can be tried.
+  Future<void> completeVisit(String id) async {
+    await _ref.read(apiProvider).post<J>('/me/appointments/$id/complete');
+    _changed(id);
   }
 }

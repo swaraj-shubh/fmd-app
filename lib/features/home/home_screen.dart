@@ -13,6 +13,7 @@ import '../../core/widgets/scaffolds.dart';
 import '../../core/widgets/ui.dart';
 import '../../shells/gates.dart';
 import '../booking/data/booking_repository.dart';
+import '../booking/ui/status_colors.dart';
 import '../explore/data/explore_repository.dart';
 import 'habits.dart';
 import 'home_hero.dart';
@@ -217,7 +218,7 @@ class _NextVisit extends ConsumerWidget {
     return _Main(
       icon: 'cal',
       title: 'Your next visit',
-      badge: Pill(next.statusLabel, color: T.accent),
+      badge: Pill(next.statusLabel, color: statusColor(next.status)),
       body: '${next.dentistName}\n${fmtDate(next.startsAt)} at ${next.time}',
       action: 'See my visits',
       onTap: () => context.go('/appointments'),

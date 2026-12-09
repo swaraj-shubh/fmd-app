@@ -283,3 +283,29 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
 - **Now (about 68–86 fps on the same phone, no frame over 33 ms):** no blur masks anywhere; the glow is a wider, fainter copy of the same shape. One thin ribbon, drawn as seamless tapered quads (`_trail` in `home_intro.dart`), 4 resting sparkles (was 11), 48 sparkles in the rising mascot (was 158) and one ribbon there too. Sparkles share one unit star path instead of building a path each. The tile's glow no longer pulses (an animated blur re-drawn every frame).
 - **Layers:** the aura, the mascot video, the bubble's box and the bubble's text each sit on their own `RepaintBoundary`; typing updates only the text (a `ValueNotifier`), and the hero rebuilds only when talking starts or stops. The typing timer pauses while Home is on another tab. `MascotAura` is shared, so the FMD AI page's mascot got the same lighter ribbon.
 - **How to measure:** `adb shell dumpsys SurfaceFlinger --latency "<the app's SurfaceView layer>"` (Flutter draws into a SurfaceView, so `gfxinfo` shows no frames).
+
+## Appointment page and payments (demo only)
+- Tapping an appointment opens `/appointments/:id`: when and where, dentist, clinic, editable note, payment, the treatment
+  bill, a history timeline, Reschedule, Cancel (the refund is shown first), copy details, Book again. The list card only
+  shows the payment state and "Manage".
+- The checkout is a demo of Razorpay's flow, built so the real one is a swap (docs/apis-payments.md): the server owns the
+  amount and checks the signature; the app only shows steps. Methods: UPI, cards, netbanking, wallets and SaveIN EMI.
+- Booking offers "Pay now online" or "Pay at the clinic" when the clinic lists a fee. Online confirms on payment. A
+  membership is active only after it is paid and verified (it used to activate at once).
+- EMI is hidden under ₹3,000 on purpose: a consultation fee is too small for it, a treatment bill is not.
+- "Demo: mark visit completed" exists only in demo mode, to reach the bill.
+
+## Payment look and feel (demo only)
+- The checkout is the reason to pay in the app, so it is built to feel good: a gradient amount card that counts up, three
+  perks (confirmed instantly, refund if you cancel in time, receipt saved), icon method tiles that open smoothly, a
+  "talking to your bank" screen with pulsing rings, and a success screen with a drawn tick, confetti and a chime. A
+  failure shakes once and says you were not charged. The receipt is a ticket. Shared effects are in `core/widgets/fx.dart`.
+- **Sound only when a payment completes** (one short chime, `assets/sound/success.wav`, played with the `video_player`
+  already in the app, so no new package). No sounds for taps, steps or failures.
+- Effects are cheap on purpose: one painter each, no blur masks, a fixed confetti seed (see the mascot lessons above).
+- Appointments: a card per visit with a date block, a status accent and a live "in X" line; "Pay to confirm" is amber.
+  The visit page has a gradient hero with a progress tracker, quick actions and a payment card that sells paying online.
+- Headers use the plain FMD picture under a flat dark veil (no colour gradient); the state shows in the solid pill and a thin
+  line along the bottom edge. The shield mascot sits top right so it never covers an amount.
+- My appointments is a two-page swipe (Upcoming | Past): the page follows the finger and the pill follows the page. The
+  shell's tab slider leaves sideways scrollers alone, so the two swipes do not fight.

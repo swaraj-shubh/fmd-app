@@ -42,6 +42,9 @@ import '../features/verification/ui/verification_screen.dart';
 import '../shells/dock.dart';
 import '../shells/tab_slider.dart';
 import 'config.dart';
+import '../features/booking/ui/appointment_detail_screen.dart';
+import '../features/payments/ui/checkout_screen.dart';
+import '../features/payments/ui/payments_screen.dart';
 import 'splash.dart';
 
 const _authPaths = {'/welcome', '/login', '/join', '/register', '/register/dentist', '/forgot'};
@@ -150,6 +153,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       r('/notifications', (_) => const NotificationsScreen()),
       r('/chats', (_) => const ChatsScreen()),
       r('/membership', (_) => const MembershipScreen()),
+      r('/appointments/:id', (s) => AppointmentDetailScreen(s.pathParameters['id']!)),
+      r('/pay/:order', (s) => CheckoutScreen(s.pathParameters['order']!)),
+      r('/payments', (_) => const PaymentsScreen()),
+      r('/payments/:id', (s) => ReceiptScreen(s.pathParameters['id']!)),
       r('/company', (_) => const CompanyScreen()),
       r('/chat/:id', (s) => ChatScreen(s.pathParameters['id']!)),
       // FMD Jobs pages, pushed over the shell (the website's /jobs/...). Fixed paths come before /jobs/:id.

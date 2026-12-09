@@ -47,38 +47,8 @@ extension DemoBusiness on DemoBackend {
       });
     }
     if (m == 'POST' && seg.length == 1 && seg[0] == 'checkout') {
-      final plan = plans.where((p) => p['id'] == b['plan']).firstOrNull;
-      if (plan == null) _invalid('Choose a plan');
-      final allowed = switch (plan['id']) {
-        'dentist' => me['dentist_profile'] != null,
-        'student' => _kind(me) == 'student',
-        'company' => _kind(me) == 'company',
-        _ => false,
-      };
-      if (!allowed) _forbid("This plan isn't for your account.");
-      final price = _price(plan);
-      final until = DateTime.now().add(const Duration(days: 365)).toIso8601String().substring(0, 10);
-      me['membership'] = <String, dynamic>{'plan': plan['id'], 'until': until};
-      final pay = <String, dynamic>{
-        'id': _id('pay'),
-        'user_id': me['id'],
-        'plan': plan['name'],
-        'amount': price.base,
-        'gst': price.gst,
-        'total': price.base + price.gst,
-        'invoice': 'FMD-INV-${DateTime.now().millisecondsSinceEpoch % 1000000}',
-        'at': _now(),
-        'demo': true,
-      };
-      (_biz['payments'] as List).add(pay);
-      _notify(
-        me['id'],
-        'security',
-        'Membership active',
-        '${plan['name']} until $until. Demo: nothing was charged.',
-        '/membership',
-      );
-      return _Res(201, {...pay}..remove('user_id'));
+      // A plan is active only after the gateway has been paid and verified (demo_payments.dart): this opens its order.
+      return _createOrder({'kind': 'membership', 'ref_id': b['plan']}, me);
     }
     if (m == 'DELETE' && seg.isEmpty) {
       // Turns off renewal; the membership stays until its end date.
