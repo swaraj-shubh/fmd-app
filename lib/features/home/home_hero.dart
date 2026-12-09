@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +65,8 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
   Timer? _timer;
   late final List<String> _script;
   int _line = 0, _chars = 0;
+  // Typing only repaints the bubble's text, not the whole hero.
+  final _typed = ValueNotifier<int>(0);
   bool _going = false, _intro = true;
 
   /// When the cold-open last started: a rebuild of Home soon after must not play it again.
@@ -119,15 +122,25 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
 
   int _hold = 0;
 
+  int get _len => _script[_line].characters.length;
+
+  /// Sets how much of the line is typed. The hero itself only rebuilds when talking starts or stops.
+  void _type(int n) {
+    final talking = _chars < _len;
+    _chars = n;
+    _typed.value = n;
+    if (talking != _chars < _len) setState(() {});
+  }
+
   void _tick() {
-    if (!mounted || _going || _intro) return;
+    if (!mounted || _going || _intro || !TickerMode.valuesOf(context).enabled) return; // not while another tab is up
     if (MediaQuery.disableAnimationsOf(context)) {
-      if (_chars != _script[_line].characters.length) setState(() => _chars = _script[_line].characters.length);
+      if (_chars != _len) _type(_len);
       return;
     }
-    if (_chars < _script[_line].characters.length) {
-      setState(() => _chars++);
-      if (_chars == _script[_line].characters.length) _hold = 0;
+    if (_chars < _len) {
+      _type(_chars + 1);
+      if (_chars == _len) _hold = 0;
       return;
     }
     _hold++;
@@ -136,6 +149,7 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
       setState(() {
         _line = (_line + 1) % _script.length == 0 ? 1 : (_line + 1) % _script.length;
         _chars = 0;
+        _typed.value = 0;
       });
     }
   }
@@ -146,6 +160,7 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
     _float.dispose();
     _ring.dispose();
     _bounce.dispose();
+    _typed.dispose();
     super.dispose();
   }
 
@@ -155,7 +170,8 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
     HapticFeedback.mediumImpact();
     setState(() {
       _script[_line] = "Let's go! ✨";
-      _chars = _script[_line].characters.length;
+      _chars = _len;
+      _typed.value = _chars;
     });
     _bounce.forward(from: 0);
     final box = _mascotKey.currentContext?.findRenderObject() as RenderBox?;
@@ -172,23 +188,27 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
       _going = false;
       _script[_line] = _nudges[0];
       _chars = 0;
+      _typed.value = 0;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final text = _script[_line].characters.take(_chars).toString();
     const mh = 210.0;
     // It talks while its words are being typed (or when tapped), and settles back to idle when it has said them.
-    final speaking = !_intro && !still && (_going || _chars < _script[_line].characters.length);
+    final speaking = !_intro && !still && (_going || _chars < _len);
     return SizedBox(
       height: 250,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          const Positioned(left: -90, top: -60, child: Glow(size: 340)),
-          const Positioned(right: -120, bottom: -90, child: Glow(color: Color(0xFFB06CFF), size: 280)),
+          const Positioned(left: -90, top: -60, child: RepaintBoundary(child: Glow(size: 340))),
+          const Positioned(
+            right: -120,
+            bottom: -90,
+            child: RepaintBoundary(child: Glow(color: Color(0xFFB06CFF), size: 280)),
+          ),
           // The bubble.
           Positioned(
             left: 128,
@@ -199,12 +219,7 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
               alignment: Alignment.centerLeft,
               duration: const Duration(milliseconds: 420),
               curve: Curves.easeOutBack,
-              child: _Bubble(
-                text: text,
-                done: _chars >= _script[_line].characters.length,
-                big: _line == 0,
-                onTap: _open,
-              ),
+              child: _Bubble(typed: _typed, line: _script[_line], big: _line == 0, onTap: _open),
             ),
           ),
           // The mascot: a ring that pulses to invite a tap, a gentle float, and a bounce when tapped.
@@ -235,7 +250,9 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
                               Positioned.fill(
                                 child: Transform.translate(
                                   offset: Offset(0, -f),
-                                  child: CustomPaint(painter: MascotAura(_ring.value, front: false)),
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(painter: MascotAura(_ring.value, front: false)),
+                                  ),
                                 ),
                               ),
                             Transform.translate(
@@ -246,20 +263,24 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
                               Positioned.fill(
                                 child: Transform.translate(
                                   offset: Offset(0, -f),
-                                  child: CustomPaint(painter: MascotAura(_ring.value, front: true)),
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(painter: MascotAura(_ring.value, front: true)),
+                                  ),
                                 ),
                               ),
                           ],
                         );
                       },
-                      child: SizedBox(
-                        key: _mascotKey,
-                        height: mh,
-                        width: mh * 576 / 768,
-                        child: AssistantMascot(
-                          mood: speaking ? Mood.explaining : Mood.idle,
+                      child: RepaintBoundary(
+                        child: SizedBox(
+                          key: _mascotKey,
                           height: mh,
-                          fade: Duration.zero,
+                          width: mh * 576 / 768,
+                          child: AssistantMascot(
+                            mood: speaking ? Mood.explaining : Mood.idle,
+                            height: mh,
+                            fade: Duration.zero,
+                          ),
                         ),
                       ),
                     ),
@@ -274,48 +295,57 @@ class _MascotHeroState extends State<MascotHero> with TickerProviderStateMixin {
   }
 }
 
-/// A speech bubble whose tail points at the mascot on its left.
+/// A speech bubble whose tail points at the mascot on its left. The box (gradient, border, glow) is painted once; only
+/// the text, on its own layer, changes as it types.
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.text, required this.done, required this.big, required this.onTap});
-  final String text;
-  final bool done, big;
+  const _Bubble({required this.typed, required this.line, required this.big, required this.onTap});
+  final ValueListenable<int> typed;
+  final String line;
+  final bool big;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     behavior: HitTestBehavior.opaque,
-    child: CustomPaint(
-      painter: _TailPainter(),
-      child: Container(
-        margin: const EdgeInsets.only(left: 10),
-        constraints: const BoxConstraints(minHeight: 112),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF16213F), Color(0xFF0F1630)],
+    child: RepaintBoundary(
+      child: CustomPaint(
+        painter: _TailPainter(),
+        child: Container(
+          margin: const EdgeInsets.only(left: 10),
+          constraints: const BoxConstraints(minHeight: 112),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF16213F), Color(0xFF0F1630)],
+            ),
+            border: Border.all(color: const Color(0x335B8CFF)),
+            boxShadow: const [BoxShadow(color: Color(0x665B8CFF), blurRadius: 30, spreadRadius: -14)],
           ),
-          border: Border.all(color: const Color(0x335B8CFF)),
-          boxShadow: const [BoxShadow(color: Color(0x665B8CFF), blurRadius: 30, spreadRadius: -14)],
-        ),
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: text),
-              if (!done)
-                const TextSpan(
-                  text: '▍',
-                  style: TextStyle(color: T.accent),
+          child: RepaintBoundary(
+            child: ValueListenableBuilder<int>(
+              valueListenable: typed,
+              builder: (_, n, _) => Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: line.characters.take(n).toString()),
+                    if (n < line.characters.length)
+                      const TextSpan(
+                        text: '▍',
+                        style: TextStyle(color: T.accent),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-          style: T.title.copyWith(
-            fontSize: big ? 21 : 17,
-            height: 1.25,
-            letterSpacing: -0.3,
-            fontWeight: FontWeight.w700,
+                style: T.title.copyWith(
+                  fontSize: big ? 21 : 17,
+                  height: 1.25,
+                  letterSpacing: -0.3,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
         ),
       ),
