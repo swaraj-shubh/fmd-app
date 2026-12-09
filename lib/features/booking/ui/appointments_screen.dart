@@ -20,50 +20,82 @@ class AppointmentsScreen extends ConsumerStatefulWidget {
 
 class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
   int _tab = 0;
+  final _pages = PageController();
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  /// One page of the swipe: its own list, pulled down to refresh. Drag sideways and the next page follows your finger.
+  Widget _page(List<Appointment> list, {required bool upcoming}) => RefreshIndicator(
+    onRefresh: () async => ref.invalidate(appointmentsProvider),
+    color: T.accent,
+    backgroundColor: T.surface,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(T.pad, 14, T.pad, dockClearance),
+      children: [
+        if (list.isEmpty)
+          StateView(
+            icon: 'cal',
+            title: upcoming ? 'No upcoming appointments' : 'Nothing here yet',
+            action: upcoming ? Btn.small('Find a dentist', kind: BtnKind.primary, onPressed: () => context.go('/find')) : null,
+          ),
+        for (final (i, a) in list.indexed)
+          RiseIn(
+            delay: Duration(milliseconds: 40 * i),
+            child: Padding(padding: const EdgeInsets.only(bottom: 12), child: _ApptCard(a)),
+          ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final r = ref.watch(appointmentsProvider);
-    return TabPage(
-      onRefresh: () async => ref.invalidate(appointmentsProvider),
-      children: [
-        const Heading('My appointments', sub: 'Tap a visit to manage it, pay or see its history. Demo data only.'),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Btn.small('Payments and receipts', icon: 'wallet', kind: BtnKind.secondary, onPressed: () => context.push('/payments')),
-        ),
-        const Gap(12),
-        ...r.when(
-          loading: () => [const SkeletonList(count: 2, height: 110)],
-          error: (e, _) => [ErrorView(e, onRetry: () => ref.invalidate(appointmentsProvider))],
-          data: (all) {
-            final upcoming = all.where((a) => a.upcoming).toList()..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-            final past = all.where((a) => !a.upcoming).toList();
-            final list = _tab == 0 ? upcoming : past;
-            return [
-              Segmented(
-                tabs: ['Upcoming (${upcoming.length})', 'Past (${past.length})'],
-                index: _tab,
-                onChanged: (i) => setState(() => _tab = i),
+    final all = r.value;
+    final upcoming = (all ?? const <Appointment>[]).where((a) => a.upcoming).toList()..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final past = (all ?? const <Appointment>[]).where((a) => !a.upcoming).toList();
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(T.pad, 12, T.pad, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Heading('My appointments', sub: 'Tap a visit to manage it, pay or see its history. Swipe to switch between Upcoming and Past.'),
+                  Btn.small('Payments and receipts', icon: 'wallet', kind: BtnKind.secondary, onPressed: () => context.push('/payments')),
+                  const Gap(12),
+                  if (all != null)
+                    Segmented(
+                      tabs: ['Upcoming (${upcoming.length})', 'Past (${past.length})'],
+                      index: _tab,
+                      onChanged: (i) => _pages.animateToPage(i, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
+                    ),
+                ],
               ),
-              const Gap(14),
-              if (list.isEmpty)
-                StateView(
-                  icon: 'cal',
-                  title: _tab == 0 ? 'No upcoming appointments' : 'Nothing here yet',
-                  action: _tab == 0
-                      ? Btn.small('Find a dentist', kind: BtnKind.primary, onPressed: () => context.go('/find'))
-                      : null,
-                ),
-              for (final (i, a) in list.indexed)
-                RiseIn(
-                  delay: Duration(milliseconds: 40 * i),
-                  child: Padding(padding: const EdgeInsets.only(bottom: 12), child: _ApptCard(a)),
-                ),
-            ];
-          },
+            ),
+            Expanded(
+              child: all == null
+                  ? ListView(
+                      padding: const EdgeInsets.fromLTRB(T.pad, 14, T.pad, dockClearance),
+                      children: [
+                        if (r.hasError) ErrorView(r.error!, onRetry: () => ref.invalidate(appointmentsProvider)) else const SkeletonList(count: 2, height: 110),
+                      ],
+                    )
+                  : PageView(
+                      controller: _pages,
+                      onPageChanged: (i) => setState(() => _tab = i),
+                      children: [_page(upcoming, upcoming: true), _page(past, upcoming: false)],
+                    ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

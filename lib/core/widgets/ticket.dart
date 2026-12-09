@@ -25,20 +25,11 @@ class HeroBanner extends StatelessWidget {
           Positioned.fill(
             child: Image.asset('assets/img/hero-earth.webp', fit: BoxFit.cover, alignment: const Alignment(-.3, .3), cacheWidth: 900, gaplessPlayback: true),
           ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.black.withValues(alpha: .5), Colors.black.withValues(alpha: .38), tint.withValues(alpha: .62)],
-                ),
-              ),
-            ),
-          ),
+          // no colour wash: just a plain dark veil so white text stays readable
+          Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: .42))),
           // a thin line of the state's colour along the bottom edge
           Positioned(left: 0, right: 0, bottom: 0, child: Container(height: 3, color: tint)),
-          if (trailing != null) Positioned(right: 4, bottom: 6, child: trailing!),
+          if (trailing != null) Positioned(right: 6, top: 4, child: trailing!),
           Padding(padding: padding, child: child),
         ],
       ),

@@ -263,7 +263,7 @@ class _Summary extends StatelessWidget {
     final back = rows.fold<int>(0, (s, r) => s + r.refunded);
     return HeroBanner(
       tint: T.ok,
-      trailing: const ShieldMascot(height: 112),
+      trailing: const ShieldMascot(height: 100),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

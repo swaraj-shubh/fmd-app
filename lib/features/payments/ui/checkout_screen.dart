@@ -331,7 +331,7 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HeroBanner(
     tint: const Color(0xFF2F5BFF),
-    trailing: const ShieldMascot(height: 128),
+    trailing: const ShieldMascot(height: 108),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

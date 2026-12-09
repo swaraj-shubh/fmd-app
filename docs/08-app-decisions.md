@@ -305,3 +305,7 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
 - Effects are cheap on purpose: one painter each, no blur masks, a fixed confetti seed (see the mascot lessons above).
 - Appointments: a card per visit with a date block, a status accent and a live "in X" line; "Pay to confirm" is amber.
   The visit page has a gradient hero with a progress tracker, quick actions and a payment card that sells paying online.
+- Headers use the plain FMD picture under a flat dark veil (no colour gradient); the state shows in the solid pill and a thin
+  line along the bottom edge. The shield mascot sits top right so it never covers an amount.
+- My appointments is a two-page swipe (Upcoming | Past): the page follows the finger and the pill follows the page. The
+  shell's tab slider leaves sideways scrollers alone, so the two swipes do not fight.
