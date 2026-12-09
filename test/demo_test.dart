@@ -313,6 +313,30 @@ void main() {
     sub.close();
   });
 
+  test('a dentist at two clinics: times are listed per clinic and a booking remembers where', () async {
+    final app = await newApp();
+    await signIn(app, '9000000001');
+    const id = 'FMD-D-41002171'; // the demo dentist: mornings at Smile Studio, evenings at another clinic
+    final days = await app.read(slotsProvider(id).future);
+    final day = days.firstWhere((d) => d.venues.length > 1 && d.venues.last.slots.any((s) => s.bookable));
+    final (morning, evening) = (day.venues.first, day.venues.last);
+    expect(morning.id, isNot(evening.id));
+    expect(morning.slots.every((s) => s.hour < 13), isTrue);
+    expect(evening.slots.every((s) => s.hour >= 17), isTrue);
+    final time = evening.slots.firstWhere((s) => s.bookable).time;
+    final a = await app
+        .read(bookingRepoProvider)
+        .book(publicId: id, date: day.date, time: time, reason: 'consultation', clinicId: evening.id);
+    expect(a.clinicName, evening.name);
+    // A morning time at the evening clinic isn't offered.
+    await expectLater(
+      app
+          .read(bookingRepoProvider)
+          .book(publicId: id, date: day.date, time: morning.slots.first.time, reason: 'cleaning', clinicId: evening.id),
+      says("That time isn't open any more. Please pick another."),
+    );
+  });
+
   test('clinic day (Phase 3): FMD request, confirm, check in; patients, notes, tasks and roles', () async {
     final backend = DemoBackend(data, await DemoDb.open(data), latency: Duration.zero);
     final patient = await newApp(backend: backend);

@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/tokens.dart';
@@ -11,11 +10,15 @@ import '../../../core/widgets/ui.dart';
 import '../../find/data/find_repository.dart';
 import '../../find/ui/find_screen.dart' show publicPhoto;
 import '../data/booking_repository.dart';
+import 'slot_picker.dart';
 
 /// Book an appointment (the website's /book/[dentistId]): choose day, time and reason, review, booked.
 class BookScreen extends ConsumerStatefulWidget {
-  const BookScreen(this.publicId, {super.key, this.rescheduleId});
+  const BookScreen(this.publicId, {super.key, this.rescheduleId, this.clinicId, this.date, this.time});
   final String publicId;
+
+  /// A time already chosen on the profile's Book tab.
+  final String? clinicId, date, time;
 
   /// Set when moving an existing appointment to another time.
   final String? rescheduleId;
@@ -26,8 +29,20 @@ class BookScreen extends ConsumerStatefulWidget {
 class _BookScreenState extends ConsumerState<BookScreen> {
   final _note = TextEditingController();
   int _step = 0; // 0 choose, 1 review, 2 booked
-  String? _date, _time, _error;
+  String? _date, _time, _clinic, _error;
   String _reason = 'consultation';
+
+  @override
+  void initState() {
+    super.initState();
+    _date = widget.date;
+    _time = widget.time;
+    _clinic = widget.clinicId;
+  }
+
+  /// The clinic of the chosen time, from the loaded week.
+  Venue? _venue(List<DaySlots>? days) =>
+      days?.where((d) => d.date == _date).expand((d) => d.venues).where((v) => v.id == _clinic).firstOrNull;
 
   @override
   void dispose() {
@@ -39,7 +54,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     setState(() => _error = null);
     try {
       if (widget.rescheduleId != null) {
-        await ref.read(bookingRepoProvider).reschedule(widget.rescheduleId!, date: _date!, time: _time!);
+        await ref
+            .read(bookingRepoProvider)
+            .reschedule(widget.rescheduleId!, date: _date!, time: _time!, clinicId: _clinic);
         if (mounted) setState(() => _step = 2);
         return;
       }
@@ -49,6 +66,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             publicId: widget.publicId,
             date: _date!,
             time: _time!,
+            clinicId: _clinic,
             reason: _reason,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
           );
@@ -72,7 +90,21 @@ class _BookScreenState extends ConsumerState<BookScreen> {
       bottom: switch (_step) {
         0 => Row(
           children: [
-            Expanded(child: Text(picked ? '${fmtDay(_date!)}, ${fmtTime(_time!)}' : 'Pick a time', style: T.h3)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(picked ? '${fmtDay(_date!)}, ${fmtTime(_time!)}' : 'Pick a time', style: T.h3),
+                  if (picked && _venue(slots.value) != null)
+                    Text(
+                      '${_venue(slots.value)!.name}, ${_venue(slots.value)!.area}',
+                      style: T.small,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+            ),
             Btn.small('Continue', kind: BtnKind.primary, onPressed: picked ? () => setState(() => _step = 1) : null),
           ],
         ),
@@ -112,7 +144,10 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             child: Column(
               children: [
                 InfoRow('Dentist', name),
-                if (ref.watch(providerClinicProvider(widget.publicId)).value case final c?)
+                if (_venue(slots.value) case final v?) ...[
+                  InfoRow('Where', [v.name, v.address, v.area].where((s) => s.isNotEmpty).join(', ')),
+                  if (v.fee != null) InfoRow('Consultation fee', '₹${v.fee} (pay at the clinic)'),
+                ] else if (ref.watch(providerClinicProvider(widget.publicId)).value case final c?)
                   InfoRow(
                     'Where',
                     [c.name, c.address, c.area].whereType<String>().where((s) => s.isNotEmpty).join(', '),
@@ -130,7 +165,8 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           StateView(
             icon: 'check',
             title: 'Appointment requested',
-            body: '$name · ${fmtDay(_date!)}, ${fmtTime(_time!)}. You can follow it under your appointments.',
+            body:
+                '$name · ${fmtDay(_date!)}, ${fmtTime(_time!)}${_venue(slots.value) == null ? '' : ' · ${_venue(slots.value)!.name}'}. You can follow it under your appointments.',
           ),
       ],
     );
@@ -141,70 +177,22 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     error: (e, _) => [ErrorView(e, onRetry: () => ref.invalidate(slotsProvider(widget.publicId)))],
     data: (days) {
       if (days.isEmpty) return [const StateView(icon: 'cal', title: 'No open times in the next week')];
-      final day = days.firstWhere((d) => d.date == _date, orElse: () => days.first);
-      Widget part(String label, bool Function(int hour) inPart) {
-        final times = day.slots.where((t) => inPart(int.parse(t.substring(0, 2)))).toList();
-        if (times.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('$label (${times.length})', style: T.label),
-              const Gap(8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final t in times)
-                    _Choice(
-                      selected: _date == day.date && _time == t,
-                      onTap: () => setState(() {
-                        _date = day.date;
-                        _time = t;
-                      }),
-                      child: Text(fmtTime(t), style: T.body),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        );
-      }
-
       return [
-        Text('Pick a day and time', style: T.cardTitle),
+        Text('Pick a clinic and time', style: T.cardTitle),
         const Gap(4),
         Text('India time, at least 2 hours ahead', style: T.small),
-        const Gap(12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final d in days)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: _Choice(
-                    selected: d.date == day.date,
-                    onTap: () => setState(() {
-                      _date = d.date;
-                      _time = null;
-                    }),
-                    child: Column(
-                      children: [
-                        Text(DateFormat('EEE').format(DateTime.parse(d.date)), style: T.small),
-                        Text(DateTime.parse(d.date).day.toString(), style: T.cardTitle),
-                        Text(DateFormat('MMM').format(DateTime.parse(d.date)), style: T.small),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        const Gap(14),
+        SlotPicker(
+          days: days,
+          date: _date,
+          clinicId: _clinic,
+          time: _time,
+          onPick: (d, v, t) => setState(() {
+            _date = d;
+            _clinic = v.id;
+            _time = t;
+          }),
         ),
-        part('Morning', (h) => h < 12),
-        part('Afternoon', (h) => h >= 12 && h < 16),
-        part('Evening', (h) => h >= 16),
         if (widget.rescheduleId == null) ...[
           const Gap(22),
           Text('What is the visit for?', style: T.cardTitle),

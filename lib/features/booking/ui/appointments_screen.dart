@@ -89,6 +89,21 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                           '${visitTypes[a.reason]?.$1 ?? a.reason} with ${rules.drName(a.dentistName)}',
                           style: T.bodyMuted,
                         ),
+                        if (a.clinicName != null) ...[
+                          const Gap(6),
+                          Row(
+                            children: [
+                              const FmdIcon('pin', size: 13, color: T.muted),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  [a.clinicName, a.clinicArea].where((e) => e != null && e.isNotEmpty).join(', '),
+                                  style: T.small.copyWith(fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         if (a.note != null) Text(a.note!, style: T.small),
                         const Gap(10),
                         Wrap(
