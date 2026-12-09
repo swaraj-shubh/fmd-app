@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
@@ -18,6 +19,7 @@ import 'demo_data.dart';
 part 'demo_business.dart';
 part 'demo_clinic_ops.dart';
 part 'demo_edge.dart';
+part 'demo_payments.dart';
 part 'demo_explore.dart';
 part 'demo_jobs.dart';
 part 'demo_notifications.dart';
@@ -730,17 +732,36 @@ class DemoBackend implements HttpClientAdapter {
 
   _Res _appointmentRoutes(String m, List<String> seg, J b, J me) {
     J read(J a) {
-      // Demo stand-in for the clinic: a request is confirmed after 20 s.
+      // Demo stand-in for the clinic: a request is confirmed after 20 s (online visits wait for their payment).
       if (a['status'] == 'requested' &&
           _clinicOfDentist(a['public_id'] as String) == null &&
-          DateTime.now().difference(DateTime.parse(a['created_at'] as String)).inSeconds >= 20) {
+          DateTime.now().difference(DateTime.parse(a['created_at'] as String)).inSeconds >= 20 &&
+          (a['pay_mode'] != 'online' || _orderFor('consultation', a['id']) != null)) {
         a['status'] = 'confirmed';
+        _apptEvent(a, 'confirmed', 'Confirmed by the clinic');
       }
-      return {...a}..remove('user_id');
+      return _apptView(a)..remove('user_id');
     }
 
     final mine = _appointments.where((a) => a['user_id'] == me['id']);
     if (m == 'GET' && seg.isEmpty) return _Res(200, [for (final a in mine) read(a)]);
+    if (seg.length == 1 && (m == 'GET' || m == 'PATCH')) {
+      final a = mine.where((a) => a['id'] == seg[0]).firstOrNull;
+      if (a == null) _notFound('Appointment not found');
+      if (m == 'PATCH') {
+        if (!const ['requested', 'confirmed'].contains(a['status'])) _conflict("This appointment can't be changed any more.");
+        final note = (b['note'] as String?)?.trim();
+        if (note != null && note.length > 300) _invalid('Keep the note under 300 characters.');
+        if (b.containsKey('reason') && !const ['consultation', 'cleaning', 'followup', 'treatment'].contains(b['reason'])) {
+          _invalid('Choose what the visit is for');
+        }
+        if (b.containsKey('note')) a['note'] = note == null || note.isEmpty ? null : note;
+        if (b['reason'] != null) a['reason'] = b['reason'];
+        _apptEvent(a, 'edited', 'You updated the visit details');
+        _notifyBooking(a, 'A patient updated their visit details', 'Open the calendar to see them');
+      }
+      return _Res(200, read(a));
+    }
     if (m == 'POST' && seg.isEmpty) {
       final id = '${b['public_id']}';
       final card = _cards()[id];
@@ -771,6 +792,7 @@ class DemoBackend implements HttpClientAdapter {
         'reason': b['reason'],
         'note': b['note'],
         'status': 'requested',
+        'pay_mode': b['pay'] == 'online' ? 'online' : 'clinic',
         'created_at': _now(),
       };
       _appointmentList.add(a);
@@ -807,9 +829,16 @@ class DemoBackend implements HttpClientAdapter {
       final a = mine.where((a) => a['id'] == seg[0]).firstOrNull;
       if (a == null) _notFound('Appointment not found');
       if (a['status'] == 'cancelled') _conflict('This appointment is already cancelled.');
-      a['status'] = 'cancelled';
+      if (!const ['requested', 'confirmed'].contains(a['status'])) _conflict("This appointment can't be cancelled any more.");
+      _cancelAppointment(a);
       _notifyBooking(a, 'A patient cancelled', 'The time is free again');
       return _Res(200, read(a));
+    }
+    // Demo only: pretend the visit happened, so the dentist's bill (and paying it, even by EMI) can be tried at once.
+    if (m == 'POST' && seg.length == 2 && seg[1] == 'complete') {
+      final a = mine.where((a) => a['id'] == seg[0]).firstOrNull;
+      if (a == null) _notFound('Appointment not found');
+      return _Res(200, read(_completeVisit(a)));
     }
     _notFound('Not Found');
   }
@@ -1555,6 +1584,7 @@ class DemoBackend implements HttpClientAdapter {
     if (seg.length >= 2 && seg[1] == 'notifications') return _notificationRoutes(m, seg.skip(2).toList(), b, me);
     if (seg.length >= 2 && seg[1] == 'records') return _recordRoutes(m, seg.skip(2).toList(), q, me, o);
     if (seg.length >= 2 && seg[1] == 'shares') return _shareRoutes(m, seg.skip(2).toList(), b, me);
+    if (seg.length >= 2 && seg[1] == 'payments') return _paymentRoutes(m, seg.skip(2).toList(), b, me);
     if (seg.length >= 2 && seg[1] == 'edge') return _edgeRoutes(m, seg.skip(2).toList(), b, me);
     if (seg.length >= 2 && seg[1] == 'appointments') return _appointmentRoutes(m, seg.skip(2).toList(), b, me);
     if (seg.length >= 2 && seg[1] == 'verification') return _verificationRoutes(m, seg.skip(2).toList(), b, me, o);

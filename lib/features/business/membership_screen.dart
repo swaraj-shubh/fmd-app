@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/tokens.dart';
@@ -134,18 +135,11 @@ class _PlanCard extends ConsumerWidget {
   }
 
   Future<void> _checkout(BuildContext context, WidgetRef ref) async {
-    final ok = await confirm(
-      context,
-      title: 'Pay ${rupees(p['total'] as int)}?',
-      body:
-          '${p['name']} membership for 1 year: ${rupees(p['yearly'] as int)} + ${rupees(p['gst'] as int)} GST. '
-          'Demo: nothing is charged. In the real app this opens the payment page.',
-      ok: 'Pay (demo)',
-    );
-    if (!ok) return;
     try {
-      final pay = await ref.read(businessRepoProvider).checkout(p['id'] as String);
-      if (context.mounted) toast(context, 'Done. Invoice ${pay['invoice']}. Nothing was charged.');
+      final repo = ref.read(businessRepoProvider);
+      final order = await repo.checkout(p['id'] as String);
+      if (context.mounted) await context.push('/pay/$order');
+      await repo.refreshAfterPay();
     } catch (e) {
       if (context.mounted) toast(context, ApiError.from(e).message);
     }

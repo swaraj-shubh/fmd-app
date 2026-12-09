@@ -3,10 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/tokens.dart';
-import '../../../core/api/api_error.dart';
 import '../../../core/rules/rules.dart' as rules;
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
+import '../../payments/ui/payments_screen.dart' show statusOf;
 import '../data/booking_repository.dart';
 
 /// My appointments (the website's /appointments): Upcoming | Past, with cancel.
@@ -19,29 +19,18 @@ class AppointmentsScreen extends ConsumerStatefulWidget {
 class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
   int _tab = 0;
 
-  Future<void> _cancel(Appointment a) async {
-    final ok = await confirm(
-      context,
-      title: 'Cancel appointment',
-      body: '${rules.drName(a.dentistName)}, ${fmtDay(a.date)} at ${fmtTime(a.time)}?',
-      ok: 'Cancel it',
-      danger: true,
-    );
-    if (!ok) return;
-    try {
-      await ref.read(bookingRepoProvider).cancel(a.id);
-    } catch (e) {
-      if (mounted) toast(context, ApiError.from(e).message);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = ref.watch(appointmentsProvider);
     return TabPage(
       onRefresh: () async => ref.invalidate(appointmentsProvider),
       children: [
-        const Heading('My appointments', sub: 'Your visits and their status. Demo data only.'),
+        const Heading('My appointments', sub: 'Tap a visit to manage it, pay or see its history. Demo data only.'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Btn.small('Payments and receipts', icon: 'wallet', kind: BtnKind.secondary, onPressed: () => context.push('/payments')),
+        ),
+        const Gap(12),
         ...r.when(
           loading: () => [const SkeletonList(count: 2, height: 110)],
           error: (e, _) => [ErrorView(e, onRetry: () => ref.invalidate(appointmentsProvider))],
@@ -68,6 +57,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: CardBox(
+                    onTap: () => context.push('/appointments/${a.id}'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -106,16 +96,13 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                         ],
                         if (a.note != null) Text(a.note!, style: T.small),
                         const Gap(10),
-                        Wrap(
-                          spacing: 8,
+                        Row(
                           children: [
-                            Btn.small('View dentist', onPressed: () => context.push('/dentists/${a.publicId}')),
-                            if (a.upcoming)
-                              Btn.small(
-                                'Reschedule',
-                                onPressed: () => context.push('/book/${a.publicId}?appt=${a.id}'),
-                              ),
-                            if (a.upcoming) Btn.small('Cancel', kind: BtnKind.danger, onPressed: () => _cancel(a)),
+                            if (a.payment != null && a.payment!.status != 'free')
+                              Pill(statusOf(a.payment!.status).$1, color: statusOf(a.payment!.status).$2),
+                            const Spacer(),
+                            Text('Manage', style: T.label.copyWith(color: T.accent)),
+                            const FmdIcon('chev', size: 14, color: T.accent),
                           ],
                         ),
                       ],

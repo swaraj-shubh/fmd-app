@@ -8,6 +8,7 @@ import '../../../core/rules/rules.dart' as rules;
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
 import '../../find/data/find_repository.dart';
+import '../../payments/data/payments_repository.dart';
 import '../../find/ui/find_screen.dart' show publicPhoto;
 import '../data/booking_repository.dart';
 import 'slot_picker.dart';
@@ -31,6 +32,8 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   int _step = 0; // 0 choose, 1 review, 2 booked
   String? _date, _time, _clinic, _error;
   String _reason = 'consultation';
+  bool _online = false; // pay the fee now (demo gateway) instead of at the clinic
+  bool _paid = false;
 
   @override
   void initState() {
@@ -60,7 +63,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         if (mounted) setState(() => _step = 2);
         return;
       }
-      await ref
+      final a = await ref
           .read(bookingRepoProvider)
           .book(
             publicId: widget.publicId,
@@ -69,7 +72,15 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             clinicId: _clinic,
             reason: _reason,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+            payOnline: _online,
           );
+      if (_online && mounted) {
+        // Razorpay's order of things: the server makes the order, then checkout opens for it. An unpaid online visit
+        // stays requested and can be paid from its page.
+        final o = await ref.read(paymentsRepoProvider).createOrder('consultation', a.id);
+        if (mounted) await context.push('/pay/${o.orderId}');
+        _paid = (await ref.read(appointmentProvider(a.id).future)).payment?.paid ?? false;
+      }
       if (mounted) setState(() => _step = 2);
     } catch (e) {
       ref.invalidate(slotsProvider(widget.publicId));
@@ -112,7 +123,13 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ErrorBox(_error),
-            Btn('Request appointment', busyLabel: 'Booking…', onPressed: _confirm),
+            Btn(
+              _online && _venue(slots.value)?.fee != null && widget.rescheduleId == null
+                  ? 'Book and pay ₹${_venue(slots.value)!.fee}'
+                  : 'Request appointment',
+              busyLabel: 'Booking…',
+              onPressed: _confirm,
+            ),
           ],
         ),
         _ => Btn('See my appointments', onPressed: () => context.go('/appointments')),
@@ -146,7 +163,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                 InfoRow('Dentist', name),
                 if (_venue(slots.value) case final v?) ...[
                   InfoRow('Where', [v.name, v.address, v.area].where((s) => s.isNotEmpty).join(', ')),
-                  if (v.fee != null) InfoRow('Consultation fee', '₹${v.fee} (pay at the clinic)'),
+                  if (v.fee != null) InfoRow('Consultation fee', '₹${v.fee}'),
                 ] else if (ref.watch(providerClinicProvider(widget.publicId)).value case final c?)
                   InfoRow(
                     'Where',
@@ -159,12 +176,30 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             ),
           ),
           const Gap(12),
-          const Notice('The clinic confirms your request. You pay at the clinic.'),
+          if (widget.rescheduleId == null && _venue(slots.value)?.fee != null) ...[
+            const Text('How do you want to pay?', style: TextStyle(color: T.fg, fontWeight: FontWeight.w600)),
+            const Gap(8),
+            _PayChoice(
+              title: 'Pay at the clinic',
+              body: 'The clinic confirms your request. Pay ₹${_venue(slots.value)!.fee} when you visit.',
+              on: !_online,
+              onTap: () => setState(() => _online = false),
+            ),
+            const Gap(8),
+            _PayChoice(
+              title: 'Pay now online',
+              body: 'UPI, cards, netbanking, wallets. Confirmed as soon as you pay, and refunded if you cancel in time.',
+              badge: 'Instant confirmation',
+              on: _online,
+              onTap: () => setState(() => _online = true),
+            ),
+          ] else
+            const Notice('The clinic confirms your request. You pay at the clinic.'),
         ],
         if (_step == 2)
           StateView(
             icon: 'check',
-            title: 'Appointment requested',
+            title: _paid ? 'Booked and paid' : 'Appointment requested',
             body:
                 '$name · ${fmtDay(_date!)}, ${fmtTime(_time!)}${_venue(slots.value) == null ? '' : ' · ${_venue(slots.value)!.name}'}. You can follow it under your appointments.',
           ),
@@ -250,6 +285,48 @@ class _Choice extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), child: child),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PayChoice extends StatelessWidget {
+  const _PayChoice({required this.title, required this.body, required this.on, required this.onTap, this.badge});
+  final String title, body;
+  final String? badge;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: on,
+    child: GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: on ? T.soft : T.surface,
+          borderRadius: BorderRadius.circular(T.radius),
+          border: Border.all(color: on ? T.accent : T.border, width: on ? 1.5 : 1),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(on ? Icons.radio_button_checked : Icons.radio_button_off, size: 20, color: on ? T.accent : T.muted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [Flexible(child: Text(title, style: T.cardTitle)), if (badge != null) ...[const SizedBox(width: 8), Pill(badge!, color: T.ok)]]),
+                  const SizedBox(height: 2),
+                  Text(body, style: T.small),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     ),

@@ -12,6 +12,7 @@ its backend exists. Ask the backend team for the order; this is a suggestion.
 | 5 | Notifications and push | Missing | 🟡 In-app only, demo (apis-phase5.md); no push yet |
 | 6 | Explore (posts, clips, Moments), chat, FMD AI assistant | Missing | 🟡 Demo only, scripted AI (apis-phase6.md) |
 | 6b | FMD Edge (human concierge: request, options, choose and book) | Missing (the website has it as sample data) | 🟡 Demo only (`/me/edge`, `lib/core/api/demo/demo_edge.dart`) |
+| 6c | Appointment page (manage one visit) and payments: Razorpay-style checkout, receipts, refunds, SaveIN no-cost EMI | Missing (no payment or appointment-detail endpoints) | 🟡 Demo only (`/me/payments`, `/me/appointments/{id}`, `lib/core/api/demo/demo_payments.dart`, docs/apis-payments.md) |
 | 7 | Jobs and consultations, billing, reports, memberships and payments | Missing | 🟡 Demo only, no real payments (apis-phase7-8.md). Jobs match the website (Consultation not yet) |
 | 8 | Dental students (FMD Scholar), dental companies | Missing | 🟡 Demo only (apis-phase7-8.md) |
 

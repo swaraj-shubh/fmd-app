@@ -283,3 +283,14 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
 - **Now (about 68–86 fps on the same phone, no frame over 33 ms):** no blur masks anywhere; the glow is a wider, fainter copy of the same shape. One thin ribbon, drawn as seamless tapered quads (`_trail` in `home_intro.dart`), 4 resting sparkles (was 11), 48 sparkles in the rising mascot (was 158) and one ribbon there too. Sparkles share one unit star path instead of building a path each. The tile's glow no longer pulses (an animated blur re-drawn every frame).
 - **Layers:** the aura, the mascot video, the bubble's box and the bubble's text each sit on their own `RepaintBoundary`; typing updates only the text (a `ValueNotifier`), and the hero rebuilds only when talking starts or stops. The typing timer pauses while Home is on another tab. `MascotAura` is shared, so the FMD AI page's mascot got the same lighter ribbon.
 - **How to measure:** `adb shell dumpsys SurfaceFlinger --latency "<the app's SurfaceView layer>"` (Flutter draws into a SurfaceView, so `gfxinfo` shows no frames).
+
+## Appointment page and payments (demo only)
+- Tapping an appointment opens `/appointments/:id`: when and where, dentist, clinic, editable note, payment, the treatment
+  bill, a history timeline, Reschedule, Cancel (the refund is shown first), copy details, Book again. The list card only
+  shows the payment state and "Manage".
+- The checkout is a demo of Razorpay's flow, built so the real one is a swap (docs/apis-payments.md): the server owns the
+  amount and checks the signature; the app only shows steps. Methods: UPI, cards, netbanking, wallets and SaveIN EMI.
+- Booking offers "Pay now online" or "Pay at the clinic" when the clinic lists a fee. Online confirms on payment. A
+  membership is active only after it is paid and verified (it used to activate at once).
+- EMI is hidden under ₹3,000 on purpose: a consultation fee is too small for it, a treatment bill is not.
+- "Demo: mark visit completed" exists only in demo mode, to reach the bill.
