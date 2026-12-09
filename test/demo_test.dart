@@ -22,6 +22,7 @@ import 'package:fmd_app/features/clinic/data/clinic_repository.dart';
 import 'package:fmd_app/features/clinic_ops/data/ops_repository.dart';
 import 'package:fmd_app/features/dentist_profile/data/dentist_profile_repository.dart';
 import 'package:fmd_app/features/business/business_repository.dart';
+import 'package:fmd_app/features/edge/data/edge_repository.dart';
 import 'package:fmd_app/features/explore/data/explore_repository.dart';
 import 'package:fmd_app/features/find/data/find_repository.dart';
 import 'package:fmd_app/features/jobs/jobs_repository.dart';
@@ -894,5 +895,53 @@ void main() {
     await second.read(sessionProvider.notifier).reload();
     expect(second.read(sessionProvider).value, isNull);
     second.dispose();
+  });
+
+  test('FMD Edge: a request is coordinated, options are chosen, and the choice books a visit', () async {
+    edgeStep = Duration.zero;
+    addTearDown(() => edgeStep = const Duration(seconds: 8));
+    final app = await newApp();
+    await signIn(app, '9000000001');
+    final repo = app.read(edgeRepoProvider);
+    final body = {
+      'need': 'implants',
+      'area': 'Jayanagar',
+      'timing': 'This week',
+      'method': 'phone',
+      'value': '98765 43210',
+      'consent': true,
+    };
+    await expectLater(repo.create({...body, 'consent': false}), throwsA(isA<ApiError>()));
+    await expectLater(repo.create({...body, 'value': '12345'}), throwsA(isA<ApiError>()));
+    final made = await repo.create(body);
+    expect(made.status, 'new');
+    // each read moves the coordinator one step: in touch, arranging, then options
+    var r = made;
+    for (var i = 0; i < 4 && !r.waitingForYou; i++) {
+      r = await app.refresh(edgeProvider(made.ref).future);
+    }
+    expect(r.waitingForYou, isTrue);
+    expect(r.options, hasLength(2));
+    expect(r.options.every((o) => o.pending), isTrue);
+    await repo.message(made.ref, 'Mornings are best');
+    // passing on every option makes the coordinator look again, with different dentists
+    for (final o in r.options) {
+      await repo.respond(made.ref, o.id, accept: false);
+    }
+    r = await app.refresh(edgeProvider(made.ref).future);
+    for (var i = 0; i < 4 && !r.waitingForYou; i++) {
+      r = await app.refresh(edgeProvider(made.ref).future);
+    }
+    expect(r.options.where((o) => o.pending), hasLength(2));
+    final pick = r.options.firstWhere((o) => o.pending);
+    await repo.respond(made.ref, pick.id, accept: true);
+    r = await app.refresh(edgeProvider(made.ref).future);
+    expect(r.status, 'confirmed');
+    final visits = await app.refresh(appointmentsProvider.future);
+    expect(visits.single.dentistName, pick.dentistName);
+    expect(visits.single.status, 'confirmed');
+    // a finished request can't be written to
+    await expectLater(repo.message(made.ref, 'hello'), throwsA(isA<ApiError>()));
+    app.dispose();
   });
 }

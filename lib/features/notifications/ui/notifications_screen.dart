@@ -71,7 +71,7 @@ class NotificationsScreen extends ConsumerWidget {
     // Clinic desk work is in the FMD Clinic OS app.
     if (n.link!.startsWith('/clinic')) return showGetApp(context, SisterApp.clinicOs);
     // Detail screens stack on top; tabs are switched to.
-    if (n.link!.startsWith('/record/')) {
+    if (n.link!.startsWith('/record/') || n.link!.startsWith('/edge/')) {
       context.push(n.link!);
     } else {
       context.go(n.link!);

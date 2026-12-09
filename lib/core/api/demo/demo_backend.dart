@@ -17,6 +17,7 @@ import 'demo_data.dart';
 
 part 'demo_business.dart';
 part 'demo_clinic_ops.dart';
+part 'demo_edge.dart';
 part 'demo_explore.dart';
 part 'demo_jobs.dart';
 part 'demo_notifications.dart';
@@ -1554,6 +1555,7 @@ class DemoBackend implements HttpClientAdapter {
     if (seg.length >= 2 && seg[1] == 'notifications') return _notificationRoutes(m, seg.skip(2).toList(), b, me);
     if (seg.length >= 2 && seg[1] == 'records') return _recordRoutes(m, seg.skip(2).toList(), q, me, o);
     if (seg.length >= 2 && seg[1] == 'shares') return _shareRoutes(m, seg.skip(2).toList(), b, me);
+    if (seg.length >= 2 && seg[1] == 'edge') return _edgeRoutes(m, seg.skip(2).toList(), b, me);
     if (seg.length >= 2 && seg[1] == 'appointments') return _appointmentRoutes(m, seg.skip(2).toList(), b, me);
     if (seg.length >= 2 && seg[1] == 'verification') return _verificationRoutes(m, seg.skip(2).toList(), b, me, o);
     _notFound('Not Found');
