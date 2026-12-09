@@ -309,3 +309,13 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
   line along the bottom edge. The shield mascot sits top right so it never covers an amount.
 - My appointments is a two-page swipe (Upcoming | Past): the page follows the finger and the pill follows the page. The
   shell's tab slider leaves sideways scrollers alone, so the two swipes do not fight.
+
+## Phone notifications (floating pop-ups)
+- `AlertsHost` (wraps the app in `main.dart`) keeps the 20 s `/me/notifications` poll alive and shows each NEW unread item as a
+  real Android heads-up notification (`flutter_local_notifications`, channel `fmd_alerts`, max importance). Tapping it opens the
+  item's link. The first list after a sign-in only sets the baseline, so old items never pop up. Android 13+ asks for permission
+  once, after sign-in. The small icon is a white mascot silhouette, the large picture is the app icon.
+- Local only: it works while the app process is alive (foreground or background). Delivery to a closed app needs FCM and a
+  backend that sends pushes, which does not exist yet (see `docs/apis-phase5.md`).
+- Build: the plugin needs `compileSdk` 37 and core library desugaring (`android/app/build.gradle.kts`). The icons are looked up
+  by name, so `res/raw/keep.xml` stops the release resource shrinker from removing them (without it: `invalid_icon`, no alert).

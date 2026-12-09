@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification icons are looked up by name at run time, so the resource shrinker must not drop them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_stat_fmd,@drawable/ic_notif_large" />
