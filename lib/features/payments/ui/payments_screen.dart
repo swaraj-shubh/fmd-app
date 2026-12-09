@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/widgets/fx.dart';
 import '../../../core/widgets/scaffolds.dart';
+import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/ui.dart';
 import '../../business/business_repository.dart' show rupees;
 import '../data/payments_repository.dart';
@@ -44,6 +45,8 @@ class PaymentsScreen extends ConsumerWidget {
                 )
               : Column(
                   children: [
+                    _Summary(rows),
+                    const Gap(14),
                     for (final p in rows)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
@@ -204,77 +207,79 @@ class ReceiptScreen extends ConsumerWidget {
   }
 }
 
-/// The receipt as a ticket: a coloured top with the amount, a dashed tear line, then the details.
+/// The receipt as a ticket: the picture header with the amount, a dashed tear line, the details and a barcode.
 class _Ticket extends StatelessWidget {
   const _Ticket(this.o, this.label, this.color);
   final PayOrder o;
   final String label;
   final Color color;
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: T.surface,
-      borderRadius: BorderRadius.circular(T.radius + 4),
-      border: Border.all(color: T.border),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color.withValues(alpha: .9), color.withValues(alpha: .45)]),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => TicketCard(
+    code: o.receiptNo,
+    header: HeroBanner(
+      tint: color,
+      radius: 0,
+      glow: false,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Text('FMD RECEIPT', style: T.eyebrow.copyWith(color: Colors.white70)),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .2), borderRadius: BorderRadius.circular(99)),
-                    child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-                  ),
-                ],
+              Text('FMD RECEIPT', style: T.eyebrow.copyWith(color: Colors.white70)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(99)),
+                child: Text(label.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .5)),
               ),
-              const Gap(8),
-              CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 38, color: Colors.white)),
-              const Gap(2),
-              Text(o.description, style: const TextStyle(color: Colors.white70, fontSize: 13.5)),
             ],
           ),
-        ),
-        Row(
-          children: [
-            Container(width: 12, height: 24, decoration: const BoxDecoration(color: T.bg, borderRadius: BorderRadius.horizontal(right: Radius.circular(12)))),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (_, c) => Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [for (var i = 0; i < (c.maxWidth / 12).floor(); i++) Container(width: 6, height: 1.5, color: T.border)],
-                ),
-              ),
-            ),
-            Container(width: 12, height: 24, decoration: const BoxDecoration(color: T.bg, borderRadius: BorderRadius.horizontal(left: Radius.circular(12)))),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
-          child: Column(
-            children: [
-              InfoRow('Receipt no.', o.receiptNo),
-              InfoRow('Paid on', _when(o.paidAt)),
-              InfoRow('Paid with', o.methodLabel),
-              InfoRow('Payment ID', o.paymentId),
-              InfoRow('Order ID', o.orderId),
-              InfoRow('Billed to', o.billedName),
-            ],
-          ),
-        ),
-      ],
+          const Gap(8),
+          CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 38, color: Colors.white)),
+          const Gap(2),
+          Text(o.description, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
+        ],
+      ),
     ),
+    rows: [
+      InfoRow('Receipt no.', o.receiptNo),
+      InfoRow('Paid on', _when(o.paidAt)),
+      InfoRow('Paid with', o.methodLabel),
+      InfoRow('Payment ID', o.paymentId),
+      InfoRow('Order ID', o.orderId),
+      InfoRow('Billed to', o.billedName),
+    ],
   );
+}
+
+/// The top of the history: what you have paid and got back, over the FMD picture.
+class _Summary extends StatelessWidget {
+  const _Summary(this.rows);
+  final List<PaymentRow> rows;
+  @override
+  Widget build(BuildContext context) {
+    final paid = rows.fold<int>(0, (s, r) => s + r.amount);
+    final back = rows.fold<int>(0, (s, r) => s + r.refunded);
+    return HeroBanner(
+      tint: T.ok,
+      trailing: const ShieldMascot(height: 112),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('YOU HAVE PAID', style: T.eyebrow.copyWith(color: Colors.white70)),
+          const Gap(4),
+          CountUp(paid - back, format: rupees, style: T.title.copyWith(fontSize: 38, color: Colors.white)),
+          const Gap(4),
+          Padding(
+            padding: const EdgeInsets.only(right: 90),
+            child: Text(
+              '${rows.length} payment${rows.length == 1 ? '' : 's'}${back > 0 ? ' · ${rupees(back)} refunded' : ''}. Every receipt is saved here.',
+              style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

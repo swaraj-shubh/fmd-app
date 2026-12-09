@@ -9,6 +9,7 @@ import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
 import '../../payments/ui/payments_screen.dart' show statusOf;
 import '../data/booking_repository.dart';
+import 'status_colors.dart';
 
 /// My appointments (the website's /appointments): Upcoming | Past, with cancel.
 class AppointmentsScreen extends ConsumerStatefulWidget {
@@ -72,11 +73,7 @@ class _ApptCard extends StatelessWidget {
   final Appointment a;
   @override
   Widget build(BuildContext context) {
-    final color = switch (a.status) {
-      'confirmed' || 'completed' => T.ok,
-      'requested' => T.info,
-      _ => T.muted,
-    };
+    final color = statusColor(a.status);
     final d = DateTime.parse(a.date);
     final until = a.startsAt.difference(DateTime.now());
     final soon = a.open && !until.isNegative

@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -9,10 +10,12 @@ import '../../../core/api/api_error.dart';
 import '../../../app/config.dart';
 import '../../../core/rules/rules.dart' as rules;
 import '../../../core/widgets/scaffolds.dart';
+import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/ui.dart';
 import '../../business/business_repository.dart' show rupees;
 import '../../payments/data/payments_repository.dart';
 import '../data/booking_repository.dart';
+import 'status_colors.dart';
 
 String _stamp(DateTime d) => DateFormat('d MMM, h:mm a').format(d.toLocal());
 
@@ -125,8 +128,13 @@ class AppointmentDetailScreen extends ConsumerWidget {
               if (context.mounted) toast(context, 'Address copied');
             }),
             _Quick('share', 'Share', () async {
-              await Clipboard.setData(ClipboardData(text: 'Appointment ${a.bookingRef}\n$dr · ${visitTypes[a.reason]?.$1 ?? a.reason}\n${fmtDay(a.date)}, ${fmtTime(a.time)}\n$address'));
-              if (context.mounted) toast(context, 'Details copied');
+              // the phone's own share sheet: WhatsApp, Messages, Mail, anything installed
+              await SharePlus.instance.share(
+                ShareParams(
+                  subject: 'My dentist appointment ${a.bookingRef}',
+                  text: 'My dentist appointment on FMD\n$dr · ${visitTypes[a.reason]?.$1 ?? a.reason}\n${fmtDay(a.date)}, ${fmtTime(a.time)}\n$address\nRef ${a.bookingRef}',
+                ),
+              );
             }),
             _Quick('edit', 'Edit note', a.open ? () => _editNote(context, ref, a) : null),
             _Quick('user', 'Dentist', () => context.push('/dentists/${a.publicId}')),
@@ -370,18 +378,14 @@ class AppointmentDetailScreen extends ConsumerWidget {
   };
 }
 
-/// The top of the page: the date and time big, what is happening, and where the visit is on its way.
+/// The top of the page: the picture, the date and time big, a colour for the state, and where the visit is on its way.
 class _ApptHero extends StatelessWidget {
   const _ApptHero(this.a, this.soon);
   final Appointment a;
   final String? soon;
   @override
   Widget build(BuildContext context) {
-    final (c1, c2) = switch (a.status) {
-      'completed' => (const Color(0xFF1F9D63), const Color(0xFF14654A)),
-      'cancelled' || 'no_show' => (const Color(0xFF4A5164), const Color(0xFF2B3040)),
-      _ => (const Color(0xFF2F5BFF), const Color(0xFF5B3FD6)),
-    };
+    final color = statusColor(a.status);
     final step = switch (a.status) {
       'requested' => 0,
       'confirmed' => 1,
@@ -390,26 +394,22 @@ class _ApptHero extends StatelessWidget {
       _ => -1,
     };
     const labels = ['Requested', 'Confirmed', 'Visit', 'Done'];
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(T.radius + 4),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c1, c2]),
-        boxShadow: [BoxShadow(color: c1.withValues(alpha: .25), blurRadius: 26, offset: const Offset(0, 10))],
-      ),
+    return HeroBanner(
+      tint: color,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
-                child: Text(a.statusLabel, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(99)),
+                child: Text(a.statusLabel, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
               ),
-              if (soon != null) ...[const SizedBox(width: 10), Text(soon!, style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600))],
+              if (soon != null) ...[const SizedBox(width: 10), Text(soon!, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600))],
               const Spacer(),
-              Text(a.bookingRef, style: const TextStyle(color: Colors.white60, fontSize: 11.5)),
+              Text(a.bookingRef, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
             ],
           ),
           const Gap(14),
@@ -435,19 +435,19 @@ class _ApptHero extends StatelessWidget {
                         tween: Tween(end: i <= step ? 1 : 0),
                         duration: const Duration(milliseconds: 700),
                         curve: Curves.easeOutCubic,
-                        builder: (_, v, _) => Container(height: 2.5, margin: const EdgeInsets.only(bottom: 18), color: Color.lerp(Colors.white24, Colors.white, v)),
+                        builder: (_, v, _) => Container(height: 2.5, margin: const EdgeInsets.only(bottom: 18), color: Color.lerp(Colors.white24, T.ok, v)),
                       ),
                     ),
                   Column(
                     children: [
                       Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: i <= step ? Colors.white : Colors.white24),
-                        child: i <= step ? Center(child: FmdIcon('check', size: 12, color: c1)) : null,
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: i <= step ? T.ok : Colors.white24),
+                        child: i <= step ? const Center(child: FmdIcon('check', size: 13, color: Colors.white)) : null,
                       ),
                       const SizedBox(height: 4),
-                      Text(l, style: TextStyle(color: i <= step ? Colors.white : Colors.white54, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                      Text(l, style: TextStyle(color: i <= step ? Colors.white : Colors.white60, fontSize: 10.5, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ],

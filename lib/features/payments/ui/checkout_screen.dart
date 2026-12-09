@@ -7,6 +7,7 @@ import '../../../core/api/api_error.dart';
 import '../../../core/state.dart';
 import '../../../core/widgets/fx.dart';
 import '../../../core/widgets/scaffolds.dart';
+import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/ui.dart';
 import '../../booking/data/booking_repository.dart';
 import '../../business/business_repository.dart' show rupees;
@@ -143,9 +144,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final me = ref.watch(sessionProvider).value;
     final methods = <_Method>[
       const _Method('upi', 'UPI', 'GPay, PhonePe, Paytm and more', 'rupee', T.ok, 'Fastest'),
-      const _Method('card', 'Cards', 'Credit and debit cards', 'wallet', T.accent),
+      const _Method('card', 'Cards', 'Credit and debit cards', 'rupee', T.accent),
       const _Method('netbanking', 'Netbanking', 'All major banks', 'building', Color(0xFFB07CFF)),
-      const _Method('wallet', 'Wallets', 'Paytm, PhonePe and more', 'phone', Color(0xFFFF8A5B)),
+      const _Method('wallet', 'Wallets', 'Paytm, PhonePe and more', 'wallet', Color(0xFFFF8A5B)),
       if (o.emiEligible) const _Method('emi', 'No-cost EMI', 'Split into monthly instalments with SaveIN', 'cal', saveinGreen, '0% interest'),
     ];
     return PushedPage(
@@ -216,8 +217,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             : 'Your bank sent an OTP to approve this payment on ${s.label}.',
         'lock',
       ),
-      'upi' => ('Approve in your UPI app', 'A request for ${rupees(o.amount)} was sent to ${s.label?.replaceFirst('UPI · ', '')}.', 'phone'),
-      _ => ('Complete on ${s.label?.split(' · ').last ?? 'the bank'}', "You are on the bank's secure page. Confirm to pay ${rupees(o.amount)}.", 'building'),
+      'upi' => ('Approve in your UPI app', 'A request for ${rupees(o.amount)} was sent to ${s.label?.replaceFirst('UPI · ', '')}.', 'rupee'),
+      _ => ('Complete on ${s.label?.split(' · ').last ?? 'the bank'}', "You are on the bank's secure page. Confirm to pay ${rupees(o.amount)}.", 'rupee'),
     };
     return PushedPage(
       title: 'Confirm payment',
@@ -323,31 +324,27 @@ class _IconDisc extends StatelessWidget {
   );
 }
 
-/// The amount, big, on a gradient: what you are paying for and how it adds up.
+/// The amount, big, over the FMD picture with the shield mascot: what you are paying for and how it adds up.
 class _Hero extends StatelessWidget {
   const _Hero(this.o);
   final PayOrder o;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(T.radius + 4),
-      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2F5BFF), Color(0xFF6B4DFF), Color(0xFF3B2A8F)]),
-      boxShadow: [BoxShadow(color: const Color(0xFF5B8CFF).withValues(alpha: .28), blurRadius: 28, offset: const Offset(0, 12))],
-    ),
+  Widget build(BuildContext context) => HeroBanner(
+    tint: const Color(0xFF2F5BFF),
+    trailing: const ShieldMascot(height: 128),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Text('YOU PAY', style: T.eyebrow.copyWith(color: Colors.white70)),
-            const Spacer(),
+            const SizedBox(width: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(99)),
+              decoration: BoxDecoration(color: T.ok.withValues(alpha: .9), borderRadius: BorderRadius.circular(99)),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [FmdIcon('shield', size: 12, color: Colors.white), SizedBox(width: 5), Text('Secured', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700))],
+                children: [FmdIcon('shield', size: 12, color: Colors.white), SizedBox(width: 5), Text('Secured', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800))],
               ),
             ),
           ],
@@ -355,9 +352,12 @@ class _Hero extends StatelessWidget {
         const Gap(6),
         CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 44, color: Colors.white, height: 1.1)),
         const Gap(4),
-        Text(o.description, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.35)),
+        Padding(
+          padding: const EdgeInsets.only(right: 96),
+          child: Text(o.description, style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.35)),
+        ),
         const Gap(14),
-        Container(height: 1, color: Colors.white.withValues(alpha: .16)),
+        Container(height: 1, color: Colors.white.withValues(alpha: .22)),
         const Gap(10),
         for (final l in o.breakdown)
           Padding(
@@ -373,7 +373,7 @@ class _Hero extends StatelessWidget {
           const Gap(10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: .3), borderRadius: BorderRadius.circular(12)),
             child: Text('or from ${rupees(o.emiPlans.last.perMonth)} a month, 0% interest', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
           ),
         ],
@@ -550,7 +550,7 @@ class _WorkingState extends State<_Working> {
     padding: const EdgeInsets.only(top: 50),
     child: Column(
       children: [
-        PulseRings(size: 190, child: const _IconDisc('lock', 72)),
+        PulseRings(size: 190, child: const _IconDisc('rupee', 72)),
         const Gap(14),
         Text(rupees(widget.amount), style: T.title.copyWith(fontSize: 32)),
         const Gap(10),
@@ -598,29 +598,50 @@ class _SuccessState extends State<_Success> {
             ],
           ),
           children: [
-            const Gap(14),
-            const Center(child: DrawnTick(size: 118)),
-            const Gap(14),
-            Center(child: CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 38))),
             const Gap(4),
-            Center(child: Text(o.description, style: T.bodyMuted, textAlign: TextAlign.center)),
-            const Gap(20),
+            const Center(child: DrawnTick(size: 84)),
+            const Gap(14),
             RiseIn(
-              delay: const Duration(milliseconds: 500),
-              child: CardBox(
-                child: Column(
-                  children: [
-                    InfoRow('Paid with', o.methodLabel),
-                    InfoRow('Payment ID', o.paymentId),
-                    InfoRow('Order ID', o.orderId),
-                    InfoRow('Receipt', o.receiptNo),
-                  ],
+              delay: const Duration(milliseconds: 350),
+              child: TicketCard(
+                code: o.receiptNo,
+                header: HeroBanner(
+                  tint: T.ok,
+                  radius: 0,
+                  glow: false,
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text('PAYMENT RECEIPT', style: T.eyebrow.copyWith(color: Colors.white70)),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                            decoration: BoxDecoration(color: T.ok, borderRadius: BorderRadius.circular(99)),
+                            child: const Row(mainAxisSize: MainAxisSize.min, children: [FmdIcon('check', size: 12, color: Colors.white), SizedBox(width: 5), Text('PAID', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .6))]),
+                          ),
+                        ],
+                      ),
+                      const Gap(8),
+                      CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 40, color: Colors.white)),
+                      const Gap(2),
+                      Text(o.description, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
+                    ],
+                  ),
                 ),
+                rows: [
+                  InfoRow('Paid with', o.methodLabel),
+                  InfoRow('Payment ID', o.paymentId),
+                  InfoRow('Order ID', o.orderId),
+                  InfoRow('Receipt', o.receiptNo),
+                ],
               ),
             ),
             if (emi != null)
               RiseIn(
-                delay: const Duration(milliseconds: 620),
+                delay: const Duration(milliseconds: 700),
                 child: Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Notice(
@@ -632,7 +653,7 @@ class _SuccessState extends State<_Success> {
               ),
             if (o.kind == 'consultation')
               RiseIn(
-                delay: const Duration(milliseconds: 620),
+                delay: const Duration(milliseconds: 700),
                 child: const Padding(
                   padding: EdgeInsets.only(top: 10),
                   child: Notice('Your visit is confirmed. Free cancellation with a refund is open until 24 hours before.', color: T.ok, icon: 'check'),
@@ -640,7 +661,7 @@ class _SuccessState extends State<_Success> {
               ),
             if (o.kind == 'membership')
               RiseIn(
-                delay: const Duration(milliseconds: 620),
+                delay: const Duration(milliseconds: 700),
                 child: const Padding(padding: EdgeInsets.only(top: 10), child: Notice('Your plan is active. The invoice is under Membership.', color: T.ok, icon: 'check')),
               ),
           ],
