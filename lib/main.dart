@@ -12,6 +12,7 @@ import 'core/api/demo/demo_backend.dart';
 import 'core/api/demo/demo_data.dart';
 import 'core/api/user_agent.dart';
 import 'core/state.dart';
+import 'features/notifications/data/alerts_host.dart';
 import 'core/storage/secure_cookie_storage.dart';
 
 Future<void> main() async {
@@ -54,6 +55,7 @@ class FmdApp extends ConsumerWidget {
     scrollBehavior: const MaterialScrollBehavior().copyWith(
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
     ),
+    builder: (context, child) => AlertsHost(child: child ?? const SizedBox.shrink()),
     routerConfig: ref.watch(routerProvider),
   );
 }
