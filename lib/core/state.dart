@@ -11,6 +11,10 @@ final apiProvider = Provider<ApiClient>((ref) => throw UnimplementedError('apiPr
 /// The signed-in user (GET /auth/me), or null when signed out. Restored on launch.
 final sessionProvider = AsyncNotifierProvider<Session, Me?>(Session.new);
 
+/// Home's rising-mascot opening plays once per cold start and once per sign-in, nothing else: true at launch, cleared
+/// when Home plays it, and set again whenever the session ends (sign-out or the server ending it).
+bool homeIntroDue = true;
+
 class Session extends AsyncNotifier<Me?> {
   /// Set when the server ended the session (refresh refused), so Log in can say why.
   bool expired = false;
@@ -20,6 +24,7 @@ class Session extends AsyncNotifier<Me?> {
     final api = ref.watch(apiProvider);
     api.onSessionEnded = () {
       expired = true;
+      homeIntroDue = true;
       state = const AsyncData(null);
     };
     return _load();
@@ -54,6 +59,7 @@ class Session extends AsyncNotifier<Me?> {
     await api.clearSession();
     ref.invalidate(pendingInviteProvider);
     expired = false;
+    homeIntroDue = true;
     state = const AsyncData(null);
   }
 }
