@@ -188,8 +188,8 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             const Gap(8),
             _PayChoice(
               title: 'Pay now online',
-              body: 'UPI, cards, netbanking, wallets. Confirmed as soon as you pay, and refunded if you cancel in time.',
-              badge: 'Instant confirmation',
+              body: 'Confirmed the moment you pay · refund if you cancel in time · UPI, cards, netbanking, wallets and no-cost EMI.',
+              badge: 'Recommended',
               on: _online,
               onTap: () => setState(() => _online = true),
             ),

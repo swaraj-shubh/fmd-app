@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/tokens.dart';
+import '../../../core/widgets/fx.dart';
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
 import '../../business/business_repository.dart' show rupees;
@@ -50,6 +51,13 @@ class PaymentsScreen extends ConsumerWidget {
                           onTap: () => context.push('/payments/${p.orderId}'),
                           child: Row(
                             children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                margin: const EdgeInsets.only(right: 12),
+                                decoration: BoxDecoration(shape: BoxShape.circle, color: statusOf(p.status).$2.withValues(alpha: .14)),
+                                child: Center(child: FmdIcon(p.kind == 'membership' ? 'shield' : p.kind == 'treatment' ? 'tooth' : 'cal', size: 19, color: statusOf(p.status).$2)),
+                              ),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,24 +108,7 @@ class ReceiptScreen extends ConsumerWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CardBox(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [Text('FMD', style: T.eyebrow), const Spacer(), Pill(label, color: color)]),
-                      const Gap(8),
-                      Text(rupees(o.amount), style: T.title.copyWith(fontSize: 30)),
-                      Text(o.description, style: T.bodyMuted),
-                      const Divider(height: 26, color: T.border),
-                      InfoRow('Receipt no.', o.receiptNo),
-                      InfoRow('Paid on', _when(o.paidAt)),
-                      InfoRow('Paid with', o.methodLabel),
-                      InfoRow('Payment ID', o.paymentId),
-                      InfoRow('Order ID', o.orderId),
-                      InfoRow('Billed to', o.billedName),
-                    ],
-                  ),
-                ),
+                RiseIn(child: _Ticket(o, label, color)),
                 const SectionTitle('Breakdown'),
                 CardBox(
                   child: Column(
@@ -211,4 +202,79 @@ class ReceiptScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// The receipt as a ticket: a coloured top with the amount, a dashed tear line, then the details.
+class _Ticket extends StatelessWidget {
+  const _Ticket(this.o, this.label, this.color);
+  final PayOrder o;
+  final String label;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: T.surface,
+      borderRadius: BorderRadius.circular(T.radius + 4),
+      border: Border.all(color: T.border),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color.withValues(alpha: .9), color.withValues(alpha: .45)]),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text('FMD RECEIPT', style: T.eyebrow.copyWith(color: Colors.white70)),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .2), borderRadius: BorderRadius.circular(99)),
+                    child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+              const Gap(8),
+              CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 38, color: Colors.white)),
+              const Gap(2),
+              Text(o.description, style: const TextStyle(color: Colors.white70, fontSize: 13.5)),
+            ],
+          ),
+        ),
+        Row(
+          children: [
+            Container(width: 12, height: 24, decoration: const BoxDecoration(color: T.bg, borderRadius: BorderRadius.horizontal(right: Radius.circular(12)))),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, c) => Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [for (var i = 0; i < (c.maxWidth / 12).floor(); i++) Container(width: 6, height: 1.5, color: T.border)],
+                ),
+              ),
+            ),
+            Container(width: 12, height: 24, decoration: const BoxDecoration(color: T.bg, borderRadius: BorderRadius.horizontal(left: Radius.circular(12)))),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
+          child: Column(
+            children: [
+              InfoRow('Receipt no.', o.receiptNo),
+              InfoRow('Paid on', _when(o.paidAt)),
+              InfoRow('Paid with', o.methodLabel),
+              InfoRow('Payment ID', o.paymentId),
+              InfoRow('Order ID', o.orderId),
+              InfoRow('Billed to', o.billedName),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

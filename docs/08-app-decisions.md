@@ -294,3 +294,14 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
   membership is active only after it is paid and verified (it used to activate at once).
 - EMI is hidden under ₹3,000 on purpose: a consultation fee is too small for it, a treatment bill is not.
 - "Demo: mark visit completed" exists only in demo mode, to reach the bill.
+
+## Payment look and feel (demo only)
+- The checkout is the reason to pay in the app, so it is built to feel good: a gradient amount card that counts up, three
+  perks (confirmed instantly, refund if you cancel in time, receipt saved), icon method tiles that open smoothly, a
+  "talking to your bank" screen with pulsing rings, and a success screen with a drawn tick, confetti and a chime. A
+  failure shakes once and says you were not charged. The receipt is a ticket. Shared effects are in `core/widgets/fx.dart`.
+- **Sound only when a payment completes** (one short chime, `assets/sound/success.wav`, played with the `video_player`
+  already in the app, so no new package). No sounds for taps, steps or failures.
+- Effects are cheap on purpose: one painter each, no blur masks, a fixed confetti seed (see the mascot lessons above).
+- Appointments: a card per visit with a date block, a status accent and a live "in X" line; "Pay to confirm" is amber.
+  The visit page has a gradient hero with a progress tracker, quick actions and a payment card that sells paying online.

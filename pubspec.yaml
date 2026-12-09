@@ -45,6 +45,7 @@ flutter:
     - assets/img/
     - assets/img/jobs/
     - assets/video/
+    - assets/sound/
     - data/
     - data/photos/
     - data/records/

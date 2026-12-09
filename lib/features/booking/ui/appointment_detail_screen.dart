@@ -12,7 +12,6 @@ import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
 import '../../business/business_repository.dart' show rupees;
 import '../../payments/data/payments_repository.dart';
-import '../../payments/ui/payments_screen.dart' show statusOf;
 import '../data/booking_repository.dart';
 
 String _stamp(DateTime d) => DateFormat('d MMM, h:mm a').format(d.toLocal());
@@ -113,43 +112,27 @@ class AppointmentDetailScreen extends ConsumerWidget {
     final soon = a.open && !until.isNegative
         ? (until.inDays >= 1 ? 'In ${until.inDays} day${until.inDays == 1 ? '' : 's'}' : until.inHours >= 1 ? 'In ${until.inHours} hours' : 'In ${until.inMinutes} minutes')
         : null;
-    final statusColor = switch (a.status) {
-      'confirmed' || 'completed' => T.ok,
-      'requested' => T.info,
-      _ => T.muted,
-    };
-    final payLabel = pay == null ? null : statusOf(pay.status);
     return PushedPage(
       title: 'Appointment',
-      actions: [
-        if (a.open)
-          RoundIconButton('share', label: 'Share details', onTap: () async {
-            await Clipboard.setData(ClipboardData(text: 'Appointment ${a.bookingRef}\n$dr · ${visitTypes[a.reason]?.$1 ?? a.reason}\n${fmtDay(a.date)}, ${fmtTime(a.time)}\n$address'));
-            if (context.mounted) toast(context, 'Details copied');
-          }),
-      ],
       bottom: _actions(context, ref, a),
       children: [
-        CardBox(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Pill(a.statusLabel, color: statusColor),
-                  if (soon != null) ...[const SizedBox(width: 8), Text(soon, style: T.small)],
-                  const Spacer(),
-                  Text(a.bookingRef, style: T.small),
-                ],
-              ),
-              const Gap(10),
-              Text(fmtDay(a.date), style: T.title.copyWith(fontSize: 24)),
-              Text(fmtTime(a.time), style: T.h3.copyWith(color: T.accent)),
-              const Gap(4),
-              Text(visitTypes[a.reason]?.$1 ?? a.reason, style: T.bodyMuted),
-            ],
-          ),
+        _ApptHero(a, soon),
+        const Gap(12),
+        Row(
+          children: [
+            _Quick('copy', 'Copy address', a.clinicName == null ? null : () async {
+              await Clipboard.setData(ClipboardData(text: address));
+              if (context.mounted) toast(context, 'Address copied');
+            }),
+            _Quick('share', 'Share', () async {
+              await Clipboard.setData(ClipboardData(text: 'Appointment ${a.bookingRef}\n$dr · ${visitTypes[a.reason]?.$1 ?? a.reason}\n${fmtDay(a.date)}, ${fmtTime(a.time)}\n$address'));
+              if (context.mounted) toast(context, 'Details copied');
+            }),
+            _Quick('edit', 'Edit note', a.open ? () => _editNote(context, ref, a) : null),
+            _Quick('user', 'Dentist', () => context.push('/dentists/${a.publicId}')),
+          ],
         ),
+        const Gap(8),
         const SectionTitle('Dentist'),
         CardBox(
           onTap: () => context.push('/dentists/${a.publicId}'),
@@ -189,42 +172,9 @@ class AppointmentDetailScreen extends ConsumerWidget {
             ],
           ),
         ),
-        if (pay != null) ...[
+        if (pay != null && (a.fee > 0 || pay.paid)) ...[
           const SectionTitle('Payment'),
-          CardBox(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(a.fee == 0 ? 'No fee listed' : 'Consultation fee', style: T.bodyMuted)),
-                    if (a.fee > 0) Text(rupees(a.fee), style: T.cardTitle),
-                  ],
-                ),
-                const Gap(8),
-                if (payLabel != null && a.fee > 0) Pill(payLabel.$1, color: payLabel.$2),
-                if (pay.paid) ...[
-                  const Gap(8),
-                  InfoRow('Paid with', pay.method),
-                  InfoRow('Payment ID', pay.paymentId),
-                  if (pay.refund != null) InfoRow('Refund', '${rupees(pay.refund!.amount)} (${pay.refund!.percent}%)'),
-                  if (pay.refund != null) Text(pay.refund!.eta, style: T.small),
-                  const Gap(8),
-                  Btn.small('View receipt', kind: BtnKind.secondary, onPressed: () => context.push('/payments/${pay.orderId}')),
-                ] else if (pay.status == 'pay_at_clinic')
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text('You will pay at the clinic.', style: T.small)),
-                if (pay.canPay) ...[
-                  const Gap(10),
-                  Btn(pay.status == 'unpaid' ? 'Pay ${rupees(a.fee)} now' : 'Pay ${rupees(a.fee)} online instead', onPressed: () => _payNow(context, ref, 'consultation')),
-                  const Gap(6),
-                  Text(
-                    pay.status == 'unpaid' ? 'Your visit is confirmed once the payment is done.' : 'Optional. You can still pay at the clinic.',
-                    style: T.small,
-                  ),
-                ],
-              ],
-            ),
-          ),
+          _payCard(context, ref, a, pay),
         ],
         if (a.bill != null) ..._bill(context, ref, a, a.bill!),
         const SectionTitle('History'),
@@ -232,27 +182,44 @@ class AppointmentDetailScreen extends ConsumerWidget {
           child: Column(
             children: [
               for (final (i, e) in a.events.reversed.toList().indexed)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                IntrinsicHeight(
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        margin: const EdgeInsets.only(top: 5, right: 12),
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: i == 0 ? T.accent : T.border),
-                      ),
-                      Expanded(
+                      SizedBox(
+                        width: 22,
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(_eventTitle(e.kind), style: T.label),
-                            if (e.note != null) Text(e.note!, style: T.small),
+                            Container(
+                              width: 12,
+                              height: 12,
+                              margin: const EdgeInsets.only(top: 3),
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: i == 0 ? T.accent : T.surface2, border: Border.all(color: i == 0 ? T.accent : T.muted, width: 1.5)),
+                            ),
+                            if (i < a.events.length - 1) Expanded(child: Container(width: 1.5, color: T.border)),
                           ],
                         ),
                       ),
-                      Text(_stamp(e.at), style: T.small),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(_eventTitle(e.kind), style: T.label.copyWith(fontSize: 13.5)),
+                                    if (e.note != null) Text(e.note!, style: T.small),
+                                  ],
+                                ),
+                              ),
+                              Text(_stamp(e.at), style: T.small),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -272,6 +239,68 @@ class AppointmentDetailScreen extends ConsumerWidget {
     );
   }
 
+  Widget _payCard(BuildContext context, WidgetRef ref, Appointment a, ApptPayment pay) {
+    if (pay.paid) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: T.ok.withValues(alpha: .08),
+          borderRadius: BorderRadius.circular(T.radius),
+          border: Border.all(color: T.ok.withValues(alpha: .35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: T.ok.withValues(alpha: .18)),
+                  child: const Center(child: FmdIcon('check', size: 19, color: T.ok)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(pay.refund != null ? 'Paid, then refunded' : 'Paid ${rupees(a.fee)}', style: T.cardTitle),
+                      Text(pay.method ?? '', style: T.small),
+                    ],
+                  ),
+                ),
+                if (pay.paidAt != null) Text(_stamp(pay.paidAt!), style: T.small),
+              ],
+            ),
+            if (pay.refund != null) ...[
+              const Gap(12),
+              Notice('${rupees(pay.refund!.amount)} refunded (${pay.refund!.percent}%). ${pay.refund!.eta}', color: T.info, icon: 'refresh'),
+            ],
+            const Gap(12),
+            Btn.small('View receipt', icon: 'file', kind: BtnKind.secondary, onPressed: () => context.push('/payments/${pay.orderId}')),
+          ],
+        ),
+      );
+    }
+    if (pay.canPay) {
+      return _PayPromo(
+      title: pay.status == 'unpaid' ? 'Pay ${rupees(a.fee)} to confirm' : 'Skip the queue: pay ${rupees(a.fee)} now',
+      points: const ['Confirmed the moment you pay', 'Refund if you cancel in time', 'Receipt saved in the app'],
+      cta: 'Pay ${rupees(a.fee)} securely',
+      urgent: pay.status == 'unpaid',
+      onTap: () => _payNow(context, ref, 'consultation'),
+    );
+    }
+    return CardBox(
+      child: Row(
+        children: [
+          Expanded(child: Text(pay.status == 'pay_at_clinic' ? 'You will pay at the clinic.' : 'Nothing to pay.', style: T.bodyMuted)),
+          if (a.fee > 0) Text(rupees(a.fee), style: T.cardTitle),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _bill(BuildContext context, WidgetRef ref, Appointment a, Bill b) => [
     const SectionTitle('Treatment bill'),
     CardBox(
@@ -286,27 +315,32 @@ class AppointmentDetailScreen extends ConsumerWidget {
           if (b.credit > 0)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(children: [const Expanded(child: Text('Consultation fee already paid', style: TextStyle(color: T.muted))), Text('−${rupees(b.credit)}', style: T.body)]),
+              child: Row(children: [const Expanded(child: Text('Consultation fee already paid', style: TextStyle(color: T.ok))), Text('−${rupees(b.credit)}', style: const TextStyle(color: T.ok))]),
             ),
           const Divider(height: 20, color: T.border),
-          Row(children: [const Expanded(child: Text('To pay', style: TextStyle(color: T.fg, fontWeight: FontWeight.w700))), Text(rupees(b.total), style: T.title.copyWith(fontSize: 20))]),
+          Row(children: [Expanded(child: Text(b.paid ? 'Total' : 'To pay', style: const TextStyle(color: T.fg, fontWeight: FontWeight.w700))), Text(rupees(b.total), style: T.title.copyWith(fontSize: 22))]),
           const Gap(6),
           Text(b.note, style: T.small),
-          const Gap(10),
           if (b.paid) ...[
-            Pill('Paid${b.method == null ? '' : ' · ${b.method}'}', color: T.ok),
-            const Gap(8),
-            Btn.small('View receipt', kind: BtnKind.secondary, onPressed: () => context.push('/payments/${b.orderId}')),
-          ] else ...[
-            Btn('Pay ${rupees(b.total)}', onPressed: () => _payNow(context, ref, 'treatment')),
-            if (b.total >= 3000) ...[
-              const Gap(6),
-              Text('Choose no-cost EMI with SaveIN at checkout: from ${rupees((b.total / 12).ceil())} a month.', style: T.small),
-            ],
+            const Gap(12),
+            Pill('Paid${b.method == null ? '' : ' · ${b.method}'}', color: T.ok, icon: 'check'),
+            const Gap(10),
+            Btn.small('View receipt', icon: 'file', kind: BtnKind.secondary, onPressed: () => context.push('/payments/${b.orderId}')),
           ],
         ],
       ),
     ),
+    if (!b.paid)
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: _PayPromo(
+          title: b.total >= 3000 ? 'Pay in full or from ${rupees((b.total / 12).ceil())} a month' : 'Pay ${rupees(b.total)} now',
+          points: [if (b.total >= 3000) 'No-cost EMI with SaveIN: 3 to 12 months, 0% interest', 'Receipt saved in the app', 'No cash to carry'],
+          cta: 'Pay ${rupees(b.total)}',
+          urgent: false,
+          onTap: () => _payNow(context, ref, 'treatment'),
+        ),
+      ),
   ];
 
   Widget? _actions(BuildContext context, WidgetRef ref, Appointment a) {
@@ -334,4 +368,160 @@ class AppointmentDetailScreen extends ConsumerWidget {
     'cancelled' => 'Cancelled',
     _ => k,
   };
+}
+
+/// The top of the page: the date and time big, what is happening, and where the visit is on its way.
+class _ApptHero extends StatelessWidget {
+  const _ApptHero(this.a, this.soon);
+  final Appointment a;
+  final String? soon;
+  @override
+  Widget build(BuildContext context) {
+    final (c1, c2) = switch (a.status) {
+      'completed' => (const Color(0xFF1F9D63), const Color(0xFF14654A)),
+      'cancelled' || 'no_show' => (const Color(0xFF4A5164), const Color(0xFF2B3040)),
+      _ => (const Color(0xFF2F5BFF), const Color(0xFF5B3FD6)),
+    };
+    final step = switch (a.status) {
+      'requested' => 0,
+      'confirmed' => 1,
+      'checked_in' => 2,
+      'completed' => 3,
+      _ => -1,
+    };
+    const labels = ['Requested', 'Confirmed', 'Visit', 'Done'];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(T.radius + 4),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c1, c2]),
+        boxShadow: [BoxShadow(color: c1.withValues(alpha: .25), blurRadius: 26, offset: const Offset(0, 10))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
+                child: Text(a.statusLabel, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+              if (soon != null) ...[const SizedBox(width: 10), Text(soon!, style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600))],
+              const Spacer(),
+              Text(a.bookingRef, style: const TextStyle(color: Colors.white60, fontSize: 11.5)),
+            ],
+          ),
+          const Gap(14),
+          Text(fmtDay(a.date), style: T.title.copyWith(fontSize: 30, color: Colors.white, height: 1.1)),
+          const Gap(4),
+          Row(
+            children: [
+              const FmdIcon('clock', size: 17, color: Colors.white),
+              const SizedBox(width: 7),
+              Text(fmtTime(a.time), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 10),
+              Flexible(child: Text('· ${visitTypes[a.reason]?.$1 ?? a.reason}', style: const TextStyle(color: Colors.white70, fontSize: 14), overflow: TextOverflow.ellipsis)),
+            ],
+          ),
+          if (step >= 0) ...[
+            const Gap(18),
+            Row(
+              children: [
+                for (final (i, l) in labels.indexed) ...[
+                  if (i > 0)
+                    Expanded(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: i <= step ? 1 : 0),
+                        duration: const Duration(milliseconds: 700),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, v, _) => Container(height: 2.5, margin: const EdgeInsets.only(bottom: 18), color: Color.lerp(Colors.white24, Colors.white, v)),
+                      ),
+                    ),
+                  Column(
+                    children: [
+                      Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: i <= step ? Colors.white : Colors.white24),
+                        child: i <= step ? Center(child: FmdIcon('check', size: 12, color: c1)) : null,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(l, style: TextStyle(color: i <= step ? Colors.white : Colors.white54, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Quick extends StatelessWidget {
+  const _Quick(this.icon, this.label, this.onTap);
+  final String icon, label;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Opacity(
+      opacity: onTap == null ? .35 : 1,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: T.surface, border: Border.all(color: T.border)),
+              child: Center(child: FmdIcon(icon, size: 20, color: T.accent)),
+            ),
+            const SizedBox(height: 6),
+            Text(label, style: T.small.copyWith(fontSize: 11.5, color: T.fg), textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The nudge to pay online: what you get, and one big button.
+class _PayPromo extends StatelessWidget {
+  const _PayPromo({required this.title, required this.points, required this.cta, required this.onTap, required this.urgent});
+  final String title, cta;
+  final List<String> points;
+  final bool urgent;
+  final Future<void> Function() onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = urgent ? T.warning : T.accent;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(T.radius),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: .2), c.withValues(alpha: .05)]),
+        border: Border.all(color: c.withValues(alpha: .5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (urgent) const Padding(padding: EdgeInsets.only(bottom: 8), child: Pill('Waiting for your payment', color: T.warning, icon: 'clock')),
+          Text(title, style: T.h3.copyWith(fontSize: 17)),
+          const Gap(10),
+          for (final p in points)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(children: [const FmdIcon('check', size: 15, color: T.ok), const SizedBox(width: 9), Expanded(child: Text(p, style: T.bodyMuted))]),
+            ),
+          const Gap(14),
+          Btn(cta, icon: 'lock', onPressed: onTap),
+          const Gap(6),
+          Center(child: Text('UPI · Cards · Netbanking · Wallets · EMI', style: T.small)),
+        ],
+      ),
+    );
+  }
 }

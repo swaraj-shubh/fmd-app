@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/tokens.dart';
 import '../../../core/rules/rules.dart' as rules;
+import '../../../core/widgets/fx.dart';
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
 import '../../payments/ui/payments_screen.dart' show statusOf;
@@ -53,66 +54,117 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                       ? Btn.small('Find a dentist', kind: BtnKind.primary, onPressed: () => context.go('/find'))
                       : null,
                 ),
-              for (final a in list)
+              for (final (i, a) in list.indexed)
+                RiseIn(
+                  delay: Duration(milliseconds: 40 * i),
+                  child: Padding(padding: const EdgeInsets.only(bottom: 12), child: _ApptCard(a)),
+                ),
+            ];
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _ApptCard extends StatelessWidget {
+  const _ApptCard(this.a);
+  final Appointment a;
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (a.status) {
+      'confirmed' || 'completed' => T.ok,
+      'requested' => T.info,
+      _ => T.muted,
+    };
+    final d = DateTime.parse(a.date);
+    final until = a.startsAt.difference(DateTime.now());
+    final soon = a.open && !until.isNegative
+        ? (until.inDays >= 1 ? 'In ${until.inDays} day${until.inDays == 1 ? '' : 's'}' : until.inHours >= 1 ? 'In ${until.inHours} hours' : 'In ${until.inMinutes} min')
+        : null;
+    final pay = a.payment;
+    final awaiting = pay?.status == 'unpaid';
+    final paid = pay?.paid == true;
+    return Container(
+      decoration: BoxDecoration(
+        color: T.surface,
+        borderRadius: BorderRadius.circular(T.radius),
+        border: Border.all(color: awaiting ? T.warning.withValues(alpha: .55) : T.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => context.push('/appointments/${a.id}'),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(width: 4, color: color),
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: CardBox(
-                    onTap: () => context.push('/appointments/${a.id}'),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 0, 14),
+                  child: Container(
+                    width: 58,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(['', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'][d.weekday], style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .8)),
+                        Text('${d.day}', style: T.title.copyWith(fontSize: 26, height: 1.1)),
+                        Text(['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month], style: T.small.copyWith(fontSize: 11.5)),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Expanded(child: Text('${fmtDay(a.date)} · ${fmtTime(a.time)}', style: T.h3)),
-                            Pill(
-                              a.statusLabel,
-                              color: switch (a.status) {
-                                'confirmed' => T.ok,
-                                'requested' => T.info,
-                                _ => T.muted,
-                              },
-                            ),
+                            Expanded(child: Text(fmtTime(a.time), style: T.h3.copyWith(fontSize: 17))),
+                            Pill(a.statusLabel, color: color),
                           ],
                         ),
-                        const Gap(6),
-                        Text(
-                          '${visitTypes[a.reason]?.$1 ?? a.reason} with ${rules.drName(a.dentistName)}',
-                          style: T.bodyMuted,
-                        ),
-                        if (a.clinicName != null) ...[
-                          const Gap(6),
-                          Row(
-                            children: [
-                              const FmdIcon('pin', size: 13, color: T.muted),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: Text(
-                                  [a.clinicName, a.clinicArea].where((e) => e != null && e.isNotEmpty).join(', '),
-                                  style: T.small.copyWith(fontSize: 13),
-                                ),
-                              ),
-                            ],
+                        const Gap(3),
+                        Text('${visitTypes[a.reason]?.$1 ?? a.reason} · ${rules.drName(a.dentistName)}', style: T.bodyMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (a.clinicName != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Row(
+                              children: [
+                                const FmdIcon('pin', size: 12, color: T.muted),
+                                const SizedBox(width: 4),
+                                Expanded(child: Text([a.clinicName, a.clinicArea].where((e) => e != null && e.isNotEmpty).join(', '), style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              ],
+                            ),
                           ),
-                        ],
-                        if (a.note != null) Text(a.note!, style: T.small),
                         const Gap(10),
                         Row(
                           children: [
-                            if (a.payment != null && a.payment!.status != 'free')
-                              Pill(statusOf(a.payment!.status).$1, color: statusOf(a.payment!.status).$2),
+                            if (awaiting)
+                              const Pill('Pay to confirm', color: T.warning, icon: 'clock')
+                            else if (paid)
+                              Pill(pay!.status == 'paid' ? 'Paid online' : statusOf(pay.status).$1, color: pay.status == 'paid' ? T.ok : T.info, icon: 'check')
+                            else if (pay != null && pay.status == 'pay_at_clinic')
+                              Pill('Pay at clinic', color: T.muted),
+                            if (soon != null && !awaiting) ...[const SizedBox(width: 8), Text(soon, style: T.small.copyWith(color: T.fg, fontWeight: FontWeight.w600))],
                             const Spacer(),
-                            Text('Manage', style: T.label.copyWith(color: T.accent)),
-                            const FmdIcon('chev', size: 14, color: T.accent),
+                            const FmdIcon('chev', size: 15, color: T.accent),
                           ],
                         ),
                       ],
                     ),
                   ),
                 ),
-            ];
-          },
+              ],
+            ),
+          ),
         ),
-      ],
+      ),
     );
   }
 }
