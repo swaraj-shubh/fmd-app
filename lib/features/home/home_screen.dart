@@ -164,7 +164,8 @@ class HomeScreen extends ConsumerWidget {
     final membership = t('wallet', 'Membership', () => context.push('/membership'));
     final clinicOs = t('building', 'FMD Clinic OS', () => showGetApp(context, SisterApp.clinicOs));
     final visits = t('cal', 'Appointments', () => context.go('/appointments'));
-    if (patient) return [find, ai, t('folder', 'My records', () => context.go('/records')), visits, explore];
+    final edge = t('users', 'FMD Edge', () => context.push('/edge'));
+    if (patient) return [find, ai, t('folder', 'My records', () => context.go('/records')), visits, edge, explore];
     if (dentist) {
       final ok = me.canManage;
       return [
@@ -182,7 +183,7 @@ class HomeScreen extends ConsumerWidget {
         membership,
       ];
     }
-    if (me.isStudent) return [find, ai, jobs, explore, membership];
+    if (me.isStudent) return [find, ai, edge, jobs, explore, membership];
     if (me.isCompany) return [jobs, explore, ai, find, membership];
     return [find, ai, explore, jobs, clinicOs]; // clinic staff
   }
@@ -275,6 +276,7 @@ const _tileColors = {
   'building': Color(0xFF7C8CFF),
   'edit': Color(0xFF5B8CFF),
   'plus': Color(0xFF34D399),
+  'users': Color(0xFFE9C46A), // FMD Edge
 };
 
 /// A big, plain shortcut: a coloured icon and a name. A lock means "verified dentists only".

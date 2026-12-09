@@ -10,6 +10,9 @@ import '../features/assistant/assistant_screen.dart';
 import '../features/assistant/tools_screens.dart';
 import '../features/auth/ui/auth_screens.dart';
 import '../features/booking/ui/appointments_screen.dart';
+import '../features/edge/ui/edge_new_screen.dart';
+import '../features/edge/ui/edge_request_screen.dart';
+import '../features/edge/ui/edge_screen.dart';
 import '../features/booking/ui/book_screen.dart';
 import '../features/business/company_screen.dart';
 import '../features/jobs/applications_screen.dart';
@@ -141,6 +144,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       r('/profile/treatments', (_) => const TreatmentsEditor()),
       r('/profile/rows/:kind', (s) => RowsEditor(s.pathParameters['kind']!)),
       r('/record/:id', (s) => RecordScreen(s.pathParameters['id']!)),
+      r('/edge', (_) => const EdgeScreen()),
+      r('/edge/new', (s) => EdgeNewScreen(need: s.uri.queryParameters['need'])),
+      r('/edge/:ref', (s) => EdgeRequestScreen(s.pathParameters['ref']!, justSent: s.uri.queryParameters['new'] == '1')),
       r('/notifications', (_) => const NotificationsScreen()),
       r('/chats', (_) => const ChatsScreen()),
       r('/membership', (_) => const MembershipScreen()),
