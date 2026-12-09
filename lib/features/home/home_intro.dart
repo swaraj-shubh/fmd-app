@@ -12,7 +12,6 @@ import '../assistant/mascot.dart';
 
 const _total = Duration(milliseconds: 3300);
 const _fly0 = .26, _fly1 = .70, _hand = .80; // fractions of _total: take-off, touch-down, hand-over to Home
-const _blur = MaskFilter.blur(BlurStyle.normal, 5);
 
 /// Plays the intro. [landing] gives the hero mascot's place on screen (asked every frame, the page may still be settling);
 /// [onLanded] runs when Home should take over the mascot.
@@ -76,11 +75,19 @@ List<_Spark> _makeSparks() {
   }
 
   return [
-    for (var i = 0; i < 24; i++) one(rr(.1, .26), 420, 0, 14), // the tile waking up
-    for (var i = 0; i < 90; i++) one(rr(.27, .72), 380, 70, 120), // shed along the flight, clear of the body
-    for (var i = 0; i < 44; i++) one(rr(.70, .74), 640, 60, 110, down: 60), // the landing burst, around the feet
+    for (var i = 0; i < 8; i++) one(rr(.1, .26), 420, 0, 14), // the tile waking up
+    for (var i = 0; i < 26; i++) one(rr(.27, .72), 380, 70, 120), // shed along the flight, clear of the body
+    for (var i = 0; i < 14; i++) one(rr(.70, .74), 640, 60, 110, down: 60), // the landing burst, around the feet
   ];
 }
+
+/// A four-point star of radius 1, scaled per spark (building a Path for every spark every frame was wasteful).
+final _star = Path()
+  ..moveTo(0, -1)
+  ..quadraticBezierTo(0, 0, 1, 0)
+  ..quadraticBezierTo(0, 0, 0, 1)
+  ..quadraticBezierTo(0, 0, -1, 0)
+  ..quadraticBezierTo(0, 0, 0, -1);
 
 const _sparkColours = [Color(0xFFFFFFFF), Color(0xFFBCD2FF), T.accent, Color(0xFF9CE7FF)];
 
@@ -100,6 +107,36 @@ class _Scene {
   }
 }
 
+/// Draws a ribbon through [pts]: segment i (pts[i] to pts[i+1]) is a quad as wide as [w] at each end, so neighbouring
+/// segments share an edge and the ribbon is smooth. Only segments with [show] are drawn; the soft glow under it is the
+/// same quad, wider and fainter (no blur, which was the costly part).
+void _trail(Canvas canvas, List<Offset> pts, List<double> w, List<Color> col, List<double> alpha, List<bool> show) {
+  final n = pts.length;
+  final nrm = <Offset>[
+    for (var i = 0; i < n; i++)
+      () {
+        final d = pts[math.min(i + 1, n - 1)] - pts[math.max(i - 1, 0)];
+        final l = d.distance;
+        return l == 0 ? Offset.zero : Offset(-d.dy / l, d.dx / l);
+      }(),
+  ];
+  final path = Path(), paint = Paint();
+  for (final (glow, k, f) in [(true, 2.4, .22), (false, 1.0, .95)]) {
+    for (var i = 0; i < n - 1; i++) {
+      if (!show[i]) continue;
+      final a = pts[i], b = pts[i + 1], wa = w[i] * k / 2, wb = w[i + 1] * k / 2;
+      path
+        ..reset()
+        ..moveTo(a.dx + nrm[i].dx * wa, a.dy + nrm[i].dy * wa)
+        ..lineTo(b.dx + nrm[i + 1].dx * wb, b.dy + nrm[i + 1].dy * wb)
+        ..lineTo(b.dx - nrm[i + 1].dx * wb, b.dy - nrm[i + 1].dy * wb)
+        ..lineTo(a.dx - nrm[i].dx * wa, a.dy - nrm[i].dy * wa)
+        ..close();
+      canvas.drawPath(path, paint..color = (glow ? T.accent : col[i]).withValues(alpha: alpha[i] * f));
+    }
+  }
+}
+
 class _RibbonPainter extends CustomPainter {
   const _RibbonPainter(this.scene, {required this.front});
   final _Scene scene;
@@ -107,41 +144,25 @@ class _RibbonPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const n = 44;
-    final glow = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.butt
-      ..maskFilter = _blur;
-    final core = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.butt;
-    for (var k = 0; k < 2; k++) {
-      (Offset, double)? prev;
-      for (var i = 0; i <= n; i++) {
-        final s = i / n;
-        final cur = scene.ribbon(scene.t - s * .2, k);
-        if (cur != null && prev != null && ((cur.$2 + prev.$2) / 2 > 0) == front) {
-          final a = math.pow(1 - s, 1.3).toDouble();
-          final col = Color.lerp(const Color(0xFFD6E4FF), T.accent, math.pow(s, .45).toDouble())!;
-          final w = 7 * (1 - s) * (s / .07).clamp(0.0, 1.0) + 1; // pointed head, tapering tail
-          canvas.drawLine(
-            prev.$1,
-            cur.$1,
-            glow
-              ..color = col.withValues(alpha: a * .38)
-              ..strokeWidth = w * 2.8,
-          );
-          canvas.drawLine(
-            prev.$1,
-            cur.$1,
-            core
-              ..color = col.withValues(alpha: a * .95)
-              ..strokeWidth = w,
-          );
-        }
-        prev = cur;
+    const n = 28;
+    final pts = <Offset>[], w = <double>[], col = <Color>[], alpha = <double>[], depth = <double>[];
+    var ok = true; // the ribbon starts when the mascot takes off
+    for (var i = 0; i <= n && ok; i++) {
+      final s = i / n, cur = scene.ribbon(scene.t - s * .2, 0);
+      if (cur == null) {
+        ok = false;
+        break;
       }
+      pts.add(cur.$1);
+      depth.add(cur.$2);
+      alpha.add(math.pow(1 - s, 1.3).toDouble());
+      col.add(Color.lerp(const Color(0xFFD6E4FF), T.accent, math.pow(s, .45).toDouble())!);
+      w.add(6 * (1 - s) * (s / .07).clamp(0.0, 1.0) + .8); // pointed head, tapering tail
     }
+    if (pts.length < 2) return;
+    _trail(canvas, pts, w, col, alpha, [
+      for (var i = 0; i < pts.length - 1; i++) ((depth[i] + depth[i + 1]) / 2 > 0) == front,
+    ]);
   }
 
   @override
@@ -161,18 +182,24 @@ class _SparkPainter extends CustomPainter {
       final v = (t - ring.$1) / (ring.$2 - ring.$1);
       if (v > 0 && v < 1) {
         final e = Curves.easeOutCubic.transform(v);
+        final paint = Paint()..style = PaintingStyle.stroke;
         canvas.drawCircle(
           ring.$4,
           24 + ring.$3 * e,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.5 * (1 - v) + .5
-            ..color = T.accent.withValues(alpha: (1 - v) * .6)
-            ..maskFilter = _blur,
+          paint
+            ..strokeWidth = 9 * (1 - v) + 1
+            ..color = T.accent.withValues(alpha: (1 - v) * .18),
+        );
+        canvas.drawCircle(
+          ring.$4,
+          24 + ring.$3 * e,
+          paint
+            ..strokeWidth = 3 * (1 - v) + .5
+            ..color = T.accent.withValues(alpha: (1 - v) * .6),
         );
       }
     }
-    final fill = Paint(), halo = Paint()..maskFilter = _blur;
+    final fill = Paint(), halo = Paint();
     for (final p in sparks) {
       final dt = t - p.ts;
       if (dt < 0 || dt > p.life) continue;
@@ -183,16 +210,9 @@ class _SparkPainter extends CustomPainter {
       canvas.save();
       canvas.translate(pos.dx, pos.dy);
       canvas.rotate(p.spin + dt * 4);
-      canvas.drawCircle(Offset.zero, r * 1.2, halo..color = col.withValues(alpha: a * .22));
-      canvas.drawPath(
-        Path()
-          ..moveTo(0, -r)
-          ..quadraticBezierTo(0, 0, r, 0)
-          ..quadraticBezierTo(0, 0, 0, r)
-          ..quadraticBezierTo(0, 0, -r, 0)
-          ..quadraticBezierTo(0, 0, 0, -r),
-        fill..color = col.withValues(alpha: a),
-      );
+      canvas.drawCircle(Offset.zero, r * 1.2, halo..color = col.withValues(alpha: a * .16));
+      canvas.scale(r);
+      canvas.drawPath(_star, fill..color = col.withValues(alpha: a));
       canvas.restore();
     }
   }
@@ -273,7 +293,6 @@ class _IntroState extends State<_Intro> with SingleTickerProviderStateMixin {
         final bump = math.sin(((t - .16) / .1).clamp(0.0, 1.0) * math.pi);
         final out = ((t - .70) / .1).clamp(0.0, 1.0);
         final tileScale = math.max(0.0, tileIn * (1 + .12 * bump) * (1 - Curves.easeInBack.transform(out)));
-        final pulse = .5 + .5 * math.sin(t * 40);
 
         // The mascot: grows out of the tile, wobbles on the way up, squashes as it lands.
         final u = ((t - _fly0) / (_fly1 - _fly0)).clamp(0.0, 1.0);
@@ -285,7 +304,9 @@ class _IntroState extends State<_Intro> with SingleTickerProviderStateMixin {
         return Stack(
           fit: StackFit.expand,
           children: [
-            Positioned.fill(child: CustomPaint(painter: _RibbonPainter(scene, front: false))),
+            Positioned.fill(
+              child: RepaintBoundary(child: CustomPaint(painter: _RibbonPainter(scene, front: false))),
+            ),
             if (tileScale > 0)
               Positioned(
                 left: tc.dx - 30,
@@ -302,9 +323,7 @@ class _IntroState extends State<_Intro> with SingleTickerProviderStateMixin {
                         end: Alignment.bottomRight,
                         colors: [Color(0xFF8FB2FF), T.accent, Color(0xFF3D5BD9)],
                       ),
-                      boxShadow: [
-                        BoxShadow(color: T.accent.withValues(alpha: .8), blurRadius: 26 + 14 * pulse, spreadRadius: 2),
-                      ],
+                      boxShadow: [BoxShadow(color: T.accent.withValues(alpha: .8), blurRadius: 32, spreadRadius: 2)],
                     ),
                     child: Stack(
                       alignment: Alignment.center,
@@ -333,19 +352,25 @@ class _IntroState extends State<_Intro> with SingleTickerProviderStateMixin {
                 height: land.height,
                 child: Transform.rotate(
                   angle: rot,
-                  child: Transform.scale(
-                    scale: geo.scale(t),
+                  child: RepaintBoundary(
                     child: Transform.scale(
-                      scaleX: 1 + .07 * sq,
-                      scaleY: 1 - .09 * sq,
-                      alignment: Alignment.bottomCenter,
-                      child: AssistantMascot(mood: Mood.idle, height: land.height),
+                      scale: geo.scale(t),
+                      child: Transform.scale(
+                        scaleX: 1 + .07 * sq,
+                        scaleY: 1 - .09 * sq,
+                        alignment: Alignment.bottomCenter,
+                        child: AssistantMascot(mood: Mood.idle, height: land.height),
+                      ),
                     ),
                   ),
                 ),
               ),
-            Positioned.fill(child: CustomPaint(painter: _RibbonPainter(scene, front: true))),
-            Positioned.fill(child: CustomPaint(painter: _SparkPainter(scene, _sparks))),
+            Positioned.fill(
+              child: RepaintBoundary(child: CustomPaint(painter: _RibbonPainter(scene, front: true))),
+            ),
+            Positioned.fill(
+              child: RepaintBoundary(child: CustomPaint(painter: _SparkPainter(scene, _sparks))),
+            ),
           ],
         );
       },
@@ -353,7 +378,7 @@ class _IntroState extends State<_Intro> with SingleTickerProviderStateMixin {
   );
 }
 
-/// The mascot's resting glow on Home, in the same language as the cold-open: one slow blue ribbon circling it (behind,
+/// The mascot's resting glow on Home, in the same language as the cold-open: one slow thin blue ribbon circling it (behind,
 /// then in front) and a few sparkles that twinkle and drift up. The ribbon has the look of the one around the rising
 /// mascot in the cold-open (same width and orbit; a shorter trail, so it reads as ribbons and not a ring), at a calmer pace. [phase] runs 0 to 1 and repeats every [loop].
 class MascotAura extends CustomPainter {
@@ -367,54 +392,27 @@ class MascotAura extends CustomPainter {
 
   static final _stars = () {
     final r = math.Random(5);
-    return [for (var i = 0; i < 11; i++) (r.nextDouble(), r.nextDouble(), r.nextDouble(), 4 + r.nextDouble() * 5)];
+    return [for (var i = 0; i < 4; i++) (r.nextDouble(), r.nextDouble(), r.nextDouble(), 4 + r.nextDouble() * 5)];
   }();
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = Offset(size.width / 2, size.height * .66), rx = size.width * .72, ry = rx * .30;
     Offset at(double th) => c + Offset(rx * math.cos(th), ry * math.sin(th));
-    final glow = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.butt
-      ..maskFilter = _blur;
-    final core = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.butt;
-    for (var k = 0; k < 2; k++) {
-      final head = math.pi * 2 * turns * phase + k * math.pi;
-      const n = 70;
-      Offset? prev;
-      double prevTh = 0;
-      for (var i = 0; i <= n; i++) {
-        final s = i / n,
-            th = head - s * 4.2,
-            p = at(th); // a trail of two-thirds of a turn so it never closes into a ring
-        if (prev != null && (math.sin((th + prevTh) / 2) > 0) == front) {
-          final a = math.pow(1 - s, 1.3).toDouble();
-          final col = Color.lerp(const Color(0xFFD6E4FF), T.accent, math.pow(s, .45).toDouble())!;
-          final w = 7 * (1 - s) * (s / .07).clamp(0.0, 1.0) + 1; // pointed head, tapering tail
-          canvas.drawLine(
-            prev,
-            p,
-            glow
-              ..color = T.accent.withValues(alpha: a * .5)
-              ..strokeWidth = w * 2.6,
-          );
-          canvas.drawLine(
-            prev,
-            p,
-            core
-              ..color = col.withValues(alpha: a)
-              ..strokeWidth = w,
-          );
-        }
-        prev = p;
-        prevTh = th;
-      }
+    const n = 32;
+    final head = math.pi * 2 * turns * phase;
+    final pts = <Offset>[], w = <double>[], col = <Color>[], alpha = <double>[], depth = <double>[];
+    for (var i = 0; i <= n; i++) {
+      final s = i / n, th = head - s * 4.2; // a trail of two-thirds of a turn so it never closes into a ring
+      pts.add(at(th));
+      depth.add(math.sin(th));
+      alpha.add(math.pow(1 - s, 1.3).toDouble());
+      col.add(Color.lerp(const Color(0xFFD6E4FF), T.accent, math.pow(s, .45).toDouble())!);
+      w.add(4.5 * (1 - s) * (s / .07).clamp(0.0, 1.0) + .8); // pointed head, tapering tail
     }
+    _trail(canvas, pts, w, col, alpha, [for (var i = 0; i < n; i++) ((depth[i] + depth[i + 1]) / 2 > 0) == front]);
     if (!front) return;
-    final fill = Paint(), halo = Paint()..maskFilter = _blur;
+    final fill = Paint(), halo = Paint();
     for (var i = 0; i < _stars.length; i++) {
       final (rx0, ry0, off, sz) = _stars[i];
       final k = (phase * 2 + off) % 1; // each star twinkles about twice per turn of the ribbon
@@ -428,16 +426,9 @@ class MascotAura extends CustomPainter {
       canvas.save();
       canvas.translate(p.dx, p.dy);
       canvas.rotate(k * 1.5);
-      canvas.drawCircle(Offset.zero, r * 1.2, halo..color = _sparkColours[i % 4].withValues(alpha: a * .4));
-      canvas.drawPath(
-        Path()
-          ..moveTo(0, -r)
-          ..quadraticBezierTo(0, 0, r, 0)
-          ..quadraticBezierTo(0, 0, 0, r)
-          ..quadraticBezierTo(0, 0, -r, 0)
-          ..quadraticBezierTo(0, 0, 0, -r),
-        fill..color = _sparkColours[i % 4].withValues(alpha: a),
-      );
+      canvas.drawCircle(Offset.zero, r * 1.2, halo..color = _sparkColours[i % 4].withValues(alpha: a * .22));
+      canvas.scale(r);
+      canvas.drawPath(_star, fill..color = _sparkColours[i % 4].withValues(alpha: a));
       canvas.restore();
     }
   }
