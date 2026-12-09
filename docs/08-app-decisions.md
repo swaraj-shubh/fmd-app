@@ -261,6 +261,7 @@ FMD AI thread: the mascot no longer sits beside the box; it is under the latest 
 
 FMD AI and the keyboard: the tab bar's Scaffold already shrinks a tab for the keyboard and reports a zero inset to it, so the page reads the keyboard from the view (`View.of(context).viewInsets`, refreshed in `didChangeMetrics`). That is what drops the dock-height spacer under the box (the "blank space above the keyboard") and shrinks the welcome while typing.
 
+Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntroDue` (lib/core/state.dart) is true at launch, Home clears it when it plays the intro, and it is set again whenever the session ends (sign-out, or the server ending it). Any other time Home is built (a rebuild, coming back to the tab, a refresh) the mascot is simply there, with no 10-second timer involved.
 ## Booking by clinic (demo only, `lib/features/booking/`)
 - A dentist can practise at several clinics, with different days and hours at each (e.g. Mon–Sat mornings at one, Mon–Fri evenings at another). Times now belong to a clinic. The demo backend builds this in `lib/core/api/demo/demo_venues.dart`; the backend has no such thing yet, so it stays demo-only (see `docs/07-roadmap.md`).
 - Demo API: `GET /providers/{id}/venues`; each day in the slots response has `venues[]` (clinic, area, distance, fee, tags, `slots[{time,state}]`) beside the flat `slots` list; `POST /me/appointments` and reschedule take `clinic_id` and store the clinic name and area on the appointment.
