@@ -6,6 +6,7 @@ part of 'demo_backend.dart';
 /// 1. What the backend serves goes to it as is (sign-in, account, Find, verification, notifications).
 /// 2. Booking, visits, bills and clinic files are real too, but the server words them differently: they are translated
 ///    here into the shapes the screens read (`docs/apis-phase2.md` …).
+///    Explore's posts, likes, comments, saves and follows are translated the same way in `union_explore.dart`.
 /// 3. What the backend has no API for yet ([onPhone]) is answered on the phone from data/, for the signed-in person.
 ///    Nobody else sees it. Never in a production build (`Config.full`). When the backend gets one, delete its line here.
 ///    The sample dentists behind those posts and jobs ([isSample]) aren't on the server either, so their profiles and
@@ -19,6 +20,8 @@ class UnionBackend implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) => real.close(force: force);
+
+  J? _topicLabels; // Explore's topics, read once
 
   static Set<String> _samples = const {};
   static bool isSample(String publicId) => _samples.contains(publicId);
@@ -36,9 +39,10 @@ class UnionBackend implements HttpClientAdapter {
     final seg = path.split('/').where((s) => s.isNotEmpty).toList();
     final m = o.method.toUpperCase();
     try {
-      if (onPhone(seg)) return await _phone(o, seg);
       final q = {for (final e in o.uri.queryParameters.entries) e.key: e.value};
       final b = demo._body(o);
+      if (await _explore(o, m, seg, q, b) case final r?) return r;
+      if (onPhone(seg)) return await _phone(o, seg);
       switch ((m, seg)) {
         case ('GET', ['providers', final id, ...]) when isSample(id):
         case ('POST', ['me', 'appointments']) when isSample('${b['public_id']}'):
@@ -133,12 +137,16 @@ class UnionBackend implements HttpClientAdapter {
   );
 
   /// Another request as the same person: [o] lends its base address, cookies and headers.
-  Future<ResponseBody> _send(RequestOptions o, String m, String path, {J? query, J? body}) {
-    final bytes = body == null ? null : utf8.encode(jsonEncode(body));
+  Future<ResponseBody> _send(RequestOptions o, String m, String path, {J? query, J? body, FormData? form}) async {
+    final bytes = form != null
+        ? await form.readAsBytes()
+        : body == null
+        ? null
+        : utf8.encode(jsonEncode(body));
     final headers = {...o.headers}
       ..removeWhere((k, _) => const ['content-type', 'content-length'].contains(k.toLowerCase()));
     if (bytes != null) {
-      headers['content-type'] = 'application/json';
+      headers['content-type'] = form == null ? 'application/json' : 'multipart/form-data; boundary=${form.boundary}';
       headers['content-length'] = '${bytes.length}';
     }
     final r = RequestOptions(
@@ -154,8 +162,8 @@ class UnionBackend implements HttpClientAdapter {
   }
 
   /// Its JSON; anything but success goes back to the app as the server said it (a 401 so the client can refresh).
-  Future<dynamic> _call(RequestOptions o, String m, String path, {J? query, J? body}) async {
-    final r = await _send(o, m, path, query: query, body: body);
+  Future<dynamic> _call(RequestOptions o, String m, String path, {J? query, J? body, FormData? form}) async {
+    final r = await _send(o, m, path, query: query, body: body, form: form);
     final text = await utf8.decodeStream(r.stream);
     final json = text.isEmpty ? null : jsonDecode(text);
     if (r.statusCode >= 300) throw _Answered(r.statusCode, json);

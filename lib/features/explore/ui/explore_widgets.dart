@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/config.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format.dart';
@@ -14,10 +16,12 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/explore_repository.dart';
 
-/// The demo's `asset:` and `data:` image URLs.
+/// A picture on the server, or the demo's `asset:` and `data:` URLs.
 ImageProvider exploreImage(String url) => url.startsWith('asset:')
     ? AssetImage(url.substring(6))
-    : MemoryImage(base64Decode(url.substring(url.indexOf(',') + 1)));
+    : url.startsWith('data:')
+    ? MemoryImage(base64Decode(url.substring(url.indexOf(',') + 1)))
+    : CachedNetworkImageProvider(Config.absolute(url));
 
 /// A creator's initials on a soft tile, as on the website.
 class Monogram extends StatelessWidget {
@@ -116,7 +120,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     if (book != null) context.push('/dentists/$book');
   }
 
-  void _like() => _toggle(() => ref.read(exploreRepoProvider).like(_id), () {
+  void _like() => _toggle(() => ref.read(exploreRepoProvider).like(_id, _liked), () {
     _liked = !_liked;
     _likes += _liked ? 1 : -1;
   });
@@ -197,7 +201,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                   },
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'follow', child: Text(_creator['following'] == true ? 'Unfollow' : 'Follow')),
-                    if (_creator['book'] != null) const PopupMenuItem(value: 'message', child: Text('Message')),
+                    if (_creator['book'] != null && _creator['chat'] != false)
+                      const PopupMenuItem(value: 'message', child: Text('Message')),
                   ],
                 ),
               ],
@@ -316,7 +321,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                 const Spacer(),
                 IconButton(
                   tooltip: _kept ? 'Remove from kept' : 'Keep',
-                  onPressed: () => _toggle(() => ref.read(exploreRepoProvider).keep(_id), () => _kept = !_kept),
+                  onPressed: () => _toggle(() => ref.read(exploreRepoProvider).keep(_id, _kept), () => _kept = !_kept),
                   icon: Pop(
                     on: _kept,
                     child: FmdIcon(_kept ? 'keep' : 'tooth', size: 23, color: _kept ? T.accent : T.fg),

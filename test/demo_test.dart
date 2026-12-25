@@ -638,7 +638,7 @@ void main() {
       says('Complete your verification first: only verified dentists can post on FMD.'),
     );
     final repo = patient.read(exploreRepoProvider);
-    await repo.like('post1');
+    await repo.like('post1', true);
     await repo.comment('post1', 'Great result');
     await repo.follow('c-perio');
     final following = await patient.read(apiProvider).get<J>('/explore/feed', query: {'tab': 'following'});
@@ -861,7 +861,7 @@ void main() {
     expect(orthoPosts.every((p) => (p['creator'] as J)['book'] == 'FMD-D-14747285'), isTrue);
 
     expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), isEmpty);
-    await repo.keep(orthoPosts.first['id'] as String);
+    await repo.keep(orthoPosts.first['id'] as String, true);
     expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), hasLength(1));
     expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'mine'}))['posts']), isEmpty);
 

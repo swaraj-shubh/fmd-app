@@ -22,10 +22,13 @@ class AppNotification {
   final bool read;
 }
 
-/// The website's links as this app's pages: records, prescriptions and tests are under Records, a bill is on its visit.
+/// The website's links as this app's pages: records, prescriptions and tests are under Records, a bill is on its visit,
+/// comments on a post are in Explore, FMD's answer about your own post is on your profile.
 String? appLink(String? link) => switch (link?.split('/').elementAtOrNull(1)) {
   'records' || 'rx' => '/records',
   'bill' => '/appointments',
+  'p' => '/explore',
+  'studio' => '/account',
   _ => link,
 };
 

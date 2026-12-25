@@ -132,7 +132,8 @@ the backend has no such feature yet. Sample data never shows in a production bui
 - [x] Cancel a paid visit 14 hours ahead: half comes back, with a notification ([117](screenshots/117-cancel-half-refund.jpg), [118](screenshots/118-visit-refunded.jpg)) · real, test mode · `POST /me/appointments/{id}/cancel`
 - [x] Notifications ([104](screenshots/104-notifications.jpg)) · real; their on/off settings are sample
 - [x] Records ([101](screenshots/101-records.jpg)) · clinic files real, own uploads and sharing sample
-- [x] Explore ([82](screenshots/82-explore-union.jpg), [107](screenshots/107-explore-dentist.jpg)) and booking a dentist from it, tagged Demo ([96](screenshots/96-explore-sample-dentist.jpg)) · sample
+- [x] Explore ([82](screenshots/82-explore-union.jpg), [107](screenshots/107-explore-dentist.jpg)) and booking a dentist from it, tagged Demo ([96](screenshots/96-explore-sample-dentist.jpg)) · sample (before Explore was connected)
+- [ ] Explore on the real feed, on the phone: read, like, keep, follow, comment, post · real · `/public/feed`, `/content/*`. Checked by `test/live/explore_test.dart` against the running server
 - [x] FMD AI ([82](screenshots/82-fmd-ai-union.jpg)), Jobs ([108](screenshots/108-jobs-dentist.jpg)), Edge ([102](screenshots/102-edge.jpg)), Chats ([103](screenshots/103-chats.jpg)): they open · sample
 - [x] Me with posts, saved and cover ([99](screenshots/99-me-patient.jpg), [109](screenshots/109-me-dentist.jpg)) · account real, the rest sample
 - [ ] Visit request to a dentist with no clinic (`POST /providers/{id}/visit-requests`): checked by an automatic test and against the server, not on the phone
@@ -175,7 +176,7 @@ anywhere skips it. That is by design.
 - [ ] The hosted staging server
 - [ ] iPhone
 
-**The backend has no API for these, so they are sample data on the phone:** Explore, Jobs, FMD AI, Edge, membership, chats, following,
+**The backend has no API for these, so they are sample data on the phone:** Explore's Moments and Clips, Jobs, FMD AI, Edge, membership, chats,
 saved dentists, cover photo, own record uploads and sharing, and notification settings. SaveIN EMI and membership payment have no backend either.
 
 **Payments were tested in test mode only.** No real money moved, and Razorpay itself was not contacted: that needs FMD's partner keys and
@@ -184,8 +185,9 @@ Razorpay's own checkout in the app.
 ## Automatic tests
 
 - `flutter analyze`: no issues. `dart format`: no changes.
-- Demo mode: 116 passed, 2 skipped (they only run in a production build, where they pass).
+- Demo mode: 120 passed, 2 skipped (they only run in a production build, where they pass).
 - `test/live/full_app_test.dart` books, moves, edits and cancels a visit, then pays for another and gets the refund, on the running backend: passed.
+- `test/live/explore_test.dart` reads, likes, keeps, follows, comments and posts on the running backend, then undoes it all: passed.
 - Backend (branch `feat/app-payments`): 429 passed, 4 skipped (they need a Typesense server).
 
 ## What the test left in the demo database
@@ -194,6 +196,8 @@ Razorpay's own checkout in the app.
 - **Priya:** a filled-in profile and one unsent verification draft. Her registration is back to the original.
 - **FMD Demo Dental Clinic:** a test payment account, and one consultation fee of ₹300 instead of ₹300 to ₹500 (a range can't be paid
   online).
+- **Explore:** 20 of the app's sample posts under the test dentists and the demo clinic, with 18 readers who comment (backend branch
+  `feat/content-seed`, `scripts/seed_content.py`; `--remove` takes them out). Six were left out because the feed's rules don't allow them.
 - **Kavya Demo** (+91 90000 00190): a new test dentist, waiting for review.
 - Passwords are back to the demo one. To start clean, reset the local database and run the seed script again.
 

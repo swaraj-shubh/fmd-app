@@ -342,8 +342,17 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
 
 - **Why:** people liked the demo, so the real-backend app shows the same screens instead of hiding what isn't connected.
 - **How:** `UnionBackend` (`lib/core/api/demo/union_backend.dart`), a Dio adapter, so no screen changed its data code. It sends what the backend serves straight through, translates booking, visits, bills and clinic files between the two shapes, and answers the rest on the phone from `data/` for the signed-in person.
-- **On the phone only (sample data):** Explore, Jobs, Scholar, companies, FMD AI, Edge, membership, chats, following, saved dentists, cover photo, record uploads and sharing, notification preferences. When the backend gets one, delete its line in `onPhone`.
-- **Sample dentists** (the authors in Explore) aren't on the server. Their profile and visits stay on the phone, tagged Demo; Edge offers only them, so a real dentist is never "booked" without hearing of it.
+- **On the phone only (sample data):** Explore's Moments and Clips, Jobs, Scholar, companies, FMD AI, Edge, membership, chats, saved dentists, cover photo, record uploads and sharing, notification preferences. When the backend gets one, delete its line in `onPhone`.
+- **Explore is on the server's feed** (`union_explore.dart`, 26 Dec 2026): posts, topics, likes, saves, comments (with replies), follows and
+  posting. While the server's feed is off (404) the phone's sample posts are shown instead. What changed on the screens:
+  - The white pill on a photo is the post's topic; the author's trailing #tags are shown once, on their own line.
+  - Discover lists the server's 15 topics. The server can't search words or names, so the app looks through the first 100 posts.
+  - Like and Keep send what they now are (`{on: true|false}`), not "flip it".
+  - New post: the tick now says no patient can be identified, which is what the server records. Wording FMD must check first goes to
+    review: the app says so, and the post waits on your profile as "Waiting for FMD review".
+  - Message is hidden for real dentists: chats have no backend, so they would never get it.
+  - Students can't post on the server (only dentists and clinics).
+- **Sample dentists** (the authors in Moments, Clips and Jobs) aren't on the server. Their profile and visits stay on the phone, tagged Demo; Edge offers only them, so a real dentist is never "booked" without hearing of it.
 - **Production hides sample data** (`Config.full` is false there). Booking and visits are real now but hidden with it: decide which to switch on for the first release.
 - **Changing a visit** needs the server's `PATCH /me/appointments/{id}` (backend branch `feat/app-payments`). Without it the app asks for the new time and then cancels the old visit, and Edit note stays off.
 - **A dentist with no listed clinic** has no times to pick: Book shows a visit request form (`POST /providers/{id}/visit-requests`).

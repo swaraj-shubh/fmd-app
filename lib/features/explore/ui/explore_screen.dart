@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/config.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format.dart';
@@ -157,7 +158,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ),
             if (posts.isNotEmpty)
               Text(
-                'Posts are by verified dentists, clinics and students. Nothing is sponsored. Not medical advice.',
+                'Posts are by verified dentists${Config.demo ? ', clinics and students' : ' and clinics'}. Nothing is sponsored. Not medical advice.',
                 style: T.small,
               ),
           ];
@@ -277,12 +278,14 @@ class _ComposerState extends ConsumerState<_Composer> {
 
   Future<void> _publish() async {
     if (_caption.text.trim().isEmpty) return setState(() => _error = 'Write a caption');
-    if (!_consent) return setState(() => _error = 'Confirm that you may share this photo.');
+    if (!_consent) return setState(() => _error = 'Confirm that no patient can be identified.');
     try {
-      await ref
+      final live = await ref
           .read(exploreRepoProvider)
           .publish(caption: _caption.text.trim(), path: widget.path, filename: widget.name);
-      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      toast(context, live ? 'Your post is live.' : 'Sent to FMD for review. It shows in Explore once approved.');
+      Navigator.pop(context);
     } catch (e) {
       if (mounted) setState(() => _error = ApiError.from(e).message);
     }
@@ -304,14 +307,11 @@ class _ComposerState extends ConsumerState<_Composer> {
             maxLines: 4,
             hint: 'Use #tags so people can find it',
           ),
-          Text(
-            'No prices, offers or promises of results. Nothing that identifies a patient without their consent.',
-            style: T.small,
-          ),
+          Text('No prices, offers, contact details, before-and-after photos or patient reviews.', style: T.small),
           CheckRow(
             value: _consent,
             onChanged: (v) => setState(() => _consent = v),
-            label: const Text('I may share this photo, and anyone shown has agreed'),
+            label: const Text('I may share this photo, and no patient can be identified in this post'),
           ),
           const Gap(8),
           ErrorBox(_error),
