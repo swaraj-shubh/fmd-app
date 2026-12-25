@@ -16,6 +16,8 @@ Read in this order:
 | [07-roadmap.md](07-roadmap.md) | What comes after Phase 1, what the backend lacks, and what not to build |
 | [08-app-decisions.md](08-app-decisions.md) | Decisions made while building, and where the docs and the backend differ |
 | [apis.md](apis.md) | Every backend endpoint (89) and whether the app uses it (63) |
+| [09-backend-reference.md](09-backend-reference.md) | The older backend (`main`, 89 routes), route by route |
+| [10-backend-staging-reference.md](10-backend-staging-reference.md) | **The current backend (`staging`, 348 routes)**: every route, shapes, rules, and what the app must change (section 27) |
 | `reference/` | `rules.js` (every rule ported from the backend, tested), `api-samples.json` and `api-recorded-session.json` (real API responses) |
 
 ## The one-line version

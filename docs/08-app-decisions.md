@@ -30,7 +30,7 @@ Written while building Phase 1 (29 Nov 2026). When the docs and the backend code
 | Docs say | Backend does | App does |
 |---|---|---|
 | 03 B2: 429 "Too many searches from your connection. Wait a minute and try again." | `providers.py _limit`: "Too many searches. Wait a minute and try again." | Shows the server's message. |
-| 04 / rules.js: identity requirement label "Identity (our team will confirm it by hand)" | That label only with `KYC_PROVIDER=manual` (production). The local default is `log`, which says "Identity and selfie check" and passes at once. | `tool/run_local_backend.sh` sets `manual`. The identity step also handles automatic providers. |
+| 03 B10: identity by hand has "Nothing to do here" | With `KYC_PROVIDER=manual` (production) a photo ID is required: label "A photo ID (our team checks it by hand)", upload `kind=id_card` with `id_type`. The local default is `log`, which passes at once. | Asks which ID it is, then uploads it (as the web's `PhotoId`). `tool/run_local_backend.sh` sets `manual`. The step also handles automatic providers. |
 | 02: refresh failure is "401 + cleared cookies" | The message is "Your session has ended. Log in again." | Log in shows that message after a session the server ended. |
 | 02: `login` is "phone or email" | `auth_service._find` normalises the phone itself; the web sends the field as typed. | Sends it as typed, like the web. |
 | 04: "Password needs …" | The server's own message is "Password must include …". | The client check runs first, so users see "Password needs …". |
@@ -319,3 +319,17 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
   backend that sends pushes, which does not exist yet (see `docs/apis-phase5.md`).
 - Build: the plugin needs `compileSdk` 37 and core library desugaring (`android/app/build.gradle.kts`). The icons are looked up
   by name, so `res/raw/keep.xml` stops the release resource shrinker from removing them (without it: `invalid_icon`, no alert).
+
+## Auth synced to the new backend
+
+- **Phones are international.** The server stores E.164 and accepts valid numbers from 50 countries, so the app uses `phone_numbers_parser` (`lib/core/rules/rules.dart`) with a country picker on `PhoneField` (India first, then A–Z). A number typed without `+` is read in the picked country (India by default, as the server does). Login and forgot-password take `+<country code>…` for numbers outside India.
+- **Validity follows the server** (`is_valid_number` + supported country), not "10 digits". Messages match the web app.
+- **Changing the password ends this session too.** `POST /me/password` revokes every session including the current one, so the app clears the cookies and returns to Log in with "Password changed. Log in with your new password." (`Session.endedByServer`).
+- **Origin.** Non-GET calls need an allowed `Origin`; a native app sends none, so staging/production writes return 403 until the backend exempts the app. `FMD_ORIGIN` (build define, unset by default) sends one for test builds. A local backend (`APP_ENV=local`) needs nothing.
+
+## Synced to the backend's `staging` branch (25 Dec 2026)
+
+- **Photo ID.** One government ID, chosen from the server's five types. Aadhaar only with the number masked. The texts that promised a "quick selfie check" now say photo ID, because the server doesn't ask for a selfie. `test/fixtures/api-recorded-session.json` is from before this rule, so `test/rules_test.dart` checks identity separately and `test/live` checks it against a running server.
+- **Account waiting to be deleted.** The server answers 423 to everything but signing out and keeping the account, so the router sends every page to `/account/keep` while `deletion_scheduled_for` is set. Asking for deletion in the app isn't built yet.
+- **Clinic tab.** Real mode lists the dentist's `clinics[]` and reads each from `/public/clinics/{id}`; a day can have two sessions. Demo mode keeps its own venues.
+- **"You're offline"** shows only for connection failures. An answer the app can't read says "Something went wrong on our side".
