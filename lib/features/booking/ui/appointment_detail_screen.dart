@@ -58,7 +58,12 @@ class AppointmentDetailScreen extends ConsumerWidget {
     await _run(context, () async {
       final r = await ref.read(bookingRepoProvider).cancel(a.id);
       if (context.mounted) {
-        toast(context, r.payment?.refund != null ? 'Cancelled. ${rupees(r.payment!.refund!.amount)} refund started.' : 'Appointment cancelled');
+        toast(
+          context,
+          r.payment?.refund != null
+              ? 'Cancelled. ${rupees(r.payment!.refund!.amount)} refund started.'
+              : 'Appointment cancelled',
+        );
       }
     });
   }
@@ -87,7 +92,14 @@ class AppointmentDetailScreen extends ConsumerWidget {
                 onChanged: (x) => reason.value = x ?? v,
               ),
             ),
-            Field(label: 'Note for the dentist', controller: c, maxLines: 3, maxLength: 300, optional: true, hint: 'Symptoms, anything to know'),
+            Field(
+              label: 'Note for the dentist',
+              controller: c,
+              maxLines: 3,
+              maxLength: 300,
+              optional: true,
+              hint: 'Symptoms, anything to know',
+            ),
             Btn('Save', onPressed: () => Navigator.pop(ctx, true)),
           ],
         ),
@@ -102,7 +114,10 @@ class AppointmentDetailScreen extends ConsumerWidget {
     final r = ref.watch(appointmentProvider(id));
     return r.when(
       loading: () => const PushedPage(title: 'Appointment', children: [SkeletonList(count: 3, height: 120)]),
-      error: (e, _) => PushedPage(title: 'Appointment', children: [ErrorView(e, onRetry: () => ref.invalidate(appointmentProvider(id)))]),
+      error: (e, _) => PushedPage(
+        title: 'Appointment',
+        children: [ErrorView(e, onRetry: () => ref.invalidate(appointmentProvider(id)))],
+      ),
       data: (a) => _body(context, ref, a),
     );
   }
@@ -113,7 +128,11 @@ class AppointmentDetailScreen extends ConsumerWidget {
     final address = [a.clinicName, a.clinicAddress ?? a.clinicArea].where((e) => e != null && e.isNotEmpty).join(', ');
     final until = a.startsAt.difference(DateTime.now());
     final soon = a.open && !until.isNegative
-        ? (until.inDays >= 1 ? 'In ${until.inDays} day${until.inDays == 1 ? '' : 's'}' : until.inHours >= 1 ? 'In ${until.inHours} hours' : 'In ${until.inMinutes} minutes')
+        ? (until.inDays >= 1
+              ? 'In ${until.inDays} day${until.inDays == 1 ? '' : 's'}'
+              : until.inHours >= 1
+              ? 'In ${until.inHours} hours'
+              : 'In ${until.inMinutes} minutes')
         : null;
     return PushedPage(
       title: 'Appointment',
@@ -123,16 +142,23 @@ class AppointmentDetailScreen extends ConsumerWidget {
         const Gap(12),
         Row(
           children: [
-            _Quick('copy', 'Copy address', a.clinicName == null ? null : () async {
-              await Clipboard.setData(ClipboardData(text: address));
-              if (context.mounted) toast(context, 'Address copied');
-            }),
+            _Quick(
+              'copy',
+              'Copy address',
+              a.clinicName == null
+                  ? null
+                  : () async {
+                      await Clipboard.setData(ClipboardData(text: address));
+                      if (context.mounted) toast(context, 'Address copied');
+                    },
+            ),
             _Quick('share', 'Share', () async {
               // the phone's own share sheet: WhatsApp, Messages, Mail, anything installed
               await SharePlus.instance.share(
                 ShareParams(
                   subject: 'My dentist appointment ${a.bookingRef}',
-                  text: 'My dentist appointment on FMD\n$dr · ${visitTypes[a.reason]?.$1 ?? a.reason}\n${fmtDay(a.date)}, ${fmtTime(a.time)}\n$address\nRef ${a.bookingRef}',
+                  text:
+                      'My dentist appointment on FMD\n$dr · ${visitTypes[a.reason]?.$1 ?? a.reason}\n${fmtDay(a.date)}, ${fmtTime(a.time)}\n$address\nRef ${a.bookingRef}',
                 ),
               );
             }),
@@ -160,17 +186,26 @@ class AppointmentDetailScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(a.clinicName!, style: T.cardTitle),
-                if (a.clinicAddress != null || a.clinicArea != null) Text(a.clinicAddress ?? a.clinicArea!, style: T.bodyMuted),
+                if (a.clinicAddress != null || a.clinicArea != null)
+                  Text(a.clinicAddress ?? a.clinicArea!, style: T.bodyMuted),
                 const Gap(10),
-                Btn.small('Copy address', icon: 'copy', kind: BtnKind.secondary, onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: address));
-                  if (context.mounted) toast(context, 'Address copied');
-                }),
+                Btn.small(
+                  'Copy address',
+                  icon: 'copy',
+                  kind: BtnKind.secondary,
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: address));
+                    if (context.mounted) toast(context, 'Address copied');
+                  },
+                ),
               ],
             ),
           ),
         ],
-        SectionTitle('Visit details', trailing: a.open ? LinkText('Edit', onTap: () => _editNote(context, ref, a)) : null),
+        SectionTitle(
+          'Visit details',
+          trailing: a.open ? LinkText('Edit', onTap: () => _editNote(context, ref, a)) : null,
+        ),
         CardBox(
           child: Column(
             children: [
@@ -180,10 +215,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
             ],
           ),
         ),
-        if (pay != null && (a.fee > 0 || pay.paid)) ...[
-          const SectionTitle('Payment'),
-          _payCard(context, ref, a, pay),
-        ],
+        if (pay != null && (a.fee > 0 || pay.paid)) ...[const SectionTitle('Payment'), _payCard(context, ref, a, pay)],
         if (a.bill != null) ..._bill(context, ref, a, a.bill!),
         const SectionTitle('History'),
         CardBox(
@@ -202,7 +234,11 @@ class AppointmentDetailScreen extends ConsumerWidget {
                               width: 12,
                               height: 12,
                               margin: const EdgeInsets.only(top: 3),
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: i == 0 ? T.accent : T.surface2, border: Border.all(color: i == 0 ? T.accent : T.muted, width: 1.5)),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: i == 0 ? T.accent : T.surface2,
+                                border: Border.all(color: i == 0 ? T.accent : T.muted, width: 1.5),
+                              ),
                             ),
                             if (i < a.events.length - 1) Expanded(child: Container(width: 1.5, color: T.border)),
                           ],
@@ -282,27 +318,41 @@ class AppointmentDetailScreen extends ConsumerWidget {
             ),
             if (pay.refund != null) ...[
               const Gap(12),
-              Notice('${rupees(pay.refund!.amount)} refunded (${pay.refund!.percent}%). ${pay.refund!.eta}', color: T.info, icon: 'refresh'),
+              Notice(
+                '${rupees(pay.refund!.amount)} refunded (${pay.refund!.percent}%). ${pay.refund!.eta}',
+                color: T.info,
+                icon: 'refresh',
+              ),
             ],
             const Gap(12),
-            Btn.small('View receipt', icon: 'file', kind: BtnKind.secondary, onPressed: () => context.push('/payments/${pay.orderId}')),
+            Btn.small(
+              'View receipt',
+              icon: 'file',
+              kind: BtnKind.secondary,
+              onPressed: () => context.push('/payments/${pay.orderId}'),
+            ),
           ],
         ),
       );
     }
     if (pay.canPay) {
       return _PayPromo(
-      title: pay.status == 'unpaid' ? 'Pay ${rupees(a.fee)} to confirm' : 'Skip the queue: pay ${rupees(a.fee)} now',
-      points: const ['Confirmed the moment you pay', 'Refund if you cancel in time', 'Receipt saved in the app'],
-      cta: 'Pay ${rupees(a.fee)} securely',
-      urgent: pay.status == 'unpaid',
-      onTap: () => _payNow(context, ref, 'consultation'),
-    );
+        title: pay.status == 'unpaid' ? 'Pay ${rupees(a.fee)} to confirm' : 'Skip the queue: pay ${rupees(a.fee)} now',
+        points: const ['Confirmed the moment you pay', 'Refund if you cancel in time', 'Receipt saved in the app'],
+        cta: 'Pay ${rupees(a.fee)} securely',
+        urgent: pay.status == 'unpaid',
+        onTap: () => _payNow(context, ref, 'consultation'),
+      );
     }
     return CardBox(
       child: Row(
         children: [
-          Expanded(child: Text(pay.status == 'pay_at_clinic' ? 'You will pay at the clinic.' : 'Nothing to pay.', style: T.bodyMuted)),
+          Expanded(
+            child: Text(
+              pay.status == 'pay_at_clinic' ? 'You will pay at the clinic.' : 'Nothing to pay.',
+              style: T.bodyMuted,
+            ),
+          ),
           if (a.fee > 0) Text(rupees(a.fee), style: T.cardTitle),
         ],
       ),
@@ -318,22 +368,49 @@ class AppointmentDetailScreen extends ConsumerWidget {
           for (final l in b.items)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(children: [Expanded(child: Text(l.label, style: T.bodyMuted)), Text(rupees(l.amount), style: T.body)]),
+              child: Row(
+                children: [
+                  Expanded(child: Text(l.label, style: T.bodyMuted)),
+                  Text(rupees(l.amount), style: T.body),
+                ],
+              ),
             ),
           if (b.credit > 0)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(children: [const Expanded(child: Text('Consultation fee already paid', style: TextStyle(color: T.ok))), Text('−${rupees(b.credit)}', style: const TextStyle(color: T.ok))]),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('Consultation fee already paid', style: TextStyle(color: T.ok)),
+                  ),
+                  Text('−${rupees(b.credit)}', style: const TextStyle(color: T.ok)),
+                ],
+              ),
             ),
           const Divider(height: 20, color: T.border),
-          Row(children: [Expanded(child: Text(b.paid ? 'Total' : 'To pay', style: const TextStyle(color: T.fg, fontWeight: FontWeight.w700))), Text(rupees(b.total), style: T.title.copyWith(fontSize: 22))]),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  b.paid ? 'Total' : 'To pay',
+                  style: const TextStyle(color: T.fg, fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(rupees(b.total), style: T.title.copyWith(fontSize: 22)),
+            ],
+          ),
           const Gap(6),
           Text(b.note, style: T.small),
           if (b.paid) ...[
             const Gap(12),
             Pill('Paid${b.method == null ? '' : ' · ${b.method}'}', color: T.ok, icon: 'check'),
             const Gap(10),
-            Btn.small('View receipt', icon: 'file', kind: BtnKind.secondary, onPressed: () => context.push('/payments/${b.orderId}')),
+            Btn.small(
+              'View receipt',
+              icon: 'file',
+              kind: BtnKind.secondary,
+              onPressed: () => context.push('/payments/${b.orderId}'),
+            ),
           ],
         ],
       ),
@@ -342,8 +419,14 @@ class AppointmentDetailScreen extends ConsumerWidget {
       Padding(
         padding: const EdgeInsets.only(top: 10),
         child: _PayPromo(
-          title: b.total >= 3000 ? 'Pay in full or from ${rupees((b.total / 12).ceil())} a month' : 'Pay ${rupees(b.total)} now',
-          points: [if (b.total >= 3000) 'No-cost EMI with SaveIN: 3 to 12 months, 0% interest', 'Receipt saved in the app', 'No cash to carry'],
+          title: b.total >= 3000
+              ? 'Pay in full or from ${rupees((b.total / 12).ceil())} a month'
+              : 'Pay ${rupees(b.total)} now',
+          points: [
+            if (b.total >= 3000) 'No-cost EMI with SaveIN: 3 to 12 months, 0% interest',
+            'Receipt saved in the app',
+            'No cash to carry',
+          ],
           cta: 'Pay ${rupees(b.total)}',
           urgent: false,
           onTap: () => _payNow(context, ref, 'treatment'),
@@ -355,9 +438,17 @@ class AppointmentDetailScreen extends ConsumerWidget {
     if (a.open) {
       return Row(
         children: [
-          Expanded(child: Btn('Reschedule', kind: BtnKind.secondary, onPressed: () => context.push('/book/${a.publicId}?appt=${a.id}'))),
+          Expanded(
+            child: Btn(
+              'Reschedule',
+              kind: BtnKind.secondary,
+              onPressed: () => context.push('/book/${a.publicId}?appt=${a.id}'),
+            ),
+          ),
           const SizedBox(width: 10),
-          Expanded(child: Btn('Cancel', kind: BtnKind.danger, onPressed: () => _cancel(context, ref, a))),
+          Expanded(
+            child: Btn('Cancel', kind: BtnKind.danger, onPressed: () => _cancel(context, ref, a)),
+          ),
         ],
       );
     }
@@ -405,9 +496,18 @@ class _ApptHero extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                 decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(99)),
-                child: Text(a.statusLabel, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                child: Text(
+                  a.statusLabel,
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                ),
               ),
-              if (soon != null) ...[const SizedBox(width: 10), Text(soon!, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600))],
+              if (soon != null) ...[
+                const SizedBox(width: 10),
+                Text(
+                  soon!,
+                  style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ],
               const Spacer(),
               Text(a.bookingRef, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
             ],
@@ -419,9 +519,18 @@ class _ApptHero extends StatelessWidget {
             children: [
               const FmdIcon('clock', size: 17, color: Colors.white),
               const SizedBox(width: 7),
-              Text(fmtTime(a.time), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+              Text(
+                fmtTime(a.time),
+                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(width: 10),
-              Flexible(child: Text('· ${visitTypes[a.reason]?.$1 ?? a.reason}', style: const TextStyle(color: Colors.white70, fontSize: 14), overflow: TextOverflow.ellipsis)),
+              Flexible(
+                child: Text(
+                  '· ${visitTypes[a.reason]?.$1 ?? a.reason}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 14),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           if (step >= 0) ...[
@@ -435,7 +544,11 @@ class _ApptHero extends StatelessWidget {
                         tween: Tween(end: i <= step ? 1 : 0),
                         duration: const Duration(milliseconds: 700),
                         curve: Curves.easeOutCubic,
-                        builder: (_, v, _) => Container(height: 2.5, margin: const EdgeInsets.only(bottom: 18), color: Color.lerp(Colors.white24, T.ok, v)),
+                        builder: (_, v, _) => Container(
+                          height: 2.5,
+                          margin: const EdgeInsets.only(bottom: 18),
+                          color: Color.lerp(Colors.white24, T.ok, v),
+                        ),
                       ),
                     ),
                   Column(
@@ -447,7 +560,14 @@ class _ApptHero extends StatelessWidget {
                         child: i <= step ? const Center(child: FmdIcon('check', size: 13, color: Colors.white)) : null,
                       ),
                       const SizedBox(height: 4),
-                      Text(l, style: TextStyle(color: i <= step ? Colors.white : Colors.white60, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                      Text(
+                        l,
+                        style: TextStyle(
+                          color: i <= step ? Colors.white : Colors.white60,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -476,11 +596,19 @@ class _Quick extends StatelessWidget {
             Container(
               width: 50,
               height: 50,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: T.surface, border: Border.all(color: T.border)),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: T.surface,
+                border: Border.all(color: T.border),
+              ),
               child: Center(child: FmdIcon(icon, size: 20, color: T.accent)),
             ),
             const SizedBox(height: 6),
-            Text(label, style: T.small.copyWith(fontSize: 11.5, color: T.fg), textAlign: TextAlign.center),
+            Text(
+              label,
+              style: T.small.copyWith(fontSize: 11.5, color: T.fg),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),
@@ -490,7 +618,13 @@ class _Quick extends StatelessWidget {
 
 /// The nudge to pay online: what you get, and one big button.
 class _PayPromo extends StatelessWidget {
-  const _PayPromo({required this.title, required this.points, required this.cta, required this.onTap, required this.urgent});
+  const _PayPromo({
+    required this.title,
+    required this.points,
+    required this.cta,
+    required this.onTap,
+    required this.urgent,
+  });
   final String title, cta;
   final List<String> points;
   final bool urgent;
@@ -502,19 +636,33 @@ class _PayPromo extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(T.radius),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: .2), c.withValues(alpha: .05)]),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [c.withValues(alpha: .2), c.withValues(alpha: .05)],
+        ),
         border: Border.all(color: c.withValues(alpha: .5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (urgent) const Padding(padding: EdgeInsets.only(bottom: 8), child: Pill('Waiting for your payment', color: T.warning, icon: 'clock')),
+          if (urgent)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Pill('Waiting for your payment', color: T.warning, icon: 'clock'),
+            ),
           Text(title, style: T.h3.copyWith(fontSize: 17)),
           const Gap(10),
           for (final p in points)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(children: [const FmdIcon('check', size: 15, color: T.ok), const SizedBox(width: 9), Expanded(child: Text(p, style: T.bodyMuted))]),
+              child: Row(
+                children: [
+                  const FmdIcon('check', size: 15, color: T.ok),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(p, style: T.bodyMuted)),
+                ],
+              ),
             ),
           const Gap(14),
           Btn(cta, icon: 'lock', onPressed: onTap),

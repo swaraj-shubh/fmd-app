@@ -58,16 +58,37 @@ class PaymentsScreen extends ConsumerWidget {
                                 width: 42,
                                 height: 42,
                                 margin: const EdgeInsets.only(right: 12),
-                                decoration: BoxDecoration(shape: BoxShape.circle, color: statusOf(p.status).$2.withValues(alpha: .14)),
-                                child: Center(child: FmdIcon(p.kind == 'membership' ? 'shield' : p.kind == 'treatment' ? 'tooth' : 'cal', size: 19, color: statusOf(p.status).$2)),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: statusOf(p.status).$2.withValues(alpha: .14),
+                                ),
+                                child: Center(
+                                  child: FmdIcon(
+                                    p.kind == 'membership'
+                                        ? 'shield'
+                                        : p.kind == 'treatment'
+                                        ? 'tooth'
+                                        : 'cal',
+                                    size: 19,
+                                    color: statusOf(p.status).$2,
+                                  ),
+                                ),
                               ),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(p.description, style: T.cardTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    Text(
+                                      p.description,
+                                      style: T.cardTitle,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                     const Gap(3),
-                                    Text('${_when(p.paidAt)}${p.methodLabel == null ? '' : ' · ${p.methodLabel}'}', style: T.small),
+                                    Text(
+                                      '${_when(p.paidAt)}${p.methodLabel == null ? '' : ' · ${p.methodLabel}'}',
+                                      style: T.small,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -129,7 +150,12 @@ class ReceiptScreen extends ConsumerWidget {
                       const Divider(height: 20, color: T.border),
                       Row(
                         children: [
-                          const Expanded(child: Text('Total', style: TextStyle(color: T.fg, fontWeight: FontWeight.w700))),
+                          const Expanded(
+                            child: Text(
+                              'Total',
+                              style: TextStyle(color: T.fg, fontWeight: FontWeight.w700),
+                            ),
+                          ),
                           Text(rupees(o.amount), style: T.cardTitle),
                         ],
                       ),
@@ -179,7 +205,12 @@ class ReceiptScreen extends ConsumerWidget {
                             child: Row(
                               children: [
                                 SizedBox(width: 26, child: Text('${i.no}', style: T.small)),
-                                Expanded(child: Text(DateFormat('d MMM yyyy').format(DateTime.parse(i.due)), style: T.bodyMuted)),
+                                Expanded(
+                                  child: Text(
+                                    DateFormat('d MMM yyyy').format(DateTime.parse(i.due)),
+                                    style: T.bodyMuted,
+                                  ),
+                                ),
                                 Text(rupees(i.amount), style: T.body),
                               ],
                             ),
@@ -187,17 +218,25 @@ class ReceiptScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const Notice('Instalments are charged to your card by SaveIN on the due dates. No interest, no processing fee.', icon: 'info'),
+                  const Notice(
+                    'Instalments are charged to your card by SaveIN on the due dates. No interest, no processing fee.',
+                    icon: 'info',
+                  ),
                 ],
                 const Gap(14),
-                Btn.secondary('Copy payment details', icon: 'copy', onPressed: () async {
-                  await Clipboard.setData(
-                    ClipboardData(
-                      text: 'FMD receipt ${o.receiptNo ?? ''}\n${o.description}\n${rupees(o.amount)} via ${o.methodLabel}\nPayment ${o.paymentId}\nOrder ${o.orderId}',
-                    ),
-                  );
-                  if (context.mounted) toast(context, 'Receipt copied');
-                }),
+                Btn.secondary(
+                  'Copy payment details',
+                  icon: 'copy',
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      ClipboardData(
+                        text:
+                            'FMD receipt ${o.receiptNo ?? ''}\n${o.description}\n${rupees(o.amount)} via ${o.methodLabel}\nPayment ${o.paymentId}\nOrder ${o.orderId}',
+                      ),
+                    );
+                    if (context.mounted) toast(context, 'Receipt copied');
+                  },
+                ),
               ],
             );
           },
@@ -231,12 +270,24 @@ class _Ticket extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                 decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(99)),
-                child: Text(label.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .5)),
+                child: Text(
+                  label.toUpperCase(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .5,
+                  ),
+                ),
               ),
             ],
           ),
           const Gap(8),
-          CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 38, color: Colors.white)),
+          CountUp(
+            o.amount,
+            format: rupees,
+            style: T.title.copyWith(fontSize: 38, color: Colors.white),
+          ),
           const Gap(2),
           Text(o.description, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
         ],
@@ -269,7 +320,11 @@ class _Summary extends StatelessWidget {
         children: [
           Text('YOU HAVE PAID', style: T.eyebrow.copyWith(color: Colors.white70)),
           const Gap(4),
-          CountUp(paid - back, format: rupees, style: T.title.copyWith(fontSize: 38, color: Colors.white)),
+          CountUp(
+            paid - back,
+            format: rupees,
+            style: T.title.copyWith(fontSize: 38, color: Colors.white),
+          ),
           const Gap(4),
           Padding(
             padding: const EdgeInsets.only(right: 90),

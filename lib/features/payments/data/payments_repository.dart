@@ -22,7 +22,10 @@ class Refund {
 }
 
 class EmiInstalment {
-  EmiInstalment.fromJson(J j) : no = (j['no'] as num).toInt(), due = j['due'] as String, amount = (j['amount'] as num).toInt();
+  EmiInstalment.fromJson(J j)
+    : no = (j['no'] as num).toInt(),
+      due = j['due'] as String,
+      amount = (j['amount'] as num).toInt();
   final int no, amount;
   final String due;
 }
@@ -42,7 +45,10 @@ class EmiLoan {
 }
 
 class EmiPlan {
-  EmiPlan.fromJson(J j) : months = (j['months'] as num).toInt(), perMonth = (j['per_month'] as num).toInt(), total = (j['total'] as num).toInt();
+  EmiPlan.fromJson(J j)
+    : months = (j['months'] as num).toInt(),
+      perMonth = (j['per_month'] as num).toInt(),
+      total = (j['total'] as num).toInt();
   final int months, perMonth, total;
 }
 

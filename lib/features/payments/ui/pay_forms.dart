@@ -25,8 +25,12 @@ class _CardNumberFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue v) {
     final d = v.text.replaceAll(RegExp(r'\D'), '');
-    final t = [for (var i = 0; i < d.length && i < 19; i += 4) d.substring(i, i + 4 > d.length ? d.length : i + 4)].join(' ');
-    return TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+    final t = [for (var i = 0; i < d.length && i < 19; i += 4) d.substring(i, i + 4 > d.length ? d.length : i + 4)]
+        .join(' ');
+    return TextEditingValue(
+      text: t,
+      selection: TextSelection.collapsed(offset: t.length),
+    );
   }
 }
 
@@ -36,8 +40,13 @@ class _ExpiryFormatter extends TextInputFormatter {
   TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue v) {
     var d = v.text.replaceAll(RegExp(r'\D'), '');
     if (d.length > 4) d = d.substring(0, 4);
-    final t = d.length > 2 ? '${d.substring(0, 2)}/${d.substring(2)}' : (d.length == 2 && old.text.length < v.text.length ? '$d/' : d);
-    return TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+    final t = d.length > 2
+        ? '${d.substring(0, 2)}/${d.substring(2)}'
+        : (d.length == 2 && old.text.length < v.text.length ? '$d/' : d);
+    return TextEditingValue(
+      text: t,
+      selection: TextSelection.collapsed(offset: t.length),
+    );
   }
 }
 
@@ -118,9 +127,7 @@ class _CardFieldsState extends State<CardFields> {
   void _changed() {
     final n = _number.text.replaceAll(' ', '');
     final ok = n.length >= 13 && _expiry.text.length == 5 && _cvv.text.length >= 3 && _name.text.trim().length >= 2;
-    widget.onChanged(
-      ok ? {'number': n, 'expiry': _expiry.text, 'cvv': _cvv.text, 'name': _name.text.trim()} : null,
-    );
+    widget.onChanged(ok ? {'number': n, 'expiry': _expiry.text, 'cvv': _cvv.text, 'name': _name.text.trim()} : null);
   }
 
   @override
@@ -187,10 +194,8 @@ class CardForm extends StatelessWidget {
   final BodyChanged onBody;
   final String name;
   @override
-  Widget build(BuildContext context) => CardFields(
-    name: name,
-    onChanged: (c) => onBody(c == null ? null : {'method': 'card', ...c}),
-  );
+  Widget build(BuildContext context) =>
+      CardFields(name: name, onChanged: (c) => onBody(c == null ? null : {'method': 'card', ...c}));
 }
 
 class ChoiceChips extends StatelessWidget {
@@ -280,14 +285,21 @@ class _EmiFormState extends State<EmiForm> {
   bool _agree = false;
 
   void _changed() {
-    final ok = _months != null &&
+    final ok =
+        _months != null &&
         _card != null &&
         RegExp(r'^[A-Za-z]{5}[0-9]{4}[A-Za-z]$').hasMatch(_pan.text.trim()) &&
         _mobile.text.replaceAll(RegExp(r'\D'), '').length >= 10 &&
         _agree;
     widget.onBody(
       ok
-          ? {'method': 'emi', 'months': _months, 'pan': _pan.text.trim().toUpperCase(), 'mobile': _mobile.text.trim(), 'card': _card}
+          ? {
+              'method': 'emi',
+              'months': _months,
+              'pan': _pan.text.trim().toUpperCase(),
+              'mobile': _mobile.text.trim(),
+              'card': _card,
+            }
           : null,
     );
   }
@@ -340,7 +352,10 @@ class _EmiFormState extends State<EmiForm> {
                   decoration: BoxDecoration(
                     color: _months == p.months ? saveinGreen.withValues(alpha: .1) : T.surface2,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _months == p.months ? saveinGreen : T.border, width: _months == p.months ? 1.5 : 1),
+                    border: Border.all(
+                      color: _months == p.months ? saveinGreen : T.border,
+                      width: _months == p.months ? 1.5 : 1,
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -377,7 +392,10 @@ class _EmiFormState extends State<EmiForm> {
           keyboard: TextInputType.phone,
           onChanged: (_) => _changed(),
         ),
-        const Text('Credit card', style: TextStyle(color: T.fg, fontWeight: FontWeight.w600)),
+        const Text(
+          'Credit card',
+          style: TextStyle(color: T.fg, fontWeight: FontWeight.w600),
+        ),
         const Gap(8),
         CardFields(
           name: widget.name,

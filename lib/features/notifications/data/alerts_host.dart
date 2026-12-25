@@ -56,7 +56,9 @@ class _AlertsHostState extends ConsumerState<AlertsHost> {
         ..clear()
         ..addAll(list.map((n) => n.id));
       if (user != null) {
-        _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+        _plugin
+            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+            ?.requestNotificationsPermission();
       }
       return;
     }

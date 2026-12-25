@@ -16,7 +16,12 @@ import 'package:fmd_app/features/payments/data/payments_repository.dart';
 late DemoData data;
 
 Future<ProviderContainer> app(String mobile) async {
-  final b = DemoBackend(data, await DemoDb.open(data), latency: Duration.zero, asset: (p) async => File(p).readAsBytes());
+  final b = DemoBackend(
+    data,
+    await DemoDb.open(data),
+    latency: Duration.zero,
+    asset: (p) async => File(p).readAsBytes(),
+  );
   final api = ApiClient(baseUrl: 'https://demo.test/api/v1', jar: CookieJar(), userAgent: 'FMD/test', adapter: b);
   final c = ProviderContainer(overrides: [apiProvider.overrideWithValue(api)]);
   addTearDown(c.dispose);
@@ -35,14 +40,16 @@ Future<Appointment> bookOnline(ProviderContainer c) async {
   final days = await c.read(slotsProvider(id).future);
   final day = days.last;
   final v = day.venues.firstWhere((v) => v.slots.any((s) => s.bookable));
-  return c.read(bookingRepoProvider).book(
-    publicId: id,
-    date: day.date,
-    time: v.slots.firstWhere((s) => s.bookable).time,
-    reason: 'consultation',
-    clinicId: v.id,
-    payOnline: true,
-  );
+  return c
+      .read(bookingRepoProvider)
+      .book(
+        publicId: id,
+        date: day.date,
+        time: v.slots.firstWhere((s) => s.bookable).time,
+        reason: 'consultation',
+        clinicId: v.id,
+        payOnline: true,
+      );
 }
 
 /// The whole Razorpay-shaped journey: order, pay, OTP, then the server's signature check.
@@ -58,42 +65,45 @@ Future<PayOrder> payByCard(ProviderContainer c, String orderId) async {
 void main() {
   setUpAll(() async => data = await DemoData.load((p) => File(p).readAsString()));
 
-  test('pay a visit online: unpaid until the signature is verified, then confirmed; a forged signature is refused', () async {
-    final c = await app('9000000001');
-    final a = await bookOnline(c);
-    expect((a.status, a.payment!.status, a.payment!.canPay), ('requested', 'unpaid', true));
-    expect(a.fee, greaterThan(0));
+  test(
+    'pay a visit online: unpaid until the signature is verified, then confirmed; a forged signature is refused',
+    () async {
+      final c = await app('9000000001');
+      final a = await bookOnline(c);
+      expect((a.status, a.payment!.status, a.payment!.canPay), ('requested', 'unpaid', true));
+      expect(a.fee, greaterThan(0));
 
-    final repo = c.read(paymentsRepoProvider);
-    final o = await repo.createOrder('consultation', a.id);
-    expect(o.amount, a.fee, reason: 'the server decides the amount');
-    expect((await repo.createOrder('consultation', a.id)).orderId, o.orderId, reason: 'one open order per visit');
+      final repo = c.read(paymentsRepoProvider);
+      final o = await repo.createOrder('consultation', a.id);
+      expect(o.amount, a.fee, reason: 'the server decides the amount');
+      expect((await repo.createOrder('consultation', a.id)).orderId, o.orderId, reason: 'one open order per visit');
 
-    final s = await repo.pay(o.orderId, {'method': 'card', ...card});
-    final done = await repo.complete(s.attemptId!, otp: '123456');
-    // A made-up signature is not believed, and nothing is paid.
-    await expectLater(
-      c.read(apiProvider).post('/me/payments/verify', {
-        'razorpay_order_id': o.orderId,
-        'razorpay_payment_id': done.paymentId,
-        'razorpay_signature': 'forged',
-      }),
-      says('Payment verification failed: the signature does not match. You have not been charged.'),
-    );
-    expect((await c.read(appointmentProvider(a.id).future)).payment!.paid, isFalse);
+      final s = await repo.pay(o.orderId, {'method': 'card', ...card});
+      final done = await repo.complete(s.attemptId!, otp: '123456');
+      // A made-up signature is not believed, and nothing is paid.
+      await expectLater(
+        c.read(apiProvider).post('/me/payments/verify', {
+          'razorpay_order_id': o.orderId,
+          'razorpay_payment_id': done.paymentId,
+          'razorpay_signature': 'forged',
+        }),
+        says('Payment verification failed: the signature does not match. You have not been charged.'),
+      );
+      expect((await c.read(appointmentProvider(a.id).future)).payment!.paid, isFalse);
 
-    final paid = await repo.verify(done);
-    expect((paid.status, paid.method, paid.methodLabel), ('paid', 'card', 'Visa card •••• 1111'));
-    expect(paid.receiptNo, startsWith('FMD-RCT-'));
-    c.invalidate(appointmentProvider(a.id));
-    final after = await c.read(appointmentProvider(a.id).future);
-    expect((after.status, after.payment!.status, after.payment!.canPay), ('confirmed', 'paid', false));
-    expect(after.events.map((e) => e.kind), containsAll(['requested', 'paid', 'confirmed']));
-    // verifying twice (or the webhook arriving after) changes nothing; paying again is refused
-    expect((await repo.verify(done)).status, 'paid');
-    await expectLater(repo.createOrder('consultation', a.id), says('This appointment is already paid.'));
-    expect((await c.read(paymentsProvider.future)).single.status, 'paid');
-  });
+      final paid = await repo.verify(done);
+      expect((paid.status, paid.method, paid.methodLabel), ('paid', 'card', 'Visa card •••• 1111'));
+      expect(paid.receiptNo, startsWith('FMD-RCT-'));
+      c.invalidate(appointmentProvider(a.id));
+      final after = await c.read(appointmentProvider(a.id).future);
+      expect((after.status, after.payment!.status, after.payment!.canPay), ('confirmed', 'paid', false));
+      expect(after.events.map((e) => e.kind), containsAll(['requested', 'paid', 'confirmed']));
+      // verifying twice (or the webhook arriving after) changes nothing; paying again is refused
+      expect((await repo.verify(done)).status, 'paid');
+      await expectLater(repo.createOrder('consultation', a.id), says('This appointment is already paid.'));
+      expect((await c.read(paymentsProvider.future)).single.status, 'paid');
+    },
+  );
 
   test('failed payments leave the order open to retry: declined card, no funds, failing UPI, wrong OTP, cancelled bank page', () async {
     final c = await app('9000000001');
@@ -106,15 +116,24 @@ void main() {
     expect((r.failed, r.errorCode), (true, 'card_declined'));
     s = await repo.pay(o.orderId, {'method': 'card', ...card, 'number': '4000000000009995'});
     expect((await repo.complete(s.attemptId!, otp: '123456')).errorCode, 'insufficient_funds');
-    await expectLater(repo.pay(o.orderId, {'method': 'card', ...card, 'number': '4111111111111112'}), says('Enter a valid card number.'));
-    await expectLater(repo.pay(o.orderId, {'method': 'upi', 'vpa': 'nope'}), says('Enter a valid UPI ID, like name@okhdfc.'));
+    await expectLater(
+      repo.pay(o.orderId, {'method': 'card', ...card, 'number': '4111111111111112'}),
+      says('Enter a valid card number.'),
+    );
+    await expectLater(
+      repo.pay(o.orderId, {'method': 'upi', 'vpa': 'nope'}),
+      says('Enter a valid UPI ID, like name@okhdfc.'),
+    );
 
     s = await repo.pay(o.orderId, {'method': 'upi', 'vpa': 'failure@razorpay'});
     expect((s.action, s.status), ('upi', 'requires_action'));
     expect((await repo.complete(s.attemptId!, approve: true)).errorCode, 'upi_declined');
 
     s = await repo.pay(o.orderId, {'method': 'card', ...card});
-    await expectLater(repo.complete(s.attemptId!, otp: '000000'), says('Incorrect OTP. In this demo the OTP is 123456.'));
+    await expectLater(
+      repo.complete(s.attemptId!, otp: '000000'),
+      says('Incorrect OTP. In this demo the OTP is 123456.'),
+    );
     s = await repo.pay(o.orderId, {'method': 'netbanking', 'bank': 'HDFC'});
     expect((await repo.complete(s.attemptId!, approve: false)).errorCode, 'payment_cancelled');
 
@@ -186,7 +205,13 @@ void main() {
     expect(o.emiEligible, isFalse);
     expect(o.emiPlans, isEmpty);
     await expectLater(
-      c.read(paymentsRepoProvider).pay(o.orderId, {'method': 'emi', 'months': 3, 'pan': 'ABCDE1234F', 'mobile': '9000000001', 'card': card}),
+      c.read(paymentsRepoProvider).pay(o.orderId, {
+        'method': 'emi',
+        'months': 3,
+        'pan': 'ABCDE1234F',
+        'mobile': '9000000001',
+        'card': card,
+      }),
       says('EMI is available on orders of ₹3000 and above.'),
     );
   });
@@ -202,7 +227,10 @@ void main() {
     expect((c.read(sessionProvider).value!.raw['membership'] as Map)['plan'], 'dentist');
 
     final patient = await app('9000000001');
-    await expectLater(patient.read(businessRepoProvider).checkout('dentist'), says("This plan isn't for your account."));
+    await expectLater(
+      patient.read(businessRepoProvider).checkout('dentist'),
+      says("This plan isn't for your account."),
+    );
   });
 
   test('editing a visit, and what each person can see', () async {
@@ -212,9 +240,15 @@ void main() {
     final after = await c.read(appointmentProvider(a.id).future);
     expect((after.note, after.reason), ('Sensitive tooth', 'cleaning'));
     expect(after.events.last.kind, 'edited');
-    await expectLater(c.read(bookingRepoProvider).update(a.id, reason: 'nonsense'), says('Choose what the visit is for'));
+    await expectLater(
+      c.read(bookingRepoProvider).update(a.id, reason: 'nonsense'),
+      says('Choose what the visit is for'),
+    );
     final other = await app('9000000004');
     await expectLater(other.read(apiProvider).get('/me/appointments/${a.id}'), says('Appointment not found'));
-    await expectLater(other.read(paymentsRepoProvider).createOrder('consultation', a.id), says('Appointment not found'));
+    await expectLater(
+      other.read(paymentsRepoProvider).createOrder('consultation', a.id),
+      says('Appointment not found'),
+    );
   });
 }

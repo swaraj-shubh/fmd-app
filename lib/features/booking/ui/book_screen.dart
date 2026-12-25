@@ -177,7 +177,10 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           ),
           const Gap(12),
           if (widget.rescheduleId == null && _venue(slots.value)?.fee != null) ...[
-            const Text('How do you want to pay?', style: TextStyle(color: T.fg, fontWeight: FontWeight.w600)),
+            const Text(
+              'How do you want to pay?',
+              style: TextStyle(color: T.fg, fontWeight: FontWeight.w600),
+            ),
             const Gap(8),
             _PayChoice(
               title: 'Pay at the clinic',
@@ -320,7 +323,12 @@ class _PayChoice extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [Flexible(child: Text(title, style: T.cardTitle)), if (badge != null) ...[const SizedBox(width: 8), Pill(badge!, color: T.ok)]]),
+                  Row(
+                    children: [
+                      Flexible(child: Text(title, style: T.cardTitle)),
+                      if (badge != null) ...[const SizedBox(width: 8), Pill(badge!, color: T.ok)],
+                    ],
+                  ),
                   const SizedBox(height: 2),
                   Text(body, style: T.small),
                 ],

@@ -27,10 +27,22 @@ const _promises = [
 ];
 
 const _questions = [
-  ('Is FMD Edge for emergencies?', 'No. For severe pain, swelling, bleeding that will not stop or an injury, call 112 or go to your nearest hospital. Edge is for planning care.'),
-  ('Who is the coordinator?', 'A person on the FMD team. They coordinate: they find options and times. Your dentist diagnoses and treats.'),
-  ('What does it cost?', 'Asking is free. Fees for a consultation or treatment are set by the dentist and shown to you before you choose.'),
-  ('When will someone reply?', 'On working days, in working hours. This demo answers in seconds so you can see the whole journey.'),
+  (
+    'Is FMD Edge for emergencies?',
+    'No. For severe pain, swelling, bleeding that will not stop or an injury, call 112 or go to your nearest hospital. Edge is for planning care.',
+  ),
+  (
+    'Who is the coordinator?',
+    'A person on the FMD team. They coordinate: they find options and times. Your dentist diagnoses and treats.',
+  ),
+  (
+    'What does it cost?',
+    'Asking is free. Fees for a consultation or treatment are set by the dentist and shown to you before you choose.',
+  ),
+  (
+    'When will someone reply?',
+    'On working days, in working hours. This demo answers in seconds so you can see the whole journey.',
+  ),
 ];
 
 /// FMD Edge: a human coordinator finds the right dentist and arranges it. The page explains the service, shows your open
@@ -75,7 +87,10 @@ class _EdgeScreenState extends ConsumerState<EdgeScreen> {
         if (open.isNotEmpty) ...[
           const SectionTitle('Your requests'),
           for (final (i, r) in open.indexed)
-            Reveal(index: i, child: Padding(padding: const EdgeInsets.only(bottom: 10), child: _RequestCard(r))),
+            Reveal(
+              index: i,
+              child: Padding(padding: const EdgeInsets.only(bottom: 10), child: _RequestCard(r)),
+            ),
           const Gap(12),
         ],
         const SectionTitle('How it works'),
@@ -93,7 +108,11 @@ class _EdgeScreenState extends ConsumerState<EdgeScreen> {
                   for (final (i, n) in config.needs.indexed)
                     SizedBox(
                       width: w,
-                      child: Reveal(index: i % 4, scale: .95, child: _NeedCard(n, onTap: () => _ask(n.id))),
+                      child: Reveal(
+                        index: i % 4,
+                        scale: .95,
+                        child: _NeedCard(n, onTap: () => _ask(n.id)),
+                      ),
                     ),
                 ],
               );
@@ -169,7 +188,10 @@ class _EdgeScreenState extends ConsumerState<EdgeScreen> {
                           curve: fmdEase,
                           alignment: Alignment.topCenter,
                           child: _faq == i
-                              ? Padding(padding: const EdgeInsets.only(top: 8), child: Text(q.$2, style: T.bodyMuted))
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(q.$2, style: T.bodyMuted),
+                                )
                               : const SizedBox(width: double.infinity),
                         ),
                       ],
@@ -186,9 +208,7 @@ class _EdgeScreenState extends ConsumerState<EdgeScreen> {
           for (final r in past) Padding(padding: const EdgeInsets.only(bottom: 10), child: _RequestCard(r)),
         ],
         const Gap(18),
-        Center(
-          child: LinkText('Not sure what you need? Ask FMD AI', onTap: () => context.go('/assistant')),
-        ),
+        Center(child: LinkText('Not sure what you need? Ask FMD AI', onTap: () => context.go('/assistant'))),
         const Gap(8),
       ],
     );
@@ -351,7 +371,10 @@ class _RequestCard extends StatelessWidget {
           if (r.open) ...[const Gap(14), EdgeStages(r)],
           if (r.waitingForYou) ...[
             const Gap(12),
-            Text('${r.options.where((o) => o.pending).length} options are waiting for you.', style: T.body.copyWith(color: T.warning)),
+            Text(
+              '${r.options.where((o) => o.pending).length} options are waiting for you.',
+              style: T.body.copyWith(color: T.warning),
+            ),
           ] else if (r.open && last != null) ...[
             const Gap(12),
             Text('“${last['text']}”', style: T.bodyMuted, maxLines: 2, overflow: TextOverflow.ellipsis),

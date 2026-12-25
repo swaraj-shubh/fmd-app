@@ -220,11 +220,7 @@ extension DemoEdge on DemoBackend {
       final t = '${b['text'] ?? ''}'.trim();
       if (t.isEmpty) _invalid('Write a message first.');
       if (!open) _conflict('This request is finished. Start a new one if you need more help.');
-      (e['messages'] as List).add({
-        'at': _now(),
-        'from': 'you',
-        'text': t.length > 500 ? t.substring(0, 500) : t,
-      });
+      (e['messages'] as List).add({'at': _now(), 'from': 'you', 'text': t.length > 500 ? t.substring(0, 500) : t});
       // the acknowledgement is counted from this message
       if (e['status'] != 'awaiting_you') e['stage_at'] = _now();
       return _Res(200, _edgeRead(e));

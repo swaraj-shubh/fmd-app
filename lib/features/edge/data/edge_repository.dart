@@ -8,7 +8,11 @@ import '../../../core/state.dart';
 import '../../booking/data/booking_repository.dart';
 
 class EdgeNeed {
-  EdgeNeed.fromJson(J j) : id = j['id'] as String, label = j['label'] as String, hint = j['hint'] as String, icon = j['icon'] as String;
+  EdgeNeed.fromJson(J j)
+    : id = j['id'] as String,
+      label = j['label'] as String,
+      hint = j['hint'] as String,
+      icon = j['icon'] as String;
   final String id, label, hint, icon;
 }
 

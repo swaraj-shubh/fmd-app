@@ -40,7 +40,9 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
           StateView(
             icon: 'cal',
             title: upcoming ? 'No upcoming appointments' : 'Nothing here yet',
-            action: upcoming ? Btn.small('Find a dentist', kind: BtnKind.primary, onPressed: () => context.go('/find')) : null,
+            action: upcoming
+                ? Btn.small('Find a dentist', kind: BtnKind.primary, onPressed: () => context.go('/find'))
+                : null,
           ),
         for (final (i, a) in list.indexed)
           RiseIn(
@@ -55,7 +57,8 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
   Widget build(BuildContext context) {
     final r = ref.watch(appointmentsProvider);
     final all = r.value;
-    final upcoming = (all ?? const <Appointment>[]).where((a) => a.upcoming).toList()..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final upcoming = (all ?? const <Appointment>[]).where((a) => a.upcoming).toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
     final past = (all ?? const <Appointment>[]).where((a) => !a.upcoming).toList();
     return Scaffold(
       body: SafeArea(
@@ -67,14 +70,26 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Heading('My appointments', sub: 'Tap a visit to manage it, pay or see its history. Swipe to switch between Upcoming and Past.'),
-                  Btn.small('Payments and receipts', icon: 'wallet', kind: BtnKind.secondary, onPressed: () => context.push('/payments')),
+                  const Heading(
+                    'My appointments',
+                    sub: 'Tap a visit to manage it, pay or see its history. Swipe to switch between Upcoming and Past.',
+                  ),
+                  Btn.small(
+                    'Payments and receipts',
+                    icon: 'wallet',
+                    kind: BtnKind.secondary,
+                    onPressed: () => context.push('/payments'),
+                  ),
                   const Gap(12),
                   if (all != null)
                     Segmented(
                       tabs: ['Upcoming (${upcoming.length})', 'Past (${past.length})'],
                       index: _tab,
-                      onChanged: (i) => _pages.animateToPage(i, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
+                      onChanged: (i) => _pages.animateToPage(
+                        i,
+                        duration: const Duration(milliseconds: 320),
+                        curve: Curves.easeOutCubic,
+                      ),
                     ),
                 ],
               ),
@@ -84,7 +99,10 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                   ? ListView(
                       padding: const EdgeInsets.fromLTRB(T.pad, 14, T.pad, dockClearance),
                       children: [
-                        if (r.hasError) ErrorView(r.error!, onRetry: () => ref.invalidate(appointmentsProvider)) else const SkeletonList(count: 2, height: 110),
+                        if (r.hasError)
+                          ErrorView(r.error!, onRetry: () => ref.invalidate(appointmentsProvider))
+                        else
+                          const SkeletonList(count: 2, height: 110),
                       ],
                     )
                   : PageView(
@@ -109,7 +127,11 @@ class _ApptCard extends StatelessWidget {
     final d = DateTime.parse(a.date);
     final until = a.startsAt.difference(DateTime.now());
     final soon = a.open && !until.isNegative
-        ? (until.inDays >= 1 ? 'In ${until.inDays} day${until.inDays == 1 ? '' : 's'}' : until.inHours >= 1 ? 'In ${until.inHours} hours' : 'In ${until.inMinutes} min')
+        ? (until.inDays >= 1
+              ? 'In ${until.inDays} day${until.inDays == 1 ? '' : 's'}'
+              : until.inHours >= 1
+              ? 'In ${until.inHours} hours'
+              : 'In ${until.inMinutes} min')
         : null;
     final pay = a.payment;
     final awaiting = pay?.status == 'unpaid';
@@ -135,13 +157,41 @@ class _ApptCard extends StatelessWidget {
                   child: Container(
                     width: 58,
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(['', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'][d.weekday], style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .8)),
+                        Text(
+                          ['', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'][d.weekday],
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .8,
+                          ),
+                        ),
                         Text('${d.day}', style: T.title.copyWith(fontSize: 26, height: 1.1)),
-                        Text(['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month], style: T.small.copyWith(fontSize: 11.5)),
+                        Text(
+                          [
+                            '',
+                            'Jan',
+                            'Feb',
+                            'Mar',
+                            'Apr',
+                            'May',
+                            'Jun',
+                            'Jul',
+                            'Aug',
+                            'Sep',
+                            'Oct',
+                            'Nov',
+                            'Dec',
+                          ][d.month],
+                          style: T.small.copyWith(fontSize: 11.5),
+                        ),
                       ],
                     ),
                   ),
@@ -159,7 +209,12 @@ class _ApptCard extends StatelessWidget {
                           ],
                         ),
                         const Gap(3),
-                        Text('${visitTypes[a.reason]?.$1 ?? a.reason} · ${rules.drName(a.dentistName)}', style: T.bodyMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(
+                          '${visitTypes[a.reason]?.$1 ?? a.reason} · ${rules.drName(a.dentistName)}',
+                          style: T.bodyMuted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         if (a.clinicName != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
@@ -167,7 +222,14 @@ class _ApptCard extends StatelessWidget {
                               children: [
                                 const FmdIcon('pin', size: 12, color: T.muted),
                                 const SizedBox(width: 4),
-                                Expanded(child: Text([a.clinicName, a.clinicArea].where((e) => e != null && e.isNotEmpty).join(', '), style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                Expanded(
+                                  child: Text(
+                                    [a.clinicName, a.clinicArea].where((e) => e != null && e.isNotEmpty).join(', '),
+                                    style: T.small,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -177,10 +239,20 @@ class _ApptCard extends StatelessWidget {
                             if (awaiting)
                               const Pill('Pay to confirm', color: T.warning, icon: 'clock')
                             else if (paid)
-                              Pill(pay!.status == 'paid' ? 'Paid online' : statusOf(pay.status).$1, color: pay.status == 'paid' ? T.ok : T.info, icon: 'check')
+                              Pill(
+                                pay!.status == 'paid' ? 'Paid online' : statusOf(pay.status).$1,
+                                color: pay.status == 'paid' ? T.ok : T.info,
+                                icon: 'check',
+                              )
                             else if (pay != null && pay.status == 'pay_at_clinic')
                               Pill('Pay at clinic', color: T.muted),
-                            if (soon != null && !awaiting) ...[const SizedBox(width: 8), Text(soon, style: T.small.copyWith(color: T.fg, fontWeight: FontWeight.w600))],
+                            if (soon != null && !awaiting) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                soon,
+                                style: T.small.copyWith(color: T.fg, fontWeight: FontWeight.w600),
+                              ),
+                            ],
                             const Spacer(),
                             const FmdIcon('chev', size: 15, color: T.accent),
                           ],

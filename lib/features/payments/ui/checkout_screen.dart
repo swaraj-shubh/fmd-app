@@ -48,9 +48,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   void _setMethod(String m) {
     setState(() {
-    _method = m;
-    _body = null;
-    _error = null;
+      _method = m;
+      _body = null;
+      _error = null;
     });
   }
 
@@ -124,7 +124,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final order = ref.watch(orderProvider(widget.orderId));
     return order.when(
       loading: () => const PushedPage(title: 'Payment', children: [SkeletonList(count: 3)]),
-      error: (e, _) => PushedPage(title: 'Payment', children: [ErrorView(e, onRetry: () => ref.invalidate(orderProvider(widget.orderId)))]),
+      error: (e, _) => PushedPage(
+        title: 'Payment',
+        children: [ErrorView(e, onRetry: () => ref.invalidate(orderProvider(widget.orderId)))],
+      ),
       data: (o) {
         if (_phase == _Phase.done) return _Success(_paid ?? o);
         if (o.paid) return _Success(o);
@@ -147,7 +150,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       const _Method('card', 'Cards', 'Credit and debit cards', 'rupee', T.accent),
       const _Method('netbanking', 'Netbanking', 'All major banks', 'building', Color(0xFFB07CFF)),
       const _Method('wallet', 'Wallets', 'Paytm, PhonePe and more', 'wallet', Color(0xFFFF8A5B)),
-      if (o.emiEligible) const _Method('emi', 'No-cost EMI', 'Split into monthly instalments with SaveIN', 'cal', saveinGreen, '0% interest'),
+      if (o.emiEligible)
+        const _Method(
+          'emi',
+          'No-cost EMI',
+          'Split into monthly instalments with SaveIN',
+          'cal',
+          saveinGreen,
+          '0% interest',
+        ),
     ];
     return PushedPage(
       title: 'Pay securely',
@@ -180,9 +191,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 child: switch (m.id) {
                   'upi' => UpiForm(key: ValueKey('upi${o.orderId}'), onBody: _bodyChanged),
                   'card' => CardForm(key: ValueKey('card${o.orderId}'), name: me?.fullName ?? '', onBody: _bodyChanged),
-                  'netbanking' => ListedForm(key: const ValueKey('nb'), method: 'netbanking', items: banks, onBody: _bodyChanged),
-                  'wallet' => ListedForm(key: const ValueKey('wl'), method: 'wallet', items: wallets, onBody: _bodyChanged),
-                  _ => EmiForm(key: ValueKey('emi${o.orderId}'), order: o, name: me?.fullName ?? '', mobile: o.billedPhone, onBody: _bodyChanged),
+                  'netbanking' => ListedForm(
+                    key: const ValueKey('nb'),
+                    method: 'netbanking',
+                    items: banks,
+                    onBody: _bodyChanged,
+                  ),
+                  'wallet' => ListedForm(
+                    key: const ValueKey('wl'),
+                    method: 'wallet',
+                    items: wallets,
+                    onBody: _bodyChanged,
+                  ),
+                  _ => EmiForm(
+                    key: ValueKey('emi${o.orderId}'),
+                    order: o,
+                    name: me?.fullName ?? '',
+                    mobile: o.billedPhone,
+                    onBody: _bodyChanged,
+                  ),
                 },
               ),
             ),
@@ -217,8 +244,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             : 'Your bank sent an OTP to approve this payment on ${s.label}.',
         'lock',
       ),
-      'upi' => ('Approve in your UPI app', 'A request for ${rupees(o.amount)} was sent to ${s.label?.replaceFirst('UPI · ', '')}.', 'rupee'),
-      _ => ('Complete on ${s.label?.split(' · ').last ?? 'the bank'}', "You are on the bank's secure page. Confirm to pay ${rupees(o.amount)}.", 'rupee'),
+      'upi' => (
+        'Approve in your UPI app',
+        'A request for ${rupees(o.amount)} was sent to ${s.label?.replaceFirst('UPI · ', '')}.',
+        'rupee',
+      ),
+      _ => (
+        'Complete on ${s.label?.split(' · ').last ?? 'the bank'}',
+        "You are on the bank's secure page. Confirm to pay ${rupees(o.amount)}.",
+        'rupee',
+      ),
     };
     return PushedPage(
       title: 'Confirm payment',
@@ -228,11 +263,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         children: [
           if (_error != null) ShakeOnce(child: ErrorBox(_error!)),
           if (s.action == 'otp')
-            Btn('Confirm and pay ${rupees(o.amount)}', icon: 'lock', onPressed: () => _otp.text.length == 6 ? _complete(otp: _otp.text) : null)
+            Btn(
+              'Confirm and pay ${rupees(o.amount)}',
+              icon: 'lock',
+              onPressed: () => _otp.text.length == 6 ? _complete(otp: _otp.text) : null,
+            )
           else ...[
-            Btn(s.action == 'upi' ? 'I approved it' : 'Pay ${rupees(o.amount)}', icon: 'check', onPressed: () => _complete(approve: true)),
+            Btn(
+              s.action == 'upi' ? 'I approved it' : 'Pay ${rupees(o.amount)}',
+              icon: 'check',
+              onPressed: () => _complete(approve: true),
+            ),
             const Gap(8),
-            Btn(s.action == 'upi' ? 'Decline the request' : 'Cancel payment', kind: BtnKind.secondary, onPressed: () => _complete(approve: false)),
+            Btn(
+              s.action == 'upi' ? 'Decline the request' : 'Cancel payment',
+              kind: BtnKind.secondary,
+              onPressed: () => _complete(approve: false),
+            ),
           ],
         ],
       ),
@@ -243,17 +290,32 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             child: PulseRings(size: 150, child: _IconDisc(icon, 64)),
           ),
         ),
-        Center(child: CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 34), duration: const Duration(milliseconds: 600))),
+        Center(
+          child: CountUp(
+            o.amount,
+            format: rupees,
+            style: T.title.copyWith(fontSize: 34),
+            duration: const Duration(milliseconds: 600),
+          ),
+        ),
         const Gap(6),
-        Center(child: Text(title, style: T.h3, textAlign: TextAlign.center)),
+        Center(
+          child: Text(title, style: T.h3, textAlign: TextAlign.center),
+        ),
         const Gap(6),
         Text(body, style: T.bodyMuted, textAlign: TextAlign.center),
         const Gap(18),
         if (s.action == 'otp') ...[
-          OtpField(controller: _otp, onCompleted: (v) => _complete(otp: v)),
+          OtpField(
+            controller: _otp,
+            onCompleted: (v) => _complete(otp: v),
+          ),
           const Notice('Demo: the OTP is 123456. Three wrong tries stop the payment.', icon: 'info'),
         ] else if (s.action == 'upi')
-          const Notice('Demo: there is no real UPI app. Tap "I approved it" to act as the person approving.', icon: 'info')
+          const Notice(
+            'Demo: there is no real UPI app. Tap "I approved it" to act as the person approving.',
+            icon: 'info',
+          )
         else
           const Notice('Demo bank page: no real bank is contacted. Choose to pay or cancel.', icon: 'info'),
       ],
@@ -280,19 +342,35 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             }),
           ),
           const Gap(8),
-          Btn('Pay at the clinic instead', kind: BtnKind.secondary, onPressed: () => context.canPop() ? context.pop() : context.go('/appointments')),
+          Btn(
+            'Pay at the clinic instead',
+            kind: BtnKind.secondary,
+            onPressed: () => context.canPop() ? context.pop() : context.go('/appointments'),
+          ),
         ],
       ),
       children: [
         const Gap(14),
-        const Center(child: ShakeOnce(child: DrawnTick(size: 104, color: T.error, icon: true))),
+        const Center(
+          child: ShakeOnce(child: DrawnTick(size: 104, color: T.error, icon: true)),
+        ),
         const Gap(16),
-        Center(child: Text(s.errorReason ?? 'Payment failed', style: T.h3, textAlign: TextAlign.center)),
+        Center(
+          child: Text(s.errorReason ?? 'Payment failed', style: T.h3, textAlign: TextAlign.center),
+        ),
         const Gap(8),
         Text(s.errorText ?? 'The payment did not go through.', style: T.bodyMuted, textAlign: TextAlign.center),
         const Gap(16),
-        const Notice('You have not been charged. Your order is still open, so you can try another method.', color: T.ok, icon: 'shield'),
-        if (s.errorCode != null) Padding(padding: const EdgeInsets.only(top: 12), child: Center(child: Text('Reference: ${s.errorCode}', style: T.small))),
+        const Notice(
+          'You have not been charged. Your order is still open, so you can try another method.',
+          color: T.ok,
+          icon: 'shield',
+        ),
+        if (s.errorCode != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Center(child: Text('Reference: ${s.errorCode}', style: T.small)),
+          ),
       ],
     );
   }
@@ -317,10 +395,16 @@ class _IconDisc extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color.withValues(alpha: .32), color.withValues(alpha: .1)]),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [color.withValues(alpha: .32), color.withValues(alpha: .1)],
+      ),
       border: Border.all(color: color.withValues(alpha: .45)),
     ),
-    child: Center(child: FmdIcon(icon, size: size * .44, color: color)),
+    child: Center(
+      child: FmdIcon(icon, size: size * .44, color: color),
+    ),
   );
 }
 
@@ -344,13 +428,24 @@ class _Hero extends StatelessWidget {
               decoration: BoxDecoration(color: T.ok.withValues(alpha: .9), borderRadius: BorderRadius.circular(99)),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [FmdIcon('shield', size: 12, color: Colors.white), SizedBox(width: 5), Text('Secured', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800))],
+                children: [
+                  FmdIcon('shield', size: 12, color: Colors.white),
+                  SizedBox(width: 5),
+                  Text(
+                    'Secured',
+                    style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
+                  ),
+                ],
               ),
             ),
           ],
         ),
         const Gap(6),
-        CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 44, color: Colors.white, height: 1.1)),
+        CountUp(
+          o.amount,
+          format: rupees,
+          style: T.title.copyWith(fontSize: 44, color: Colors.white, height: 1.1),
+        ),
         const Gap(4),
         Padding(
           padding: const EdgeInsets.only(right: 96),
@@ -364,8 +459,13 @@ class _Hero extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 2.5),
             child: Row(
               children: [
-                Expanded(child: Text(l.label, style: const TextStyle(color: Colors.white70, fontSize: 13))),
-                Text(l.amount < 0 ? '−${rupees(-l.amount)}' : rupees(l.amount), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                Expanded(
+                  child: Text(l.label, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                ),
+                Text(
+                  l.amount < 0 ? '−${rupees(-l.amount)}' : rupees(l.amount),
+                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ],
             ),
           ),
@@ -373,8 +473,14 @@ class _Hero extends StatelessWidget {
           const Gap(10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: Colors.black.withValues(alpha: .3), borderRadius: BorderRadius.circular(12)),
-            child: Text('or from ${rupees(o.emiPlans.last.perMonth)} a month, 0% interest', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: .3),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              'or from ${rupees(o.emiPlans.last.perMonth)} a month, 0% interest',
+              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ],
@@ -389,8 +495,16 @@ class _Perks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = switch (kind) {
-      'consultation' => const [('check', 'Confirmed instantly'), ('refresh', 'Refund if you cancel in time'), ('file', 'Receipt saved here')],
-      'treatment' => const [('cal', 'Pay in full or no-cost EMI'), ('file', 'Receipt saved here'), ('shield', 'Dentist paid on your yes')],
+      'consultation' => const [
+        ('check', 'Confirmed instantly'),
+        ('refresh', 'Refund if you cancel in time'),
+        ('file', 'Receipt saved here'),
+      ],
+      'treatment' => const [
+        ('cal', 'Pay in full or no-cost EMI'),
+        ('file', 'Receipt saved here'),
+        ('shield', 'Dentist paid on your yes'),
+      ],
       _ => const [('check', 'Active right away'), ('file', 'GST invoice saved'), ('shield', 'Cancel renewal anytime')],
     };
     return Row(
@@ -400,12 +514,20 @@ class _Perks extends StatelessWidget {
           Expanded(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              decoration: BoxDecoration(color: T.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: T.border)),
+              decoration: BoxDecoration(
+                color: T.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: T.border),
+              ),
               child: Column(
                 children: [
                   FmdIcon(e.$1, size: 17, color: T.ok),
                   const SizedBox(height: 6),
-                  Text(e.$2, textAlign: TextAlign.center, style: T.small.copyWith(fontSize: 11, color: T.fg, height: 1.25)),
+                  Text(
+                    e.$2,
+                    textAlign: TextAlign.center,
+                    style: T.small.copyWith(fontSize: 11, color: T.fg, height: 1.25),
+                  ),
                 ],
               ),
             ),
@@ -430,7 +552,9 @@ class _MethodTile extends StatelessWidget {
       color: open ? T.surface2 : T.surface,
       borderRadius: BorderRadius.circular(T.radius),
       border: Border.all(color: open ? m.color : T.border, width: open ? 1.5 : 1),
-      boxShadow: open ? [BoxShadow(color: m.color.withValues(alpha: .16), blurRadius: 20, offset: const Offset(0, 6))] : null,
+      boxShadow: open
+          ? [BoxShadow(color: m.color.withValues(alpha: .16), blurRadius: 20, offset: const Offset(0, 6))]
+          : null,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,13 +576,22 @@ class _MethodTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(children: [Flexible(child: Text(m.title, style: T.cardTitle)), if (m.badge != null) ...[const SizedBox(width: 8), Pill(m.badge!, color: m.color)]]),
+                        Row(
+                          children: [
+                            Flexible(child: Text(m.title, style: T.cardTitle)),
+                            if (m.badge != null) ...[const SizedBox(width: 8), Pill(m.badge!, color: m.color)],
+                          ],
+                        ),
                         const SizedBox(height: 2),
                         Text(m.sub, style: T.small, maxLines: 2),
                       ],
                     ),
                   ),
-                  AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 220), child: const FmdIcon('chevdown', size: 18, color: T.muted)),
+                  AnimatedRotation(
+                    turns: open ? .5 : 0,
+                    duration: const Duration(milliseconds: 220),
+                    child: const FmdIcon('chevdown', size: 18, color: T.muted),
+                  ),
                 ],
               ),
             ),
@@ -468,7 +601,9 @@ class _MethodTile extends StatelessWidget {
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
-          child: open ? Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 14), child: child) : const SizedBox(width: double.infinity),
+          child: open
+              ? Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 14), child: child)
+              : const SizedBox(width: double.infinity),
         ),
       ],
     ),
@@ -495,7 +630,10 @@ class _TestHintState extends State<_TestHint> {
           children: [
             const FmdIcon('info', size: 14, color: T.muted),
             const SizedBox(width: 6),
-            Text(_open ? 'Hide test details' : 'Test mode: show test details', style: T.small.copyWith(decoration: TextDecoration.underline)),
+            Text(
+              _open ? 'Hide test details' : 'Test mode: show test details',
+              style: T.small.copyWith(decoration: TextDecoration.underline),
+            ),
           ],
         ),
       ),
@@ -506,15 +644,12 @@ class _TestHintState extends State<_TestHint> {
             ? const SizedBox(width: double.infinity)
             : Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Notice(
-                  switch (widget.method) {
-                    'card' => 'Card 4111 1111 1111 1111 works, any future expiry, any CVV. 4000 0000 0000 0002 is declined; 4000 0000 0009 995 has no funds. OTP 123456.',
-                    'upi' => 'success@razorpay pays; failure@razorpay fails.',
-                    'emi' => 'Any PAN works (one ending in Z is not eligible), card 4111 1111 1111 1111, OTP 123456.',
-                    _ => 'You will see a demo bank page with Pay and Cancel.',
-                  },
-                  icon: 'info',
-                ),
+                child: Notice(switch (widget.method) {
+                  'card' => 'Card 4111 1111 1111 1111 works, any future expiry, any CVV. 4000 0000 0000 0002 is declined; 4000 0000 0009 995 has no funds. OTP 123456.',
+                  'upi' => 'success@razorpay pays; failure@razorpay fails.',
+                  'emi' => 'Any PAN works (one ending in Z is not eligible), card 4111 1111 1111 1111, OTP 123456.',
+                  _ => 'You will see a demo bank page with Pay and Cancel.',
+                }, icon: 'info'),
               ),
       ),
     ],
@@ -530,7 +665,12 @@ class _Working extends StatefulWidget {
 }
 
 class _WorkingState extends State<_Working> {
-  static const _lines = ['Contacting your bank…', 'Checking it is really you…', 'Verifying the payment securely…', 'Almost there…'];
+  static const _lines = [
+    'Contacting your bank…',
+    'Checking it is really you…',
+    'Verifying the payment securely…',
+    'Almost there…',
+  ];
   int _i = 0;
   @override
   void initState() {
@@ -556,7 +696,11 @@ class _WorkingState extends State<_Working> {
         const Gap(10),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
-          child: Text(_lines[_i], key: ValueKey(_i), style: const TextStyle(color: T.fg, fontWeight: FontWeight.w600, fontSize: 15.5)),
+          child: Text(
+            _lines[_i],
+            key: ValueKey(_i),
+            style: const TextStyle(color: T.fg, fontWeight: FontWeight.w600, fontSize: 15.5),
+          ),
         ),
         const Gap(6),
         Text("Please don't close this screen.", style: T.small),
@@ -594,7 +738,12 @@ class _SuccessState extends State<_Success> {
             children: [
               Btn('Done', onPressed: leave),
               const Gap(8),
-              Btn('View receipt', kind: BtnKind.secondary, icon: 'file', onPressed: () => context.push('/payments/${o.orderId}')),
+              Btn(
+                'View receipt',
+                kind: BtnKind.secondary,
+                icon: 'file',
+                onPressed: () => context.push('/payments/${o.orderId}'),
+              ),
             ],
           ),
           children: [
@@ -620,12 +769,31 @@ class _SuccessState extends State<_Success> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                             decoration: BoxDecoration(color: T.ok, borderRadius: BorderRadius.circular(99)),
-                            child: const Row(mainAxisSize: MainAxisSize.min, children: [FmdIcon('check', size: 12, color: Colors.white), SizedBox(width: 5), Text('PAID', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .6))]),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                FmdIcon('check', size: 12, color: Colors.white),
+                                SizedBox(width: 5),
+                                Text(
+                                  'PAID',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: .6,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                       const Gap(8),
-                      CountUp(o.amount, format: rupees, style: T.title.copyWith(fontSize: 40, color: Colors.white)),
+                      CountUp(
+                        o.amount,
+                        format: rupees,
+                        style: T.title.copyWith(fontSize: 40, color: Colors.white),
+                      ),
                       const Gap(2),
                       Text(o.description, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
                     ],
@@ -656,13 +824,20 @@ class _SuccessState extends State<_Success> {
                 delay: const Duration(milliseconds: 700),
                 child: const Padding(
                   padding: EdgeInsets.only(top: 10),
-                  child: Notice('Your visit is confirmed. Free cancellation with a refund is open until 24 hours before.', color: T.ok, icon: 'check'),
+                  child: Notice(
+                    'Your visit is confirmed. Free cancellation with a refund is open until 24 hours before.',
+                    color: T.ok,
+                    icon: 'check',
+                  ),
                 ),
               ),
             if (o.kind == 'membership')
               RiseIn(
                 delay: const Duration(milliseconds: 700),
-                child: const Padding(padding: EdgeInsets.only(top: 10), child: Notice('Your plan is active. The invoice is under Membership.', color: T.ok, icon: 'check')),
+                child: const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: Notice('Your plan is active. The invoice is under Membership.', color: T.ok, icon: 'check'),
+                ),
               ),
           ],
         ),

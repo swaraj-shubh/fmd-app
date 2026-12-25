@@ -176,10 +176,7 @@ class _EdgeRequestScreenState extends ConsumerState<EdgeRequestScreen> {
         const Gap(18),
         const SectionTitle("What's happened"),
         _Timeline(r),
-        if (r.open) ...[
-          const Gap(8),
-          Center(child: LinkText('Cancel my request', onTap: () => _cancel(r))),
-        ],
+        if (r.open) ...[const Gap(8), Center(child: LinkText('Cancel my request', onTap: () => _cancel(r)))],
         const Gap(8),
       ],
     );
@@ -193,10 +190,18 @@ class _Next extends StatelessWidget {
   Widget build(BuildContext context) {
     final first = r.coordinator.split(' ').first;
     final (icon, title, body) = switch (r.status) {
-      'new' => ('clock', 'Request received', '$first will reach you by ${edgeMethods[r.contactMethod]!.toLowerCase()} shortly.'),
+      'new' => (
+        'clock',
+        'Request received',
+        '$first will reach you by ${edgeMethods[r.contactMethod]!.toLowerCase()} shortly.',
+      ),
       'contacted' => ('chat', '$first is in touch', 'Reply below if there is anything we should know.'),
       'coordinating' => ('search', 'Finding your options', 'Checking verified dentists and their open times.'),
-      'awaiting_you' => ('alert', 'Your turn', 'Choose an option below, or pass on them all and $first will look again.'),
+      'awaiting_you' => (
+        'alert',
+        'Your turn',
+        'Choose an option below, or pass on them all and $first will look again.',
+      ),
       'confirmed' => ('check', 'All set', 'Your visit is booked. Fees are paid at the clinic.'),
       'cancelled' => ('x', 'Request cancelled', 'Start a new request any time.'),
       _ => ('check', 'Request closed', 'Start a new request any time.'),
@@ -253,10 +258,7 @@ class _OptionCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(rules.drName(o.dentistName), style: T.h3.copyWith(fontSize: 15.5)),
-                      Text(
-                        [o.specialty, if (o.years != null) '${o.years} yrs'].join(' · '),
-                        style: T.small,
-                      ),
+                      Text([o.specialty, if (o.years != null) '${o.years} yrs'].join(' · '), style: T.small),
                     ],
                   ),
                 ),
@@ -267,14 +269,18 @@ class _OptionCard extends StatelessWidget {
             const Gap(12),
             _Line('cal', '${fmtDay(o.date)} · ${fmtTime(o.time)}'),
             _Line('pin', '${o.clinicName}, ${o.clinicArea}'),
-            if (o.fee != null) _Line('rupee', '₹${NumberFormat.decimalPattern('en_IN').format(o.fee)} consultation, paid at the clinic'),
+            if (o.fee != null)
+              _Line('rupee', '₹${NumberFormat.decimalPattern('en_IN').format(o.fee)} consultation, paid at the clinic'),
             if (actionable) ...[
               const Gap(12),
               Row(
                 children: [
                   Expanded(child: Btn.secondary('Not for me', small: true, onPressed: onPass)),
                   const SizedBox(width: 10),
-                  Expanded(flex: 2, child: Btn('Choose and book', busyLabel: 'Booking…', onPressed: onChoose)),
+                  Expanded(
+                    flex: 2,
+                    child: Btn('Choose and book', busyLabel: 'Booking…', onPressed: onChoose),
+                  ),
                 ],
               ),
             ],
@@ -294,7 +300,10 @@ class _Line extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(padding: const EdgeInsets.only(top: 2), child: FmdIcon(icon, size: 15, color: edgeGold)),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: FmdIcon(icon, size: 15, color: edgeGold),
+        ),
         const SizedBox(width: 10),
         Expanded(child: Text(text, style: T.body)),
       ],
@@ -369,7 +378,11 @@ class _Timeline extends StatelessWidget {
                       width: 10,
                       height: 10,
                       margin: const EdgeInsets.only(top: 5),
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: i == 0 ? edgeGold : T.surface2, border: Border.all(color: i == 0 ? edgeGold : T.border)),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == 0 ? edgeGold : T.surface2,
+                        border: Border.all(color: i == 0 ? edgeGold : T.border),
+                      ),
                     ),
                     if (i < r.events.length - 1) Expanded(child: Container(width: 1.5, color: T.border)),
                   ],
@@ -386,7 +399,11 @@ class _Timeline extends StatelessWidget {
                           '${e['by'] == 'you' ? 'You' : 'Coordinator'} · ${fmtAgo(DateTime.parse('${e['at']}'))}',
                           style: T.small,
                         ),
-                        if (e['note'] != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text('${e['note']}', style: T.bodyMuted)),
+                        if (e['note'] != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text('${e['note']}', style: T.bodyMuted),
+                          ),
                       ],
                     ),
                   ),

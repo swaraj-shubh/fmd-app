@@ -54,7 +54,9 @@ class EdgeStages extends StatelessWidget {
                 Expanded(
                   child: Text(
                     edgeStages[i],
-                    textAlign: i == 0 ? TextAlign.left : (i == edgeStages.length - 1 ? TextAlign.right : TextAlign.center),
+                    textAlign: i == 0
+                        ? TextAlign.left
+                        : (i == edgeStages.length - 1 ? TextAlign.right : TextAlign.center),
                     style: T.small.copyWith(
                       fontSize: 10.5,
                       color: i == at ? T.fg : T.muted,

@@ -128,10 +128,7 @@ class _EdgeNewScreenState extends ConsumerState<EdgeNewScreen> {
             if (_error != null) ErrorBox(_error!),
             Row(
               children: [
-                if (_step > 0) ...[
-                  Expanded(child: Btn.secondary('Back', onPressed: _back)),
-                  const SizedBox(width: 10),
-                ],
+                if (_step > 0) ...[Expanded(child: Btn.secondary('Back', onPressed: _back)), const SizedBox(width: 10)],
                 Expanded(
                   flex: 2,
                   child: Btn(
@@ -147,9 +144,7 @@ class _EdgeNewScreenState extends ConsumerState<EdgeNewScreen> {
         ),
         children: [
           Row(
-            children: [
-              Text('Step ${_step + 1} of 3', style: T.eyebrow.copyWith(color: edgeGold)),
-            ],
+            children: [Text('Step ${_step + 1} of 3', style: T.eyebrow.copyWith(color: edgeGold))],
           ),
           const Gap(8),
           ProgressBar((_step + 1) / 3, color: edgeGold),
@@ -212,7 +207,11 @@ class _EdgeNewScreenState extends ConsumerState<EdgeNewScreen> {
 
   List<Widget> _chips(String label, List<String> items, String value, ValueChanged<String> on, {String? help}) => [
     FieldLabel(label),
-    if (help != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(help, style: T.small)),
+    if (help != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(help, style: T.small),
+      ),
     const Gap(8),
     Wrap(
       spacing: 8,
@@ -233,7 +232,13 @@ class _EdgeNewScreenState extends ConsumerState<EdgeNewScreen> {
       onChanged: (_) => setState(() => _error = null),
     ),
     ..._chips('Dentist should speak', c.languages, _language, (t) => _language = t),
-    ..._chips('Budget for a first visit', c.budgets, _budget, (t) => _budget = t, help: 'Optional. It helps us pick options you are comfortable with.'),
+    ..._chips(
+      'Budget for a first visit',
+      c.budgets,
+      _budget,
+      (t) => _budget = t,
+      help: 'Optional. It helps us pick options you are comfortable with.',
+    ),
     Field(
       label: 'Anything else?',
       controller: _notes,
@@ -253,7 +258,10 @@ class _EdgeNewScreenState extends ConsumerState<EdgeNewScreen> {
       Wrap(
         spacing: 8,
         runSpacing: 8,
-        children: [for (final e in edgeMethods.entries) _Chip(e.value, selected: _method == e.key, onTap: () => _pickMethod(e.key))],
+        children: [
+          for (final e in edgeMethods.entries)
+            _Chip(e.value, selected: _method == e.key, onTap: () => _pickMethod(e.key)),
+        ],
       ),
       const Gap(14),
       Field(
