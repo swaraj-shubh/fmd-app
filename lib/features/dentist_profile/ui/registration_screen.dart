@@ -19,6 +19,10 @@ class RegistrationScreen extends ConsumerWidget {
         RegistrationForm(
           dp: dp,
           onSaved: () {
+            // A verified dentist's change needs the new certificate: on to verification.
+            if (ref.read(sessionProvider).value?.dentistProfile?.pendingRegistration != null) {
+              return context.go('/verify');
+            }
             toast(context, 'Registration saved.');
             context.canPop() ? context.pop() : context.go('/profile');
           },

@@ -362,17 +362,20 @@ class PhoneField extends StatelessWidget {
             decoration: const BoxDecoration(
               border: Border(right: BorderSide(color: T.border)),
             ),
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${c.code} ${c.dial}',
-                  style: T.body.copyWith(color: T.muted, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(width: 2),
-                const Icon(Icons.arrow_drop_down, size: 20, color: T.muted),
-              ],
+            // Only as wide as the code: a plain centred box fills the field and leaves no room for the number.
+            child: Align(
+              widthFactor: 1,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${c.code} ${c.dial}',
+                    style: T.body.copyWith(color: T.muted, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.arrow_drop_down, size: 20, color: T.muted),
+                ],
+              ),
             ),
           ),
         ),

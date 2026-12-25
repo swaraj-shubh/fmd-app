@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/config.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../shells/gates.dart';
 import '../../../core/api/api_error.dart';
@@ -66,8 +67,15 @@ class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
   Future<void> _open(BuildContext context, WidgetRef ref, AppNotification n) async {
-    if (!n.read) await ref.read(notificationsRepoProvider).markRead(n.id);
-    if (!context.mounted || n.link == null) return;
+    if (!n.read) {
+      try {
+        await ref.read(notificationsRepoProvider).markRead(n.id);
+      } catch (e) {
+        if (context.mounted) toast(context, ApiError.from(e).message);
+      }
+    }
+    // A production build has no booking, records or bill screens for these links yet.
+    if (!context.mounted || n.link == null || !Config.full) return;
     // Clinic desk work is in the FMD Clinic OS app.
     if (n.link!.startsWith('/clinic')) return showGetApp(context, SisterApp.clinicOs);
     // Detail screens stack on top; tabs are switched to.
@@ -84,7 +92,9 @@ class NotificationsScreen extends ConsumerWidget {
     final unread = r.value?.any((n) => !n.read) ?? false;
     return PushedPage(
       title: 'Notifications',
-      actions: [RoundIconButton('gear', label: 'Notification settings', onTap: () => _settings(context))],
+      actions: [
+        if (Config.full) RoundIconButton('gear', label: 'Notification settings', onTap: () => _settings(context)),
+      ],
       children: r.when(
         skipLoadingOnReload: true,
         loading: () => [const SkeletonList(count: 4, height: 80)],
@@ -173,8 +183,8 @@ class NotificationsScreen extends ConsumerWidget {
             group('Earlier', all.where((n) => n.read).toList()),
             const Gap(8),
             Text(
-              'Notifications never include health details. They appear here while you use the app; '
-              'phone push is not available yet.',
+              '${Config.full ? 'Notifications never include health details. ' : ''}They appear here while you use the '
+              'app; phone push is not available yet.',
               style: T.small,
             ),
           ];

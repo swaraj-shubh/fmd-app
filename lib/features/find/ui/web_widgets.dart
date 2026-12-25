@@ -227,6 +227,7 @@ class DentistCard extends StatelessWidget {
               'pin',
               '${d.clinicName} · ${[d.clinicArea, d.clinicCity].whereType<String>().where((s) => s.isNotEmpty).join(', ')}',
             ),
+          if (d.clinicNow != null) line('clock', d.clinicNow!),
           if (d.languages.isNotEmpty) line('chat', d.languages.join(', ')),
           for (final r in reasons)
             Padding(

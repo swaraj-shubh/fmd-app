@@ -222,7 +222,7 @@ extension DemoPayments on DemoBackend {
   // ───────────────────────────── orders ─────────────────────────────
 
   J _orderRead(J o) {
-    final amount = o['amount'] as int;
+    final amount = o['amount'] as num; // a clinic's bill can have paise
     final eligible = amount >= _emiMin;
     return {
       for (final k in const [
@@ -246,7 +246,7 @@ extension DemoPayments on DemoBackend {
         'billed_to',
       ])
         k: o[k],
-      'amount_paise': amount * 100,
+      'amount_paise': (amount * 100).round(),
       'key_id': _rzpKey,
       'attempts': objs(o['attempts']).length,
       'emi_offer': {
@@ -422,7 +422,7 @@ extension DemoPayments on DemoBackend {
         action = 'otp';
         if (method == 'emi') {
           final months = (b['months'] as num?)?.toInt();
-          final amount = o['amount'] as int;
+          final amount = o['amount'] as num;
           if (amount < _emiMin) _invalid('EMI is available on orders of ₹$_emiMin and above.');
           if (!_emiMonths.contains(months)) _invalid('Choose an EMI plan.');
           final pan = '${b['pan'] ?? ''}'.trim().toUpperCase();
@@ -561,7 +561,7 @@ extension DemoPayments on DemoBackend {
   /// Webhook stand-in (Razorpay's `payment.captured`): a payment the person finished but whose verify call never came
   /// (the app was closed) is still captured, a few seconds later.
   void _payWebhook() {
-    for (final o in _orders.where((o) => o['status'] == 'created')) {
+    for (final o in _orders.where((o) => o['status'] == 'created' && o['server_payment'] == null)) {
       final a = objs(o['attempts']).where((a) => a['status'] == 'authorized').firstOrNull;
       if (a != null && DateTime.now().difference(DateTime.parse(a['authorized_at'] as String)).inSeconds >= 8) {
         _capture(o, a);

@@ -21,9 +21,13 @@ class RegistrationForm extends ConsumerStatefulWidget {
 }
 
 class _RegistrationFormState extends ConsumerState<RegistrationForm> {
-  late String? _council = widget.dp?.council;
-  late final _no = TextEditingController(text: widget.dp?.registrationNo ?? '');
-  late final _year = TextEditingController(text: widget.dp?.registrationYear?.toString() ?? '');
+  // A verified dentist's change waits for FMD: show (and edit) the new details meanwhile.
+  late final _waiting = widget.dp?.pendingRegistration;
+  late String? _council = _waiting?.council ?? widget.dp?.council;
+  late final _no = TextEditingController(text: _waiting?.number ?? widget.dp?.registrationNo ?? '');
+  late final _year = TextEditingController(
+    text: '${(_waiting != null ? _waiting.year : widget.dp?.registrationYear) ?? ''}',
+  );
   String? _error;
 
   bool get _had => widget.dp?.council != null;
@@ -57,6 +61,12 @@ class _RegistrationFormState extends ConsumerState<RegistrationForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_waiting != null)
+          Notice(
+            'Waiting for FMD to check your new registration. Patients still see ${widget.dp?.registrationNo} until '
+            "it's approved.",
+            color: T.warning,
+          ),
         councils.when(
           loading: () => const Padding(padding: EdgeInsets.only(bottom: 14), child: Skeleton(height: 50)),
           error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(councilsProvider)),
@@ -117,11 +127,16 @@ class _RegistrationFormState extends ConsumerState<RegistrationForm> {
           ),
         ),
         if (_had)
-          const Notice(
-            'Changing your council or registration number resets verification.',
-            color: T.warning,
-            icon: 'alert',
-          ),
+          widget.dp!.verified
+              ? const Notice(
+                  'Changing these sends them to FMD to check. Your profile stays verified and patients see your current '
+                  'registration until FMD approves the new one.',
+                )
+              : const Notice(
+                  'Changing your council or registration number resets verification.',
+                  color: T.warning,
+                  icon: 'alert',
+                ),
         ErrorBox(_error),
         Btn.small(
           _had ? 'Save registration' : 'Save and continue',

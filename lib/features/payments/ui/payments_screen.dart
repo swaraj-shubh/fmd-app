@@ -310,8 +310,8 @@ class _Summary extends StatelessWidget {
   final List<PaymentRow> rows;
   @override
   Widget build(BuildContext context) {
-    final paid = rows.fold<int>(0, (s, r) => s + r.amount);
-    final back = rows.fold<int>(0, (s, r) => s + r.refunded);
+    final paid = rows.fold<num>(0, (s, r) => s + r.amount);
+    final back = rows.fold<num>(0, (s, r) => s + r.refunded);
     return HeroBanner(
       tint: T.ok,
       trailing: const ShieldMascot(height: 100),

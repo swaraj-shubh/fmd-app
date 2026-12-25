@@ -162,7 +162,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                 ),
               );
             }),
-            _Quick('edit', 'Edit note', a.open ? () => _editNote(context, ref, a) : null),
+            _Quick('edit', 'Edit note', a.open && a.canEdit ? () => _editNote(context, ref, a) : null),
             _Quick('user', 'Dentist', () => context.push('/dentists/${a.publicId}')),
           ],
         ),
@@ -204,72 +204,74 @@ class AppointmentDetailScreen extends ConsumerWidget {
         ],
         SectionTitle(
           'Visit details',
-          trailing: a.open ? LinkText('Edit', onTap: () => _editNote(context, ref, a)) : null,
+          trailing: a.open && a.canEdit ? LinkText('Edit', onTap: () => _editNote(context, ref, a)) : null,
         ),
         CardBox(
           child: Column(
             children: [
               InfoRow('Visit type', visitTypes[a.reason]?.$1 ?? a.reason),
               InfoRow('Note', a.note ?? 'None'),
-              InfoRow('Booked on', a.createdAt == null ? null : _stamp(a.createdAt!)),
+              if (a.createdAt != null) InfoRow('Booked on', _stamp(a.createdAt!)),
             ],
           ),
         ),
         if (pay != null && (a.fee > 0 || pay.paid)) ...[const SectionTitle('Payment'), _payCard(context, ref, a, pay)],
         if (a.bill != null) ..._bill(context, ref, a, a.bill!),
-        const SectionTitle('History'),
-        CardBox(
-          child: Column(
-            children: [
-              for (final (i, e) in a.events.reversed.toList().indexed)
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        width: 22,
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 12,
-                              height: 12,
-                              margin: const EdgeInsets.only(top: 3),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: i == 0 ? T.accent : T.surface2,
-                                border: Border.all(color: i == 0 ? T.accent : T.muted, width: 1.5),
-                              ),
-                            ),
-                            if (i < a.events.length - 1) Expanded(child: Container(width: 1.5, color: T.border)),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+        if (a.events.isNotEmpty) ...[
+          const SectionTitle('History'),
+          CardBox(
+            child: Column(
+              children: [
+                for (final (i, e) in a.events.reversed.toList().indexed)
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: 22,
+                          child: Column(
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(_eventTitle(e.kind), style: T.label.copyWith(fontSize: 13.5)),
-                                    if (e.note != null) Text(e.note!, style: T.small),
-                                  ],
+                              Container(
+                                width: 12,
+                                height: 12,
+                                margin: const EdgeInsets.only(top: 3),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: i == 0 ? T.accent : T.surface2,
+                                  border: Border.all(color: i == 0 ? T.accent : T.muted, width: 1.5),
                                 ),
                               ),
-                              Text(_stamp(e.at), style: T.small),
+                              if (i < a.events.length - 1) Expanded(child: Container(width: 1.5, color: T.border)),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(_eventTitle(e.kind), style: T.label.copyWith(fontSize: 13.5)),
+                                      if (e.note != null) Text(e.note!, style: T.small),
+                                    ],
+                                  ),
+                                ),
+                                Text(_stamp(e.at), style: T.small),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
         if (Config.demo && a.open)
           Padding(
             padding: const EdgeInsets.only(top: 14),
@@ -415,7 +417,12 @@ class AppointmentDetailScreen extends ConsumerWidget {
         ],
       ),
     ),
-    if (!b.paid)
+    if (!b.paid && !b.canPay)
+      const Padding(
+        padding: EdgeInsets.only(top: 10),
+        child: Notice('Pay this at the clinic: it does not take payments in the app yet.'),
+      ),
+    if (!b.paid && b.canPay)
       Padding(
         padding: const EdgeInsets.only(top: 10),
         child: _PayPromo(
@@ -435,6 +442,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
   ];
 
   Widget? _actions(BuildContext context, WidgetRef ref, Appointment a) {
+    if (a.open && !a.canCancel) return null; // booked at the desk: the clinic changes it
     if (a.open) {
       return Row(
         children: [

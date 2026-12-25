@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/config.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/models/providers.dart';
 import '../../../core/rules/rules.dart' as rules;
@@ -186,9 +187,11 @@ class _DentistSheetState extends ConsumerState<_DentistSheet> {
                   ),
                   child: Row(
                     children: [
-                      HyButton('Full profile', onTap: () => _open(widget.profilePath)),
-                      const SizedBox(width: 8),
-                      HyButton('Book', primary: true, onTap: () => _open('/book/${d.publicId}')),
+                      HyButton('Full profile', primary: !Config.full, onTap: () => _open(widget.profilePath)),
+                      if (Config.full) ...[
+                        const SizedBox(width: 8),
+                        HyButton('Book', primary: true, onTap: () => _open('/book/${d.publicId}')),
+                      ],
                     ],
                   ),
                 ),
@@ -327,10 +330,12 @@ class _Facts extends StatelessWidget {
           child: Pill('Verified', color: T.ok, icon: 'check'),
         ),
         if (d.clinicName != null) row('pin', '${d.clinicName}${where.isEmpty ? '' : '\n$where'}'),
-        row(
-          'cal',
-          d.nextDate != null ? 'Next: ${fmtDay(d.nextDate!)}, ${fmtTime(d.nextTime!)}' : 'Clinic will confirm a time',
-        ),
+        if (d.clinicNow != null) row('clock', d.clinicNow!),
+        if (Config.full)
+          row(
+            'cal',
+            d.nextDate != null ? 'Next: ${fmtDay(d.nextDate!)}, ${fmtTime(d.nextTime!)}' : 'Clinic will confirm a time',
+          ),
         if (d.languages.isNotEmpty) row('chat', d.languages.join(', ')),
       ],
     );

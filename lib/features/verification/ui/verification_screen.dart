@@ -96,6 +96,24 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = v.vcase;
+    // Verified before applications were kept: nothing to fill in, only a re-check by choice.
+    if (c == null && dp.verified) {
+      return CardBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("You're verified", style: T.cardTitle),
+            const Gap(6),
+            Text(
+              'Your registration with the ${dp.councilName ?? 'State Dental Council'} is confirmed.',
+              style: T.bodyMuted,
+            ),
+            const Gap(10),
+            ..._recheck(ref),
+          ],
+        ),
+      );
+    }
     if (c == null) {
       return CardBox(
         child: Column(
@@ -188,16 +206,7 @@ class _Body extends ConsumerWidget {
               const Gap(10),
               for (final q in c.qualifications.where((q) => q.verified)) _ReqLine(done: true, label: q.title),
               const Gap(10),
-              Text(
-                'Got a new specialty or renewed your registration? Send it for review. Your current badge stays while we check.',
-                style: T.bodyMuted,
-              ),
-              const Gap(14),
-              _Action(
-                'Add a specialty or update documents',
-                busy: 'Starting…',
-                run: () => ref.read(verificationProvider.notifier).start(),
-              ),
+              ..._recheck(ref),
             ],
           ),
         );
@@ -245,6 +254,19 @@ class _Body extends ConsumerWidget {
     }
   }
 }
+
+List<Widget> _recheck(WidgetRef ref) => [
+  Text(
+    'Got a new specialty or renewed your registration? Send it for review. Your current badge stays while we check.',
+    style: T.bodyMuted,
+  ),
+  const Gap(14),
+  _Action(
+    'Add a specialty or update documents',
+    busy: 'Starting…',
+    run: () => ref.read(verificationProvider.notifier).start(),
+  ),
+];
 
 class _Decision extends StatelessWidget {
   const _Decision(this.c);
@@ -540,6 +562,11 @@ class _RegistrationStep extends ConsumerWidget {
                             'Registration no. ${dp.registrationNo} · registered ${dp.registrationYear}',
                             style: T.small,
                           ),
+                          if (dp.pendingRegistration case final p?)
+                            Text(
+                              'New: ${p.number}${p.year == null ? '' : ' · registered ${p.year}'}, waiting for FMD',
+                              style: T.small.copyWith(color: T.warning),
+                            ),
                         ],
                       ),
                     ),
@@ -1044,6 +1071,7 @@ class _IdentityStep extends ConsumerWidget {
               busy: 'Starting…',
               run: () async {
                 final url = await n.startIdentity();
+                if (v.identityTestMode) return n.refreshIdentity(); // passed already: there's no page to open
                 await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
               },
             ),

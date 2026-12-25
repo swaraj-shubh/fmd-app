@@ -49,11 +49,16 @@ extension DemoEdge on DemoBackend {
       _ => <String>[],
     };
     bool fits(J c) => words.any((w) => '${c['specialties']} ${c['practice_areas']}'.toLowerCase().contains(w));
-    final cards = _cards().values.where((c) => c['public_id'] != _publicIdOf(e['user_id'])).toList()
-      ..sort((a, b) {
-        final f = (fits(b) ? 1 : 0) - (fits(a) ? 1 : 0);
-        return f != 0 ? f : '${a['public_id']}'.compareTo('${b['public_id']}');
-      });
+    // On the real backend, only the sample dentists: a real one would never hear of a visit kept on the phone.
+    bool bookable(String id) => UnionBackend._samples.isEmpty || UnionBackend.isSample(id);
+    final cards =
+        _cards().values
+            .where((c) => c['public_id'] != _publicIdOf(e['user_id']) && bookable(c['public_id'] as String))
+            .toList()
+          ..sort((a, b) {
+            final f = (fits(b) ? 1 : 0) - (fits(a) ? 1 : 0);
+            return f != 0 ? f : '${a['public_id']}'.compareTo('${b['public_id']}');
+          });
     final out = <J>[];
     final round = e['round'] as int;
     for (var i = 0; i < cards.length && out.length < 2; i++) {

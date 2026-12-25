@@ -26,6 +26,7 @@ part 'demo_notifications.dart';
 part 'demo_records.dart';
 part 'demo_tools.dart';
 part 'demo_venues.dart';
+part 'union_backend.dart';
 
 /// The demo's answer: status, JSON body (or raw bytes), cookies to set.
 class _Res {
@@ -157,6 +158,8 @@ class DemoBackend implements HttpClientAdapter {
 
   /// The signed-in user for this request, or 401 "Not authenticated" (which makes the client refresh).
   J _auth(RequestOptions o) {
+    // Set by [UnionBackend]: the real server signed this person in.
+    if (o.extra['fmd_account'] case final String id) return _accounts.firstWhere((a) => a['id'] == id);
     final sid = _cookie(o, 'fmd_access');
     final sess = sid == null ? null : _sessions[sid] as J?;
     if (sess == null) _unauth('Not authenticated');

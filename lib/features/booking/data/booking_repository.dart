@@ -39,10 +39,14 @@ class Venue {
       fee = (j['fee'] as num?)?.toInt(),
       tags = strs(j['tags']),
       timing = j['timing'] as String? ?? '',
+      payOnline = j['pay_online'] as bool? ?? true,
       slots = objs(j['slots']).map(Slot.fromJson).toList();
   final String id, name, area, address, city, timing;
   final double? distanceKm;
   final int? fee;
+
+  /// The fee can be paid while booking (the real backend can't take it yet).
+  final bool payOnline;
   final List<String> tags;
   final List<Slot> slots;
 }
@@ -99,7 +103,7 @@ final publicClinicProvider = FutureProvider.autoDispose.family<ClinicSchedule, S
   (ref, id) async => ClinicSchedule.fromPublic(await ref.read(apiProvider).get<J>('/public/clinics/$id')),
 );
 
-/// A dentist's clinic; null when none is listed (demo only: the backend has no such route).
+/// A dentist's clinic; null when none is listed.
 final providerClinicProvider = FutureProvider.autoDispose.family<ClinicSchedule?, String>((ref, publicId) async {
   try {
     return ClinicSchedule.fromJson(await ref.read(apiProvider).get<J>('/providers/$publicId/clinic'));
@@ -151,19 +155,23 @@ class ApptPayment {
 /// What the dentist billed after the visit.
 class Bill {
   Bill.fromJson(J j)
-    : items = objs(j['items']).map((i) => PayLine(i['name'] as String, (i['amount'] as num).toInt())).toList(),
-      subtotal = (j['subtotal'] as num).toInt(),
-      credit = (j['credit'] as num).toInt(),
-      total = (j['total'] as num).toInt(),
+    : items = objs(j['items']).map((i) => PayLine(i['name'] as String, i['amount'] as num)).toList(),
+      subtotal = j['subtotal'] as num,
+      credit = j['credit'] as num,
+      total = j['total'] as num,
       status = j['status'] as String,
       orderId = j['order_id'] as String?,
       method = j['method'] as String?,
-      note = j['note'] as String? ?? '';
+      note = j['note'] as String? ?? '',
+      canPay = j['can_pay'] as bool? ?? true;
   final List<PayLine> items;
-  final int subtotal, credit, total;
+  final num subtotal, credit, total; // rupees, with paise when the bill has GST
   final String status; // unpaid | paid | refunded ...
   final String? orderId, method;
   final String note;
+
+  /// Can be paid in the app; otherwise at the clinic.
+  final bool canPay;
   bool get paid => status != 'unpaid' && status != 'created';
 }
 
@@ -181,6 +189,8 @@ class Appointment {
       clinicAddress = j['clinic_address'] as String?,
       status = j['status'] as String,
       bookingRef = j['booking_ref'] as String? ?? '',
+      canEdit = j['can_edit'] as bool? ?? true,
+      canCancel = j['can_cancel'] as bool? ?? true,
       createdAt = DateTime.tryParse('${j['created_at']}'),
       fee = (j['fee'] as num?)?.toInt() ?? 0,
       events = objs(j['events']).map(ApptEvent.fromJson).toList(),
@@ -192,6 +202,9 @@ class Appointment {
   final String id, publicId, dentistName, date, time, reason, status, bookingRef, policyText;
   final String? note, clinicName, clinicArea, clinicAddress;
   final DateTime? createdAt;
+
+  /// What the server still allows: changing the note, and cancelling or moving it.
+  final bool canEdit, canCancel;
   final int fee, refundPercent, refundAmount;
   final List<ApptEvent> events;
   final ApptPayment? payment;

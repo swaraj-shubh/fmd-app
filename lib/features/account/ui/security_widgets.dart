@@ -558,8 +558,12 @@ class SecurityTab extends ConsumerWidget {
                 danger: true,
               );
               if (ok) {
-                await ref.read(sessionProvider.notifier).signOut(everywhere: true);
-                if (context.mounted) context.go('/welcome');
+                try {
+                  await ref.read(sessionProvider.notifier).signOut(everywhere: true);
+                  if (context.mounted) context.go('/welcome');
+                } catch (e) {
+                  if (context.mounted) toast(context, ApiError.from(e).message);
+                }
               }
             },
           ),

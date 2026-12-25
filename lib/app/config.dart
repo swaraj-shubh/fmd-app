@@ -6,6 +6,11 @@ class Config {
   /// `api`: the real backend at [apiBase].
   static const demo = String.fromEnvironment('FMD_DATA', defaultValue: 'demo') == 'demo';
 
+  /// Every screen of the demo's design. In `api` builds, what the backend can't answer yet is answered on the phone
+  /// (core/api/demo/union_backend.dart). Off in production until those have a real backend: sample dentists, posts and
+  /// jobs must never reach the Play Store as if they were real.
+  static const full = demo || flavor != 'production';
+
   /// Android emulator → host: http://10.0.2.2:8000/api/v1. A phone on Wi-Fi: the machine's LAN IP.
   static const apiBase = String.fromEnvironment('FMD_API_BASE', defaultValue: 'http://10.0.2.2:8000/api/v1');
 

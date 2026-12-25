@@ -1,4 +1,6 @@
 // Mirrors server/app/schemas/providers.py and PublicDentistProfile. Order is the server's.
+import 'package:intl/intl.dart';
+
 import 'json.dart';
 import 'me.dart' show Degree, ProfileItem;
 
@@ -19,7 +21,8 @@ class ProviderCard {
       clinicName = (j['clinic'] as J?)?['name'] as String?,
       clinicArea = ((j['clinic'] as J?)?['locality'] ?? (j['clinic'] as J?)?['area']) as String?, // demo: area
       clinicCity = (j['clinic'] as J?)?['city'] as String?,
-      // Demo only: the backend sends no next slot.
+      clinicNow = _clinicNow(j['clinic'] as J?),
+      // The backend's own cards have none: `UnionBackend` adds it.
       nextDate = (j['next_slot'] as J?)?['date'] as String?,
       nextTime = (j['next_slot'] as J?)?['time'] as String?,
       treatments = strs(j['treatments']);
@@ -29,7 +32,20 @@ class ProviderCard {
   final int? experienceYears, specialistYears;
   final bool newOnFmd;
   final String? clinicName, clinicArea, clinicCity, nextDate, nextTime;
+
+  /// "Open now · Consultation ₹500 – ₹800", or null when the clinic states neither (the website's ClinicLine).
+  final String? clinicNow;
   final List<String> treatments;
+
+  static String? _clinicNow(J? c) {
+    String inr(Object n) => '₹${NumberFormat.decimalPattern('en_IN').format(n)}';
+    final min = c?['fee_min'] as int?, max = c?['fee_max'] as int?;
+    final parts = [
+      if (c?['open_now'] == true) 'Open now',
+      if (min != null) 'Consultation ${inr(min)}${max != null && max != min ? ' – ${inr(max)}' : ''}',
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 }
 
 class Relaxation {

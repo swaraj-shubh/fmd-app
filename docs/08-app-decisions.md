@@ -331,5 +331,22 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
 
 - **Photo ID.** One government ID, chosen from the server's five types. Aadhaar only with the number masked. The texts that promised a "quick selfie check" now say photo ID, because the server doesn't ask for a selfie. `test/fixtures/api-recorded-session.json` is from before this rule, so `test/rules_test.dart` checks identity separately and `test/live` checks it against a running server.
 - **Account waiting to be deleted.** The server answers 423 to everything but signing out and keeping the account, so the router sends every page to `/account/keep` while `deletion_scheduled_for` is set. Asking for deletion in the app isn't built yet.
-- **Clinic tab.** Real mode lists the dentist's `clinics[]` and reads each from `/public/clinics/{id}`; a day can have two sessions. Demo mode keeps its own venues.
+- **Clinic tab.** A production build lists the dentist's `clinics[]` and reads each from `/public/clinics/{id}`; a day can have two sessions. Demo mode keeps its own venues.
 - **"You're offline"** shows only for connection failures. An answer the app can't read says "Something went wrong on our side".
+- **Notifications in real mode.** The bell, the list and the phone alerts read `{items, unread}` from the server, and the demo backend answers in the same shape. Their links open the visit list and records; a production build shows the list only.
+- **A verified dentist's registration.** A change waits in `pending_registration` and leads to verification; the badge stays. An expired one warns first (`renewal_due_by`), then says patients can't see the profile (`hidden_for_renewal`).
+- **"Sign out of all devices"** shows the error when the server couldn't be reached, and keeps the user signed in. A normal sign-out still always works on this phone.
+- **A production build offers only what the backend serves:** no Book button in the dentist preview, and Home and Join don't mention features that are demo only.
+
+## One app: the demo's screens on the real backend (25 Dec 2026)
+
+- **Why:** people liked the demo, so the real-backend app shows the same screens instead of hiding what isn't connected.
+- **How:** `UnionBackend` (`lib/core/api/demo/union_backend.dart`), a Dio adapter, so no screen changed its data code. It sends what the backend serves straight through, translates booking, visits, bills and clinic files between the two shapes, and answers the rest on the phone from `data/` for the signed-in person.
+- **On the phone only (sample data):** Explore, Jobs, Scholar, companies, FMD AI, Edge, membership, chats, following, saved dentists, cover photo, record uploads and sharing, notification preferences. When the backend gets one, delete its line in `onPhone`.
+- **Sample dentists** (the authors in Explore) aren't on the server. Their profile and visits stay on the phone, tagged Demo; Edge offers only them, so a real dentist is never "booked" without hearing of it.
+- **Production hides sample data** (`Config.full` is false there). Booking and visits are real now but hidden with it: decide which to switch on for the first release.
+- **Changing a visit** needs the server's `PATCH /me/appointments/{id}` (backend branch `feat/app-payments`). Without it the app asks for the new time and then cancels the old visit, and Edit note stays off.
+- **A dentist with no listed clinic** has no times to pick: Book shows a visit request form (`POST /providers/{id}/visit-requests`).
+- **Paying online is real where the server allows it** (`PAYMENTS_ENABLED`, and a clinic with a payment account): the clinic's bill, and the consultation fee when booking (backend branch `feat/app-payments`). Otherwise the app says to pay at the clinic. The server makes the order, decides the amount and checks the signature; paying confirms the visit; cancelling refunds by the demo's rule (more than 24 hours ahead all, 4 to 24 half, later nothing; all of it when the clinic cancels).
+- **The checkout screens are for the server's test mode only** (key `rzp_test_log`, no money moves). Against a real Razorpay key the app refuses instead of pretending. Real payments need Razorpay's own checkout in the app (their Flutter plugin, a full Android build) and FMD's partner keys on the server.
+- **A fee shown as a range** (₹300 to ₹500) can't be paid online: there's no exact amount. **SaveIN EMI** runs only in the test checkout; **membership** payment is still a sample on the phone.

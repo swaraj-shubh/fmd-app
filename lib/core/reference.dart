@@ -46,11 +46,15 @@ final languageSearchProvider = FutureProvider.family<List<J>, String>(
 );
 
 /// `/reference/colleges` answers `{name, state}`; the form only needs the name.
-final collegeSearchProvider = FutureProvider.family<List<String>, String>(
-  (ref, q) async => q.trim().length < 2
-      ? const []
-      : [
-          for (final c in await ref.read(apiProvider).get<List<dynamic>>('/reference/colleges', query: {'q': q}))
-            (c as J)['name'] as String,
-        ],
-);
+final collegeSearchProvider = FutureProvider.autoDispose.family<List<String>, String>((ref, q) async {
+  if (q.trim().length < 2) return const [];
+  // Debounce, as in suggestProvider: a newer keystroke disposes this one before the call goes out.
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
+  await Future<void>.delayed(const Duration(milliseconds: 220));
+  if (disposed) return const [];
+  return [
+    for (final c in await ref.read(apiProvider).get<List<dynamic>>('/reference/colleges', query: {'q': q}))
+      (c as J)['name'] as String,
+  ];
+});

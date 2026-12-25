@@ -1,5 +1,5 @@
-// Phase 5: in-app notifications. The backend has NO such API (and no push): these are the proposed endpoints
-// (docs/apis-phase5.md), answered only by the demo backend and shown in demo builds only.
+// In-app notifications (server/app/schemas/notifications.py). There is no push, and the preferences exist only in the
+// demo (docs/apis-phase5.md).
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,14 +13,21 @@ class AppNotification {
       kind = j['kind'] as String,
       title = j['title'] as String,
       body = j['body'] as String,
-      link = j['link'] as String?,
-      at = DateTime.parse(j['at'] as String),
-      read = j['read'] as bool? ?? false;
+      link = appLink(j['link'] as String?),
+      at = DateTime.parse(j['created_at'] as String),
+      read = j['read_at'] != null;
   final String id, kind, title, body;
   final String? link;
   final DateTime at;
   final bool read;
 }
+
+/// The website's links as this app's pages: records, prescriptions and tests are under Records, a bill is on its visit.
+String? appLink(String? link) => switch (link?.split('/').elementAtOrNull(1)) {
+  'records' || 'rx' => '/records',
+  'bill' => '/appointments',
+  _ => link,
+};
 
 const notificationCategories = {
   'appointments': ('Appointments', 'Requests, confirmations and changes'),
@@ -31,13 +38,13 @@ const notificationCategories = {
 
 /// Newest first. Checked again every 20 seconds while something shows it.
 final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>((ref) async {
-  final signedIn = ref.watch(sessionProvider.select((s) => s.value?.id));
-  if (signedIn == null) return const [];
+  // An account waiting to be deleted is refused everything but "Keep my account" (423), so don't ask for it.
+  final (user, locked) = ref.watch(sessionProvider.select((s) => (s.value?.id, s.value?.deletionScheduledFor != null)));
+  if (user == null || locked) return const [];
   // ponytail: polling, because there is no push yet; replace with FCM/APNs messages.
   final timer = Timer(const Duration(seconds: 20), ref.invalidateSelf);
   ref.onDispose(timer.cancel);
-  return (await ref.read(apiProvider).get<List<dynamic>>('/me/notifications'))
-      .cast<J>()
+  return objs((await ref.read(apiProvider).get<J>('/me/notifications'))['items'])
       .map(AppNotification.fromJson)
       .toList();
 });
@@ -54,7 +61,9 @@ class NotificationsRepository {
 
   /// One, or all when [id] is null.
   Future<void> markRead([String? id]) async {
-    await _ref.read(apiProvider).post<void>('/me/notifications/read', {'id': ?id});
+    await _ref.read(apiProvider).post<void>('/me/notifications/read', {
+      if (id != null) 'ids': [id],
+    });
     _ref.invalidate(notificationsProvider);
   }
 

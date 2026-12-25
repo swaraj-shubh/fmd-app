@@ -155,7 +155,9 @@ void main() {
     await v.upload(kind: 'id_card', path: file.path, filename: 'id.jpg', idType: 'pan');
     expect(app.read(verificationProvider).value!.vcase!.doc('id_card')!.idType, 'pan');
     expect(app.read(verificationProvider).value!.canSubmit, isTrue);
+    final colleges = app.listen(collegeSearchProvider('dental'), (_, _) {}); // keep it alive through the debounce
     expect(await app.read(collegeSearchProvider('dental').future), isNotEmpty);
+    colleges.close();
     await v.submit();
     expect(app.read(verificationProvider).value!.status, 'submitted');
     await expectLater(
@@ -468,7 +470,7 @@ void main() {
     final desk = await newApp(backend: backend);
     await signIn(desk, '9000000009');
     Future<List<J>> inbox(ProviderContainer app) async =>
-        objs(await app.read(apiProvider).get<List<dynamic>>('/me/notifications'));
+        objs((await app.read(apiProvider).get<J>('/me/notifications'))['items']);
     List<String> titles(List<J> list) => [for (final n in list) n['title'] as String];
 
     expect(titles(await inbox(patient)), ['New sign-in to your account']);
@@ -505,7 +507,7 @@ void main() {
 
     final repo = patient.read(notificationsRepoProvider);
     await repo.markRead();
-    expect((await inbox(patient)).every((n) => n['read'] == true), isTrue);
+    expect((await inbox(patient)).every((n) => n['read_at'] != null), isTrue);
     await repo.setPreference('appointments', false);
     final before = (await inbox(patient)).length;
     await owner.read(apiProvider).patch<J>('/clinics/smile-studio/appointments/${booked.id}?date=${booked.date}', {

@@ -46,7 +46,7 @@ const _highlights = [
 ];
 
 class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
-  String _tab = Config.demo ? 'posts' : 'about';
+  String _tab = Config.full ? 'posts' : 'about';
 
   ImageProvider? _cover(Me me) {
     final c = me.raw['cover'] as String?;
@@ -105,14 +105,14 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
     final dp = me.dentistProfile;
     final kind = me.raw['account_kind'] as String? ?? (dp != null ? 'dentist' : 'patient');
     final clinic = me.workspaces.firstOrNull?.clinicName;
-    final canPost = Config.demo && me.canManage;
-    final mine = Config.demo ? ref.watch(myPostsProvider('mine')).value : null;
-    final savedPosts = Config.demo ? ref.watch(myPostsProvider('saved')).value : null;
-    final following = Config.demo ? ref.watch(followingProvider).value : null;
-    final savedDentists = Config.demo ? ref.watch(savedDentistsProvider).value : null;
+    final canPost = Config.full && me.canManage;
+    final mine = Config.full ? ref.watch(myPostsProvider('mine')).value : null;
+    final savedPosts = Config.full ? ref.watch(myPostsProvider('saved')).value : null;
+    final following = Config.full ? ref.watch(followingProvider).value : null;
+    final savedDentists = Config.full ? ref.watch(savedDentistsProvider).value : null;
 
     final tabs = [
-      if (Config.demo) ...[('posts', 'Posts', 'grid'), ('reels', 'Videos', 'videos'), ('saved', 'Saved', 'bookmark')],
+      if (Config.full) ...[('posts', 'Posts', 'grid'), ('reels', 'Videos', 'videos'), ('saved', 'Saved', 'bookmark')],
       ('about', 'About', 'user'),
     ];
     final headline = [
@@ -140,14 +140,14 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
             ? Trust.pending
             : null,
         cover: _cover(me),
-        coverChild: Config.demo
+        coverChild: Config.full
             ? CoverButton(me.raw['cover'] == null ? 'Add cover photo' : 'Change cover', onTap: () => _editCover(me))
             : null,
         photo: _MePhoto(me),
         role: _Role(kind, dp != null),
         headline: headline,
         actions: [
-          if (Config.demo && me.isDentist) ...[
+          if (Config.full && me.isDentist) ...[
             HyButton(
               'New post',
               icon: 'edit',
@@ -161,7 +161,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
             HyButton('Edit profile', icon: 'edit', primary: true, onTap: () => context.push('/account/edit')),
           HyIconButton('gear', label: 'Settings', onTap: () => context.push('/account/settings')),
         ],
-        stats: Config.demo
+        stats: Config.full
             ? [
                 Stat(
                   mine?.length ?? '–',
@@ -177,7 +177,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
                 ),
               ]
             : const [],
-        highlights: Config.demo
+        highlights: Config.full
             ? Highlights(
                 items: [
                   for (final h in _highlights)
@@ -477,7 +477,7 @@ class _About extends StatelessWidget {
             ],
           ),
         ),
-        if (Config.demo) _Following(following),
+        if (Config.full) _Following(following),
       ],
     );
   }

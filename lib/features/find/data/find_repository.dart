@@ -9,7 +9,7 @@ import '../../../core/state.dart';
 /// A search as the API takes it. A record, so equal searches share one cached answer.
 typedef SearchParams = ({String q, String? specialty, String? treatment, String? language, String sort, int page});
 
-/// Phase 2 (demo only): where, and "Available today". Sent to the server, never applied here.
+/// Where, and "Available today". Sent to the server, never applied here.
 final visitFilterProvider = NotifierProvider<VisitFilter, ({String? area, bool today})>(VisitFilter.new);
 
 class VisitFilter extends Notifier<({String? area, bool today})> {

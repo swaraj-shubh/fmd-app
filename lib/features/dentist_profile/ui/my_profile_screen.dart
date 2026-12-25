@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/tokens.dart';
+import '../../../core/format.dart';
 import '../../../core/models/me.dart';
 import '../../../core/rules/rules.dart' as rules;
 import '../../../core/state.dart';
@@ -54,7 +55,21 @@ class MyProfileScreen extends ConsumerWidget {
       onRefresh: () => ref.read(sessionProvider.notifier).reload(),
       children: [
         if (dp.suspendedReason != null)
-          ErrorBox("FMD has suspended your profile, so patients can't see it. Reason: ${dp.suspendedReason}"),
+          ErrorBox(
+            "FMD has suspended your profile, so patients can't see it. Reason: ${dp.suspendedReason}\n"
+            'You can still edit it. Contact FMD support if you have questions.',
+          ),
+        if (dp.hiddenForRenewal || dp.renewalDueBy != null)
+          Notice(
+            dp.hiddenForRenewal
+                ? "Your registration has expired, so patients can't see your profile. Your verification is kept. Send FMD "
+                      "your renewal receipt and your profile is visible again once it's approved."
+                : 'Your dental council registration has passed its renewal date. Send FMD your renewal receipt by '
+                      '${fmtDateIso(dp.renewalDueBy!)} to keep your profile visible to patients.',
+            color: dp.hiddenForRenewal ? T.error : T.warning,
+            icon: 'alert',
+            child: LinkText('Send your renewal →', onTap: () => context.go('/verify')),
+          ),
         ProfileHeader(
           name: rules.drName(me.fullName),
           avatar: OwnAvatar(me: me, size: 108),
@@ -75,7 +90,7 @@ class MyProfileScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (dp.photoHiddenReason != null) _hidden(dp.photoHiddenReason),
+              if (dp.photoHiddenReason != null) _hidden('Your photo: ${dp.photoHiddenReason}'),
               Wrap(
                 spacing: 10,
                 runSpacing: 6,
@@ -93,7 +108,7 @@ class MyProfileScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (dp.verified && dp.suspendedReason == null)
+              if (dp.verified && dp.suspendedReason == null && !dp.hiddenForRenewal)
                 LinkText('View your public profile →', onTap: () => context.push('/dentists/${dp.publicId}')),
               const Gap(10),
               Row(
@@ -124,12 +139,18 @@ class MyProfileScreen extends ConsumerWidget {
                     InfoRow('Council', dp.councilName),
                     InfoRow('Registration no.', dp.registrationNo),
                     InfoRow('Year', dp.registrationYear?.toString() ?? 'Not added yet'),
-                    Row(
+                    // Wraps instead of overflowing with large text.
+                    Wrap(
                       children: [
                         SizedBox(width: 130, child: Text('Status', style: T.bodyMuted)),
                         statusBadge(dp.verificationStatus),
                       ],
                     ),
+                    if (dp.pendingRegistration case final p?)
+                      InfoRow(
+                        'Waiting for FMD',
+                        '${p.number}: patients see the number above until FMD approves this one.',
+                      ),
                     LinkText(
                       dp.verified ? 'View verification' : 'Go to verification',
                       onTap: () => context.go('/verify'),
@@ -146,8 +167,12 @@ class MyProfileScreen extends ConsumerWidget {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _empty('Your degrees appear here once your verification is approved.'),
-                    LinkText('Go to verification', onTap: () => context.go('/verify')),
+                    _empty(
+                      dp.verified
+                          ? 'No degrees confirmed yet. Send your BDS (and any MDS) certificate for review.'
+                          : 'Your degrees appear here once your verification is approved.',
+                    ),
+                    LinkText(dp.verified ? 'Add a degree' : 'Go to verification', onTap: () => context.go('/verify')),
                   ],
                 )
               : Column(

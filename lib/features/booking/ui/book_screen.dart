@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/config.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/api/api_error.dart';
+import '../../../core/api/demo/demo_backend.dart' show UnionBackend;
 import '../../../core/rules/rules.dart' as rules;
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
@@ -11,6 +13,7 @@ import '../../find/data/find_repository.dart';
 import '../../payments/data/payments_repository.dart';
 import '../../find/ui/find_screen.dart' show publicPhoto;
 import '../data/booking_repository.dart';
+import 'visit_request_form.dart';
 import 'slot_picker.dart';
 
 /// Book an appointment (the website's /book/[dentistId]): choose day, time and reason, review, booked.
@@ -29,6 +32,9 @@ class BookScreen extends ConsumerStatefulWidget {
 
 class _BookScreenState extends ConsumerState<BookScreen> {
   final _note = TextEditingController();
+
+  /// A made-up dentist: nobody is really asked.
+  bool get _sample => Config.demo || UnionBackend.isSample(widget.publicId);
   int _step = 0; // 0 choose, 1 review, 2 booked
   String? _date, _time, _clinic, _error;
   String _reason = 'consultation';
@@ -149,7 +155,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                   ],
                 ),
               ),
-              const Pill('Demo', color: T.muted),
+              if (_sample) const Pill('Demo', color: T.muted),
             ],
           ),
           const Gap(18),
@@ -176,7 +182,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             ),
           ),
           const Gap(12),
-          if (widget.rescheduleId == null && _venue(slots.value)?.fee != null) ...[
+          if (widget.rescheduleId == null && _venue(slots.value)?.fee != null && _venue(slots.value)!.payOnline) ...[
             const Text(
               'How do you want to pay?',
               style: TextStyle(color: T.fg, fontWeight: FontWeight.w600),
@@ -198,6 +204,13 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             ),
           ] else
             const Notice('The clinic confirms your request. You pay at the clinic.'),
+          if (!_sample) ...[
+            const Gap(10),
+            Text(
+              'By asking, you agree that FMD gives the clinic your name, mobile number and note, to arrange this visit.',
+              style: T.small,
+            ),
+          ],
         ],
         if (_step == 2)
           StateView(
@@ -214,7 +227,15 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     loading: () => [const SkeletonList(count: 2, height: 120)],
     error: (e, _) => [ErrorView(e, onRetry: () => ref.invalidate(slotsProvider(widget.publicId)))],
     data: (days) {
-      if (days.isEmpty) return [const StateView(icon: 'cal', title: 'No open times in the next week')];
+      if (days.isEmpty) {
+        final clinics = ref.watch(venuesProvider(widget.publicId)).value;
+        return [
+          if (!Config.demo && widget.rescheduleId == null && clinics != null && clinics.isEmpty)
+            VisitRequestForm(widget.publicId)
+          else
+            const StateView(icon: 'cal', title: 'No open times in the next week'),
+        ];
+      }
       return [
         Text('Pick a clinic and time', style: T.cardTitle),
         const Gap(4),

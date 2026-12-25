@@ -68,8 +68,10 @@ class Session extends AsyncNotifier<Me?> {
     final api = ref.read(apiProvider);
     try {
       await api.post<void>(everywhere ? '/auth/logout-all' : '/auth/logout');
-    } catch (_) {
-      // Signed out locally either way.
+    } on ApiError catch (e) {
+      // This phone signs out either way, but "all devices" must not look done when the server never did it
+      // (401: this session was already over).
+      if (everywhere && e.status != 401) rethrow;
     }
     await api.clearSession();
     ref.invalidate(pendingInviteProvider);

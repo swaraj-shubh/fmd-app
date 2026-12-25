@@ -2,6 +2,9 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:fmd_app/core/api/api_client.dart';
 import 'package:fmd_app/core/api/api_error.dart';
+import 'package:fmd_app/core/reference.dart';
+import 'package:fmd_app/core/state.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_api.dart';
@@ -33,6 +36,12 @@ void main() {
     test('no response = offline', () async {
       final c = client(FakeAdapter({}));
       await expectLater(c.get<void>('/nowhere'), throwsA(isA<ApiError>().having((e) => e.offline, 'offline', isTrue)));
+    });
+    test('a failed load: two quick tries when offline, none after an answer', () {
+      const offline = ApiError(ApiError.offlineMessage, code: 'offline');
+      expect([for (var i = 0; i < 4; i++) retryLoad(i, offline)?.inMilliseconds], [400, 800, null, null]);
+      expect(retryLoad(0, const ApiError('Not found', status: 404, code: 'not_found')), isNull);
+      expect(retryLoad(0, const ApiError(ApiError.serverMessage, status: 500, code: 'server')), isNull);
     });
     test('an answer of the wrong shape is not "offline"', () async {
       final c = client(
@@ -144,5 +153,27 @@ void main() {
       expect(seen.headers.keys.map((k) => k.toLowerCase()), isNot(contains('origin')));
       expect(seen.headers['user-agent'], 'FMD/test');
     });
+  });
+
+  test('college search asks once when typing pauses, not for every letter', () async {
+    final a = FakeAdapter({
+      '/reference/colleges': (_) => (
+        200,
+        [
+          {'name': 'Government Dental College', 'state': 'Kerala'},
+        ],
+        {},
+      ),
+    });
+    final app = ProviderContainer(overrides: [apiProvider.overrideWithValue(client(a))]);
+    addTearDown(app.dispose);
+    for (final typed in ['go', 'gov', 'gove']) {
+      final letter = app.listen(collegeSearchProvider(typed), (_, _) {});
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      letter.close();
+    }
+    app.listen(collegeSearchProvider('gover'), (_, _) {});
+    expect(await app.read(collegeSearchProvider('gover').future), ['Government Dental College']);
+    expect(a.calls, ['GET /reference/colleges']);
   });
 }

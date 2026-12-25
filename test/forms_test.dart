@@ -7,10 +7,12 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fmd_app/app/config.dart';
+import 'package:fmd_app/app/router.dart';
 import 'package:fmd_app/app/theme/tokens.dart';
 import 'package:fmd_app/core/api/api_client.dart';
 import 'package:fmd_app/core/api/api_error.dart';
 import 'package:fmd_app/core/models/me.dart';
+import 'package:fmd_app/core/models/providers.dart';
 import 'package:fmd_app/core/state.dart';
 import 'package:fmd_app/core/widgets/ui.dart';
 import 'package:fmd_app/features/account/ui/edit_details_screen.dart';
@@ -18,7 +20,10 @@ import 'package:fmd_app/features/account/ui/keep_account_screen.dart';
 import 'package:fmd_app/features/account/ui/security_widgets.dart';
 import 'package:fmd_app/features/auth/ui/auth_screens.dart';
 import 'package:fmd_app/features/auth/ui/code_screen.dart';
+import 'package:fmd_app/features/booking/ui/visit_request_form.dart';
+import 'package:fmd_app/features/dentist_profile/ui/my_profile_screen.dart';
 import 'package:fmd_app/features/dentist_profile/ui/registration_form.dart';
+import 'package:fmd_app/features/find/ui/dentist_sheet.dart';
 import 'package:fmd_app/features/find/ui/profile_screen.dart';
 import 'package:fmd_app/features/verification/ui/upload_slot.dart';
 import 'package:fmd_app/features/verification/ui/verification_screen.dart';
@@ -120,8 +125,206 @@ void main() {
     expect(find.textContaining('24 Jan 2027'), findsNothing);
   });
 
-  // Config.demo is a build define: run with --dart-define=FMD_DATA=api to include this one.
-  testWidgets("a dentist's Clinic tab shows the listed clinic, its address and split hours", skip: Config.demo, (
+  /// A signed-in dentist: the recorded account with [profile] on top of a bare verified one.
+  Map<String, dynamic> dentist([Map<String, dynamic> profile = const {}]) => {
+    ...meJson,
+    'dentist_profile': {
+      'public_id': 'FMD-D-12345678',
+      'council': 'KA',
+      'council_name': 'Karnataka State Dental Council',
+      'registration_no': 'A-100',
+      'registration_year': 2015,
+      'verification_status': 'verified',
+      ...profile,
+    },
+  };
+
+  Future<void> myProfile(WidgetTester t, Map<String, dynamic> p) =>
+      pump(t, const Scaffold(body: MyProfileScreen()), FakeAdapter({'/auth/me': (_) => (200, dentist(p), {})}));
+
+  testWidgets('My profile: a renewal that is due names the last day, and patients still see the profile', (t) async {
+    await myProfile(t, {'renewal_due_by': '2026-12-31'});
+    expect(find.textContaining('renewal receipt by 31 Dec 2026'), findsOneWidget);
+    expect(find.text('View your public profile →'), findsOneWidget);
+  });
+
+  testWidgets('My profile: a lapsed registration says so and hides the public link; a new number waits', (t) async {
+    await myProfile(t, {
+      'hidden_for_renewal': true,
+      'renewal_due_by': '2026-12-01',
+      'pending_registration': {'council': 'MH', 'registration_no': 'B-200', 'registration_year': 2016},
+    });
+    expect(find.textContaining("patients can't see your profile"), findsOneWidget);
+    expect(find.text('View your public profile →'), findsNothing);
+    expect(find.textContaining('B-200: patients see the number above'), findsOneWidget);
+    expect(find.text('Add a degree'), findsOneWidget);
+  });
+
+  testWidgets('a verified dentist edits the registration that is waiting for FMD', (t) async {
+    final me = Me.fromJson(
+      dentist({
+        'pending_registration': {'council': 'MH', 'registration_no': 'B-200', 'registration_year': 2016},
+      }),
+    );
+    await pump(
+      t,
+      Scaffold(
+        body: SingleChildScrollView(
+          child: RegistrationForm(dp: me.dentistProfile, onSaved: () {}),
+        ),
+      ),
+      FakeAdapter({
+        '/reference/dental-councils': (_) => (
+          200,
+          [
+            {'code': 'KA', 'name': 'Karnataka'},
+            {'code': 'MH', 'name': 'Maharashtra'},
+          ],
+          {},
+        ),
+      }),
+    );
+    expect(find.textContaining('Patients still see A-100'), findsOneWidget);
+    expect(find.text('B-200'), findsOneWidget);
+    expect(find.text('2016'), findsOneWidget);
+    expect(find.text('Maharashtra'), findsOneWidget);
+    expect(find.textContaining('Your profile stays verified'), findsOneWidget);
+    expect(find.textContaining('resets verification'), findsNothing);
+  });
+
+  testWidgets("verified with no application kept: You're verified, not a blank start", (t) async {
+    await pump(
+      t,
+      const Scaffold(body: VerificationScreen()),
+      FakeAdapter({
+        '/auth/me': (_) => (200, dentist(), {}),
+        '/me/verification': (_) => (200, {'case': null, 'requirements': <Object>[]}, {}),
+      }),
+    );
+    expect(find.text("You're verified"), findsOneWidget);
+    expect(find.text('Add a specialty or update documents'), findsOneWidget);
+    expect(find.text('Start verification'), findsNothing);
+  });
+
+  testWidgets('the simulated identity check passes in the app, without opening a page', (t) async {
+    Map<String, dynamic> state(bool done) => {
+      'case': {'id': 'c', 'status': 'draft', 'qualifications': <Object>[], 'documents': <Object>[]},
+      'requirements': [
+        {'key': 'identity', 'label': 'Identity and selfie check', 'done': done},
+      ],
+      'can_edit': true,
+      'identity_test_mode': true,
+      'identity_attempts_left': 3,
+    };
+    final api = await pump(
+      t,
+      const Scaffold(body: VerificationScreen()),
+      FakeAdapter({
+        '/auth/me': (_) => (200, dentist({'verification_status': 'unverified'}), {}),
+        '/me/verification': (_) => (200, state(false), {}),
+        '/me/verification/identity': (_) => (200, {'url': 'http://localhost:3000/dentist-profile/verify?kyc=done'}, {}),
+        '/me/verification/identity/refresh': (_) => (200, state(true), {}),
+      }),
+    );
+    await tapText(t, 'Start identity check');
+    await t.pumpAndSettle();
+    expect(api.calls.last, 'POST /me/verification/identity/refresh');
+    expect(find.text('Review and submit'), findsOneWidget); // the step is done, so the last one opens
+  });
+
+  test('"Sign out of all devices" that never reached the server is an error, not a sign-out', () async {
+    var up = false;
+    final api = FakeAdapter({
+      '/auth/me': (_) => (200, meJson, {}),
+      '/auth/logout-all': (_) => up ? (204, null, {}) : (503, null, {}),
+    });
+    final c = ProviderContainer(
+      overrides: [
+        apiProvider.overrideWithValue(
+          ApiClient(baseUrl: 'http://api.test/api/v1', jar: CookieJar(), userAgent: 'FMD/test', adapter: api),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    await c.read(sessionProvider.future);
+    await expectLater(c.read(sessionProvider.notifier).signOut(everywhere: true), throwsA(isA<ApiError>()));
+    expect(c.read(sessionProvider).value, isNotNull);
+    up = true;
+    await c.read(sessionProvider.notifier).signOut(everywhere: true);
+    expect(c.read(sessionProvider).value, isNull);
+  });
+
+  test("search cards show the clinic's fee and whether it is open", () {
+    String? line(Map<String, dynamic> clinic) => ProviderCard.fromJson({
+      'public_id': 'x',
+      'name': 'A',
+      'clinic': {'name': 'C', 'city': 'B', ...clinic},
+    }).clinicNow;
+    expect(line({'open_now': true, 'fee_min': 500, 'fee_max': 1200}), 'Open now · Consultation ₹500 – ₹1,200');
+    expect(line({'open_now': false, 'fee_min': 500, 'fee_max': 500}), 'Consultation ₹500');
+    expect(line({'open_now': false, 'fee_min': null, 'fee_max': null}), isNull);
+  });
+
+  testWidgets('a dentist with no clinic is asked for a rough time, and the request can be withdrawn', (t) async {
+    final sent = <Map<String, Object?>>[];
+    Map<String, Object?> request(String status) => {
+      'id': 'r1',
+      'dentist': {'public_id': 'FMD-D-12345678', 'name': 'Asha Test'},
+      'status': status,
+      'when_label': 'this week',
+      'reply': null,
+    };
+    final api = await pump(
+      t,
+      const Scaffold(body: SingleChildScrollView(child: VisitRequestForm('FMD-D-12345678'))),
+      FakeAdapter({
+        '/me/visit-requests': (_) => (200, sent, {}),
+        '/providers/FMD-D-12345678/visit-requests': (_) {
+          sent.add(request('requested'));
+          return (201, sent.single, {});
+        },
+        '/me/visit-requests/r1/withdraw': (_) {
+          sent[0] = request('withdrawn');
+          return (200, sent.single, {});
+        },
+      }),
+    );
+    await t.pumpAndSettle();
+    await tapText(t, 'Send request');
+    await t.pumpAndSettle();
+    expect(find.text('You asked for a visit this week.'), findsOneWidget);
+    await tapText(t, 'Withdraw request');
+    await t.pumpAndSettle();
+    expect(find.text('Send request'), findsOneWidget);
+    expect(api.calls.where((c) => c.startsWith('POST')), hasLength(2));
+  });
+
+  // A production build hides what the backend doesn't serve yet. Run with --dart-define-from-file=env/production.json
+  // to include this one and the next.
+  testWidgets('the dentist preview offers no Book button in production', skip: Config.full, (t) async {
+    final card = ProviderCard.fromJson({'public_id': 'FMD-D-12345678', 'name': 'Asha Test'});
+    await pump(
+      t,
+      Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showDentistSheet(context, card, profilePath: '/dentists/FMD-D-12345678'),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+      FakeAdapter({
+        '/providers/FMD-D-12345678': (_) => (200, {'public_id': 'FMD-D-12345678', 'name': 'Asha Test'}, {}),
+      }),
+    );
+    await tapText(t, 'open');
+    await t.pumpAndSettle();
+    expect(find.text('Full profile'), findsOneWidget);
+    expect(find.text('Book'), findsNothing);
+    expect(find.text('Clinic will confirm a time'), findsNothing);
+  });
+
+  testWidgets("a dentist's Clinic tab shows the listed clinic, its address and split hours", skip: Config.full, (
     t,
   ) async {
     await pump(
@@ -435,6 +638,75 @@ void main() {
       );
       expect(api.calls.where((c) => c.startsWith('PATCH')), isEmpty);
     });
+  });
+
+  group("with the app's own router", () {
+    /// The signed-in app, opened on [path].
+    Future<(ProviderContainer, FakeAdapter)> open(WidgetTester t, String path) async {
+      t.view.physicalSize = const Size(1080, 6000);
+      t.view.devicePixelRatio = 2.6;
+      addTearDown(t.view.reset);
+      final api = FakeAdapter({
+        '/auth/me': (_) => (200, meJson, {}),
+        '/me': (_) => (200, {...meJson, 'city': 'Indore'}, {}),
+        '/reference/indian-states': (_) => (200, <Object>[], {}),
+        '/reference/countries': (_) => (200, <Object>[], {}),
+      });
+      final client = ApiClient(
+        baseUrl: 'http://api.test/api/v1',
+        jar: CookieJar(),
+        userAgent: 'FMD/test',
+        adapter: api,
+      );
+      final container = ProviderContainer(overrides: [apiProvider.overrideWithValue(client)]);
+      addTearDown(container.dispose);
+      await t.runAsync(() => container.read(sessionProvider.future));
+      final router = container.read(routerProvider)..go('/how');
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
+        ),
+      );
+      await t.pumpAndSettle();
+      router.push(path);
+      await t.pumpAndSettle();
+      return (container, api);
+    }
+
+    testWidgets('saving personal details closes the form (a router refresh must not put it back)', (t) async {
+      final (_, api) = await open(t, '/account/edit');
+      await tapText(t, 'Save changes');
+      await t.pumpAndSettle();
+      expect(api.calls, contains('PATCH /me'));
+      expect(find.byType(EditDetailsScreen), findsNothing);
+    });
+
+    testWidgets('after a password change, Log in opens and says why', (t) async {
+      final (container, _) = await open(t, '/account/edit');
+      container.read(routerProvider).go('/account/edit'); // not on top of a public page, which would stay
+      await t.pumpAndSettle();
+      await t.runAsync(() => container.read(sessionProvider.notifier).endedByServer('Password changed.'));
+      await t.pumpAndSettle();
+      expect(find.text('Password changed.'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the mobile field leaves room for the number beside the country code', (t) async {
+    t.view.physicalSize = const Size(393, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final number = TextEditingController();
+    addTearDown(number.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: Scaffold(
+          body: PhoneField(controller: number, country: 'IN', onCountry: (_) {}),
+        ),
+      ),
+    );
+    expect(t.getSize(find.byType(EditableText)).width, greaterThan(180));
   });
 
   testWidgets("a busy button can't be pressed twice", (t) async {

@@ -53,8 +53,8 @@ class CountUp extends StatelessWidget {
     this.style,
     this.duration = const Duration(milliseconds: 900),
   });
-  final int value;
-  final String Function(int) format;
+  final num value;
+  final String Function(num) format;
   final TextStyle? style;
   final Duration duration;
   @override
@@ -62,7 +62,7 @@ class CountUp extends StatelessWidget {
     tween: Tween(begin: 0, end: value.toDouble()),
     duration: duration,
     curve: Curves.easeOutCubic,
-    builder: (_, v, _) => Text(format(v.round()), style: style),
+    builder: (_, v, _) => Text(format(v == value ? value : v.round()), style: style),
   );
 }
 

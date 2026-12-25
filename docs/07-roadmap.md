@@ -3,20 +3,22 @@
 The prototype's "Full idea" mode (about 140 screens, 5 roles) is the long-term map. Build each part only when
 its backend exists. Ask the backend team for the order; this is a suggestion.
 
-| Phase | What | Backend today | App status (29 Nov 2026) |
+| Phase | What | Backend today | App status (25 Dec 2026) |
 |---|---|---|---|
 | 1 | Sign-in, account, Find a dentist, dentist verification and profile, Clinic OS basics | **Ready** (03-phase1-screens.md) | ✅ Built; works against the real local backend or demo data |
-| 2 | Booking and appointments (patient), clinic locations and timings | Missing | 🟡 Demo only (apis-phase2.md) |
+| 2 | Booking and appointments (patient), clinic locations and timings | **Ready** on `staging`; changing a visit is on backend branch `feat/app-payments` | ✅ Works on the real backend |
 | 3 | Clinic OS: today, calendar, patients, tasks | Missing | 🟡 Demo only (apis-phase3.md) |
-| 4 | Patient records and sharing (vault, access history) | Missing | 🟡 Demo only (apis-phase4.md) |
-| 5 | Notifications and push | Missing | 🟡 In-app only, demo (apis-phase5.md); no push yet |
-| 6 | Explore (posts, clips, Moments), chat, FMD AI assistant | Missing | 🟡 Demo only, scripted AI (apis-phase6.md) |
-| 6b | FMD Edge (human concierge: request, options, choose and book) | Missing (the website has it as sample data) | 🟡 Demo only (`/me/edge`, `lib/core/api/demo/demo_edge.dart`) |
-| 6c | Appointment page (manage one visit) and payments: Razorpay-style checkout, receipts, refunds, SaveIN no-cost EMI | Missing (no payment or appointment-detail endpoints) | 🟡 Demo only (`/me/payments`, `/me/appointments/{id}`, `lib/core/api/demo/demo_payments.dart`, docs/apis-payments.md) |
-| 7 | Jobs and consultations, billing, reports, memberships and payments | Missing | 🟡 Demo only, no real payments (apis-phase7-8.md). Jobs match the website (Consultation not yet) |
-| 8 | Dental students (FMD Scholar), dental companies | Missing | 🟡 Demo only (apis-phase7-8.md) |
+| 4 | Patient records and sharing (vault, access history) | Clinic files, bills and visits ready; own uploads and sharing missing | 🟡 Clinic files real; own uploads and sharing kept on the phone |
+| 5 | Notifications and push | In-app list ready; no push | ✅ In-app list and phone alerts work on the real backend; no push yet |
+| 6 | Explore (posts, clips, Moments), chat, FMD AI assistant | Content API exists but is off by default; chat and AI missing | 🟡 Sample data on the phone, scripted AI (apis-phase6.md) |
+| 6b | FMD Edge (human concierge: request, options, choose and book) | Missing | 🟡 Sample data on the phone (`/me/edge`) |
+| 6c | Appointment page (manage one visit) and payments: Razorpay-style checkout, receipts, refunds, SaveIN no-cost EMI | Visits, bills and receipts ready; paying bills built but off by default; paying the consultation fee and refunds on branch `feat/app-payments`; no SaveIN | 🟡 Works end to end in test mode. Real money needs Razorpay partner keys, `PAYMENTS_ENABLED` and Razorpay's checkout in the app |
+| 7 | Jobs and consultations, billing, reports, memberships and payments | Missing | 🟡 Sample data on the phone, no real payments (apis-phase7-8.md) |
+| 8 | Dental students (FMD Scholar), dental companies | Missing | 🟡 Sample data on the phone (apis-phase7-8.md) |
 
-✅ done · 🟡 screens work on demo data, waiting for the backend API · ⬜ not started
+✅ done · 🟡 screens work, but some or all of it is sample data on the phone until the backend has an API · ⬜ not started
+
+Sample data never shows in a production build (`Config.full`, see `08-app-decisions.md`, "One app: the demo's screens on the real backend").
 
 **Keep this table up to date** whenever a phase changes.
 

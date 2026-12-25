@@ -160,6 +160,16 @@ class DentistProfile {
       memberships = _items(raw['memberships']),
       experience = _items(raw['experience']),
       suspendedReason = raw['suspended_reason'] as String?,
+      pendingRegistration = switch (raw['pending_registration']) {
+        final J p => (
+          council: p['council'] as String,
+          number: p['registration_no'] as String,
+          year: p['registration_year'] as int?,
+        ),
+        _ => null,
+      },
+      renewalDueBy = raw['renewal_due_by'] as String?,
+      hiddenForRenewal = raw['hidden_for_renewal'] as bool? ?? false,
       percent = (raw['completeness'] as J?)?['percent'] as int? ?? 0,
       missing = strs((raw['completeness'] as J?)?['missing']);
 
@@ -175,6 +185,13 @@ class DentistProfile {
   final String? about, aboutHiddenReason, photoHiddenReason, suspendedReason;
   final List<ProfileItem> practiceAreas, treatments, awards, memberships, experience;
   final int percent;
+
+  /// A verified dentist's new registration, waiting for FMD. Patients still see the verified one.
+  final ({String council, String number, int? year})? pendingRegistration;
+
+  /// The last day to get a renewal approved (set once the registration's date has passed), then hidden from patients.
+  final String? renewalDueBy;
+  final bool hiddenForRenewal;
 
   bool get verified => verificationStatus == 'verified';
   bool get hasRegistration => council != null && registrationYear != null;

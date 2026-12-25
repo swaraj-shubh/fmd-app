@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/config.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/api/api_error.dart';
+import '../../../core/api/demo/demo_backend.dart' show UnionBackend;
 import '../../../core/models/me.dart' show ProfileItem;
 import '../../../core/models/providers.dart';
 import '../../../core/rules/rules.dart' as rules;
@@ -33,7 +34,7 @@ class PublicProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
-  String _tab = Config.demo ? 'posts' : 'about';
+  String _tab = Config.full ? 'posts' : 'about';
 
   Widget _back() => Align(
     alignment: Alignment.centerLeft,
@@ -103,24 +104,24 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
   Widget _page(ProviderDetail d) {
     final id = d.publicId;
-    final demoClinic = Config.demo ? ref.watch(providerClinicProvider(id)).value : null;
+    final demoClinic = Config.full ? ref.watch(providerClinicProvider(id)).value : null;
     final clinicName = demoClinic?.name ?? d.clinics.firstOrNull?.name;
     final clinicCity = demoClinic?.city ?? d.clinics.firstOrNull?.city;
     final signedIn = ref.watch(sessionProvider).value != null;
-    final creator = Config.demo ? ref.watch(creatorProvider(id)).value : null;
+    final creator = Config.full ? ref.watch(creatorProvider(id)).value : null;
     final saved =
-        Config.demo &&
+        Config.full &&
         signedIn &&
         (ref.watch(savedDentistsProvider).value ?? const []).any((x) => x['public_id'] == id);
     final following = creator?['following'] == true;
     final exp = rules.experienceLine(d.experienceYears, d.specialistYears);
-    final spec = d.specialties.isEmpty ? 'Dentist' : d.specialties.join(', ');
+    final spec = d.specialties.isEmpty ? null : d.specialties.join(', '); // the pill already says Dentist
     final headline = [clinicName, clinicCity].whereType<String>().where((s) => s.isNotEmpty).join(', ');
 
     final tabs = [
-      if (Config.demo) ('posts', 'Posts', 'grid'),
+      if (Config.full) ('posts', 'Posts', 'grid'),
       ('about', 'About', 'info'),
-      if (Config.demo) ('book', 'Book', 'cal'),
+      if (Config.full) ('book', 'Book', 'cal'),
       ('clinic', 'Clinic', 'building'),
     ];
 
@@ -132,12 +133,12 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       head: ProfileHead(
         name: rules.drName(d.name),
         trust: Trust.verified,
-        cover: Config.demo ? AssetImage('data/covers/c${id.hashCode.abs() % 6}.webp') : null,
+        cover: Config.full ? AssetImage('data/covers/c${id.hashCode.abs() % 6}.webp') : null,
         photo: _Photo(d),
-        badges: Config.demo ? const ProfileTag('Demo') : null,
+        badges: Config.demo || UnionBackend.isSample(id) ? const ProfileTag('Demo') : null,
         role: RolePill(icon: 'stethoscope', label: 'Dentist', detail: spec),
         headline: headline,
-        actions: Config.demo
+        actions: Config.full
             ? [
                 HyButton('Book', icon: 'cal', primary: true, onTap: () => context.push('/book/$id')),
                 HyButton(
@@ -189,8 +190,8 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       panel: switch (_tab) {
         'posts' => _PostsPanel(id),
         'book' => _BookPanel(id),
-        'clinic' => Config.demo ? _VenuesPanel(id) : _ClinicPanel(d.clinics),
-        _ => _AboutPanel(d, onBook: () => setState(() => _tab = Config.demo ? 'book' : 'clinic')),
+        'clinic' => Config.full ? _VenuesPanel(id) : _ClinicPanel(d.clinics),
+        _ => _AboutPanel(d, onBook: () => setState(() => _tab = Config.full ? 'book' : 'clinic')),
       },
     );
   }
@@ -490,7 +491,7 @@ class _AboutPanelState extends State<_AboutPanel> {
                             foregroundColor: const Color(0xFFC4CBDA),
                           ),
                           child: Text(
-                            Config.demo ? 'Book' : 'Clinic',
+                            Config.full ? 'Book' : 'Clinic',
                             style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                           ),
                         ),

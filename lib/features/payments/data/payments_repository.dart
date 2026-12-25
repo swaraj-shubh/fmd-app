@@ -55,7 +55,7 @@ class EmiPlan {
 class PayLine {
   PayLine(this.label, this.amount);
   final String label;
-  final int amount;
+  final num amount;
 }
 
 /// One thing to pay for: an appointment's fee, a treatment bill or a membership. The server owns the amount.
@@ -65,8 +65,8 @@ class PayOrder {
       kind = j['kind'] as String,
       refId = j['ref_id'] as String,
       description = j['description'] as String,
-      amount = (j['amount'] as num).toInt(),
-      breakdown = objs(j['breakdown']).map((l) => PayLine(l['label'] as String, (l['amount'] as num).toInt())).toList(),
+      amount = j['amount'] as num,
+      breakdown = objs(j['breakdown']).map((l) => PayLine(l['label'] as String, l['amount'] as num)).toList(),
       status = j['status'] as String,
       paymentId = j['payment_id'] as String?,
       receiptNo = j['receipt_no'] as String?,
@@ -84,7 +84,8 @@ class PayOrder {
       emiPlans = objs((j['emi_offer'] as Map)['plans']).map(EmiPlan.fromJson).toList();
   final String orderId, kind, refId, description, status, billedName, billedPhone;
   final String? paymentId, receiptNo, method, methodLabel;
-  final int amount, emiMin;
+  final num amount; // rupees, with paise when a bill has GST
+  final int emiMin;
   final List<PayLine> breakdown;
   final DateTime createdAt;
   final DateTime? paidAt;
@@ -110,14 +111,14 @@ class PaymentRow {
       receiptNo = j['receipt_no'] as String?,
       kind = j['kind'] as String,
       description = j['description'] as String,
-      amount = (j['amount'] as num).toInt(),
+      amount = j['amount'] as num,
       status = j['status'] as String,
       methodLabel = j['method_label'] as String?,
       paidAt = j['paid_at'] == null ? null : DateTime.parse(j['paid_at'] as String),
-      refunded = (j['refunded'] as num).toInt();
+      refunded = j['refunded'] as num;
   final String orderId, kind, description, status;
   final String? receiptNo, methodLabel;
-  final int amount, refunded;
+  final num amount, refunded;
   final DateTime? paidAt;
 }
 

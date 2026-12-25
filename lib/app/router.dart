@@ -93,7 +93,14 @@ String? redirectFor(
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref
-    ..listen(sessionProvider, (_, _) => refresh.value++)
+    // Only what [redirectFor] reads. A refresh re-applies the current stack, so refreshing on every account change
+    // undid the pop of a form that had just saved.
+    ..listen(
+      sessionProvider.select(
+        (s) => (s.hasValue, s.value?.id, s.value?.isDentist, s.value?.deletionScheduledFor != null),
+      ),
+      (_, _) => refresh.value++,
+    )
     ..onDispose(refresh.dispose);
 
   GoRoute r(String path, Widget Function(GoRouterState s) build) => GoRoute(path: path, builder: (_, s) => build(s));
@@ -103,13 +110,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final s = ref.read(sessionProvider);
+      final n = ref.read(sessionProvider.notifier);
       return redirectFor(
         state.uri,
         restored: s.hasValue,
         signedIn: s.value != null,
         isDentist: s.value?.isDentist ?? false,
         pendingInvite: ref.read(pendingInviteProvider),
-        expired: ref.read(sessionProvider.notifier).expired,
+        expired: n.expired || n.notice != null, // Log in shows why
         deleting: s.value?.deletionScheduledFor != null,
       );
     },
@@ -187,7 +195,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         navigatorContainerBuilder: (context, shell, children) => Consumer(
           builder: (context, ref, _) => TabSlider(
             current: shell.currentIndex,
-            order: [for (final t in dockTabsFor(ref.watch(sessionProvider).value, demo: Config.demo)) t.branch],
+            order: [for (final t in dockTabsFor(ref.watch(sessionProvider).value, demo: Config.full)) t.branch],
             onGo: (branch) => shell.goBranch(branch),
             children: children,
           ),
@@ -195,20 +203,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state, shell) => Consumer(
           builder: (context, ref, _) => DockScaffold(
             shell: shell,
-            tabs: dockTabsFor(ref.watch(sessionProvider).value, demo: Config.demo),
+            tabs: dockTabsFor(ref.watch(sessionProvider).value, demo: Config.full),
           ),
         ),
         branches: [
-          StatefulShellBranch(preload: Config.demo, routes: [r('/home', (_) => const HomeScreen())]),
-          StatefulShellBranch(preload: Config.demo, routes: [r('/find', (_) => const FindScreen())]),
+          StatefulShellBranch(preload: Config.full, routes: [r('/home', (_) => const HomeScreen())]),
+          StatefulShellBranch(preload: Config.full, routes: [r('/find', (_) => const FindScreen())]),
           StatefulShellBranch(preload: Config.demo, routes: [r('/profile', (_) => const MyProfileScreen())]),
           StatefulShellBranch(preload: Config.demo, routes: [r('/verify', (_) => const VerificationScreen())]),
-          StatefulShellBranch(preload: Config.demo, routes: [r('/account', (_) => const MeProfileScreen())]),
-          StatefulShellBranch(preload: Config.demo, routes: [r('/appointments', (_) => const AppointmentsScreen())]),
-          StatefulShellBranch(preload: Config.demo, routes: [r('/records', (_) => const RecordsScreen())]),
-          StatefulShellBranch(preload: Config.demo, routes: [r('/explore', (_) => const ExploreScreen())]),
-          StatefulShellBranch(preload: Config.demo, routes: [r('/assistant', (_) => const AssistantScreen())]),
-          StatefulShellBranch(preload: Config.demo, routes: [r('/jobs', (_) => const JobsScreen())]),
+          StatefulShellBranch(preload: Config.full, routes: [r('/account', (_) => const MeProfileScreen())]),
+          StatefulShellBranch(preload: Config.full, routes: [r('/appointments', (_) => const AppointmentsScreen())]),
+          StatefulShellBranch(preload: Config.full, routes: [r('/records', (_) => const RecordsScreen())]),
+          StatefulShellBranch(preload: Config.full, routes: [r('/explore', (_) => const ExploreScreen())]),
+          StatefulShellBranch(preload: Config.full, routes: [r('/assistant', (_) => const AssistantScreen())]),
+          StatefulShellBranch(preload: Config.full, routes: [r('/jobs', (_) => const JobsScreen())]),
         ],
       ),
     ],

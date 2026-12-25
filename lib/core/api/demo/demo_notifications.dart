@@ -53,15 +53,25 @@ extension DemoNotifications on DemoBackend {
   _Res _notificationRoutes(String m, List<String> seg, J b, J me) {
     final mine = objs(_notes).where((n) => n['user_id'] == me['id']).toList();
     if (m == 'GET' && seg.isEmpty) {
-      return _Res(200, [
-        for (final n in mine.reversed) {...n}..remove('user_id'),
-      ]);
+      // The real server's shape (schemas/notifications.py).
+      return _Res(200, {
+        'items': [
+          for (final n in mine.reversed)
+            {
+              for (final k in const ['id', 'kind', 'title', 'body', 'link']) k: n[k],
+              'created_at': n['at'],
+              'read_at': n['read'] == true ? n['at'] : null,
+            },
+        ],
+        'unread': mine.where((n) => n['read'] != true).length,
+      });
     }
     if (m == 'POST' && seg.length == 1 && seg[0] == 'read') {
-      for (final n in mine.where((n) => b['id'] == null || n['id'] == b['id'])) {
+      final ids = b['ids'] as List?;
+      for (final n in mine.where((n) => ids == null || ids.contains(n['id']))) {
         n['read'] = true;
       }
-      return _Res(204);
+      return _Res(200, mine.where((n) => n['read'] != true).length);
     }
     if (seg.length == 1 && seg[0] == 'preferences') {
       final prefs = _prefs(me['id'] as String);

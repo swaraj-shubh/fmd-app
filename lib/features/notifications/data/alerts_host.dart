@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/config.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/state.dart';
@@ -41,7 +42,12 @@ class _AlertsHostState extends ConsumerState<AlertsHost> {
           settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_fmd')),
           onDidReceiveNotificationResponse: (r) {
             final link = r.payload;
-            if (link != null && link.startsWith('/')) ref.read(routerProvider).go(link);
+            // The links open booking, records and bills, which a production build doesn't have yet: show the list instead.
+            if (!Config.full) {
+              ref.read(routerProvider).push('/notifications');
+            } else if (link != null && link.startsWith('/')) {
+              ref.read(routerProvider).go(link);
+            }
           },
         )
         .then((_) => _ready = true);

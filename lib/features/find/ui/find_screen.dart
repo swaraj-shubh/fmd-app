@@ -178,13 +178,13 @@ class _FindScreenState extends ConsumerState<FindScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (Config.demo)
+            if (Config.full)
               SelectField<String?>(
                 key: ValueKey('area-${visit.area}'),
                 label: 'City or area',
-                hint: 'Anywhere in Bengaluru',
+                hint: Config.demo ? 'Anywhere in Bengaluru' : 'Anywhere',
                 items: {
-                  null: 'Anywhere in Bengaluru',
+                  null: Config.demo ? 'Anywhere in Bengaluru' : 'Anywhere',
                   for (final a in ref.watch(areasProvider).value ?? const <String>[]) a: a,
                 },
                 value: visit.area,
@@ -215,7 +215,7 @@ class _FindScreenState extends ConsumerState<FindScreen> {
         ),
       ),
       const Gap(18),
-      if (Config.demo) ...[
+      if (Config.full) ...[
         VisitTabs(
           today: visit.today,
           onChanged: (t) => _visit(area: visit.area, today: t),

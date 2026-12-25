@@ -433,7 +433,9 @@ Two ways to ask, depending on the dentist:
 | **GET** `/providers/{public_id}/availability` | public | ?`start: date; days*: int (≥1, ≤14)=7; treatment_code*: string (≤50 ch)?` | `Availability` | One dentist's free times at each listed clinic they work at. Shares the same 120/min |
 | **POST** `/public/clinics/{clinic_id}/appointment-requests` | user | `AppointmentRequestCreate` | 201 `MyAppointment` | Asks for a time and holds it. 10/min per IP |
 | **GET** `/me/appointments` | user | - | `MyAppointment[]` | Visits this account asked for: last 90 days and everything ahead, soonest first (100 at most) |
-| **POST** `/me/appointments/{appointment_id}/cancel` | user | - | `MyAppointment` | Cancels one before it starts |
+| **PATCH** `/me/appointments/{appointment_id}` | user | `starts_at?`, `note?` | `MyAppointment` | Moves it (same clinic and dentist; back to `requested` until the clinic confirms) or changes its note. **Only on backend branch `feat/app-payments`**, which also adds `dentist_id`, `created_at`, `confirmed_at` and `cancelled_at` to `MyAppointment` |
+| **POST** `/me/appointments/{appointment_id}/cancel` | user | - | `MyAppointment` | Cancels one before it starts. On `feat/app-payments`, a fee paid online is refunded by the policy |
+| **POST** `/me/appointments/{appointment_id}/pay` | user | - | 201 `Checkout` | Starts paying the consultation fee online. 20/hour per user, shared with bills. **Only on backend branch `feat/app-payments`** |
 | **POST** `/providers/{public_id}/visit-requests` | user | `VisitRequestCreate` | 201 `VisitRequestRead` | Asks a dentist with no clinic for a visit. 10/min per IP |
 | **GET** `/me/visit-requests` | user | - | `VisitRequestRead[]` | Requests this account sent in the last 90 days, newest first (50 at most) |
 | **POST** `/me/visit-requests/{visit_id}/withdraw` | user | - | `VisitRequestRead` | Withdraws an unanswered one |
@@ -565,6 +567,16 @@ these routes answer 404 `Online payments aren't switched on yet.`
    the money goes to the clinic. It expires after 30 minutes.
 3. Send the checkout's `order_id`, `payment_id` and `signature` to `confirm`. A bad signature is 403.
 4. If the app was closed midway, poll `GET /me/payments/{id}`: the provider's webhook also records the payment.
+
+**Paying a visit's consultation fee** (backend branch `feat/app-payments`, migration 0063, DECISIONS D106 to D108)
+
+- `POST /me/appointments/{id}/pay`, then the same checkout and `confirm` as a bill. Paying confirms a waiting visit.
+- `PublicClinic` gains `pay_online`: true when the clinic can collect and lists one consultation fee, not a range.
+- `MyAppointment` gains `payment` (`VisitPayment`, or null): `amount_paise`, `can_pay`, `refund_percent` (what cancelling now gives
+  back), and once paid `id`, `paid_at`, `method`, `payment_id`, `receipt_number`, `refunded_paise`.
+- 409 when it is already paid, billed, cancelled or past, or the clinic can't take it online. 404 for someone else's visit.
+- The money is kept as the patient's advance at the clinic. `bill_id` in `PayStatus` is null.
+- Refunds: more than 24 hours ahead 100%, 4 to 24 hours 50%, later 0; 100% whenever the clinic cancels, declines or lets it lapse.
 
 `status` is `created`, `paid`, `failed`, `cancelled` or `expired`. Starting again cancels the earlier unfinished checkout.
 Paying more than is due is 400; nothing due, or a clinic that has paused or not finished its account, is 409.
@@ -1869,8 +1881,8 @@ Compared with `main` ([09-backend-reference.md](09-backend-reference.md)).
 The app's own client and models (real-backend mode, not demo) were run against a local copy of staging `1cc8baa`.
 
 Of the 348 routes, 101 are for this app: the rest are the clinic desk (159), the feed (43, switched off), FMD Admin (42) and
-health or webhooks (3). **The app uses 58 of the 101** (56 when first measured, plus
-`GET /public/clinics/{id}` and `DELETE /me/deletion`).
+health or webhooks (3). **The app uses 60 of the 101** (56 when first measured, plus
+`GET /public/clinics/{id}`, `DELETE /me/deletion`, `GET /me/notifications` and `POST /me/notifications/read`).
 
 | Area | State |
 | --- | --- |
@@ -1879,17 +1891,26 @@ health or webhooks (3). **The app uses 58 of the 101** (56 when first measured, 
 | Dentist profile and its sections | Works |
 | Find a dentist, suggestions, dentist page | Works, with the dentist's clinics; the new search filters aren't used |
 | Dentist verification | Works: with the photo ID (`KYC_PROVIDER=manual`) or an automatic provider |
-| Booking, records, bills, notifications, clinic links, asking for account deletion | Not connected (demo data, or no screen). "Keep my account" works |
+| Notifications | Works: the bell, the list, and phone alerts while the app is open. Tapping one opens the list, because the screens it links to aren't connected yet |
+| Booking, records, bills, clinic links, asking for account deletion | Not connected (demo data, or no screen). "Keep my account" works |
 
 **Fixed on 25 Dec 2026** (run against a local staging backend with `KYC_PROVIDER=manual`): the photo ID upload, college
 suggestions, a dentist's Clinic tab, the locality on search cards, "Keep my account" for an account waiting to be deleted, and
 the wrong "You're offline" message.
 
+**Fixed after the full audit, same day** (every connected screen compared with the server and the website): notifications; the
+expired-registration warnings and a changed registration waiting for FMD; "You're verified" for a dentist with no application;
+the simulated identity check (`KYC_PROVIDER=log`), which opened a web page the phone can't reach; "Sign out of all devices",
+which looked done when the server never got it; a Book button that led to a demo screen; the clinic's fee and "Open now" on
+search cards; and texts that promised demo-only features.
+
 **Still to fix**
 
 | Problem | Seen | Fix |
 | --- | --- | --- |
-| Notifications are asked for every 20 seconds and always fail | The server returns `{items, unread}`, with `created_at` and `read_at` | Match the new shape |
+| Clinics that match a search aren't shown | `GET /providers` also returns `clinics[]` and `clinic_total` | A clinic strip, as on the website |
+| No filter for open now, fee or distance | `open_now`, `fee_max`, `lat`, `lng`, `within_km`, `sort=distance` | Add them to Filters |
+| An account can't be deleted from the app | `GET /me/deletion`, `POST /me/deletion/code`, `POST /me/deletion` | A delete screen; needed for the Play Store |
 | Appointments can't be read | The server sends `starts_at` and a `clinic` object, not `date`, `time` and `public_id` | New model when booking is connected |
 
 The clinic code in `clinic_repository.dart` is also out of date (creating a clinic, inviting by email, member status), but no screen
@@ -1898,7 +1919,7 @@ uses it: clinics are managed in Clinic OS. `test/live` still tests it, so one li
 ### Works differently
 
 - A verified dentist who changes their registration **keeps the badge**. The new number waits in `pending_registration` until FMD approves.
-- The dentist profile can carry `renewal_due_by` and `hidden_for_renewal`: show a warning.
+- The dentist profile can carry `renewal_due_by` and `hidden_for_renewal`: the app shows a warning.
 - `GET /clinics/{id}` returns `permissions[]`. Decide what to show from those, not from the role name.
 - Search has `open_now`, `fee_max`, distance (`lat`, `lng`, `within_km`, `sort=distance`), and returns clinics too.
 
@@ -1921,9 +1942,9 @@ The app's real (non-demo) code was compared with the 348 routes. These calls wou
 | --- | --- |
 | `GET /providers/{id}/slots`, `/venues`, `/clinic` | `GET /providers/{public_id}/availability`, `GET /public/clinics/{id}/availability`, `GET /public/clinics/{id}` |
 | `POST /me/appointments` | `POST /public/clinics/{id}/appointment-requests`, or `POST /providers/{public_id}/visit-requests` for a dentist without a listed clinic |
-| `GET` and `PATCH /me/appointments/{id}`, `/reschedule`, `/complete` | Nothing. Use the list, and cancel then ask again |
+| `GET /me/appointments/{id}`, `/reschedule`, `PATCH`, `/complete` | The list, and `PATCH /me/appointments/{id}` (branch `feat/app-payments`). Nothing for `/complete` |
 | `/me/records*`, `/me/shares*` | `GET /me/dental-records*` (read only: patients can't upload or share) |
-| `GET /me/payments`, `/me/payments/orders*`, `/attempts*`, `/verify` | `POST /me/bills/{id}/pay`, then `POST /me/payments/{id}/confirm`; the bills are in `/me/dental-records` |
+| `GET /me/payments`, `/me/payments/orders*`, `/attempts*`, `/verify` | `POST /me/bills/{id}/pay` or `POST /me/appointments/{id}/pay` (branch `feat/app-payments`), then `POST /me/payments/{id}/confirm`; the bills are in `/me/dental-records` |
 | `/me/notifications/preferences` | Nothing |
 | `GET /clinics/{id}/appointments`, `/today` | `GET /clinics/{id}/calendar` |
 | `/clinics/{id}/schedule` | `/clinics/{id}/hours*` |
@@ -1931,6 +1952,8 @@ The app's real (non-demo) code was compared with the 348 routes. These calls wou
 | `/clinics/{id}/tasks*`, `/shared`, `/suppliers*` | Nothing |
 | `/explore/*`, `/me/following`, `/me/saved-dentists`, `/me/cover` | `/public/feed` and `/content/*` for posts, likes, comments and follows. No moments, clips, covers or saved dentists |
 | `/assistant/*`, `/jobs/*`, `/me/chats*`, `/me/edge*`, `/me/membership*`, `/company*`, `/scholar*`, `GET /reference/areas` | Nothing: demo only |
+
+`UnionBackend` (`lib/core/api/demo/union_backend.dart`) does this translation in the app, and answers the "nothing" rows on the phone.
 
 Other calls match a route by address, but `/me/appointments`, `/me/notifications`, bills and clinic patients were written against demo
 data. Compare their fields with the shapes in this file before switching them on.
@@ -1954,7 +1977,7 @@ data. Compare their fields with the shapes in this file before switching them on
 ### Suggested order for the app
 
 1. The `Origin` question, with the backend team.
-2. Booking and appointments, then notifications.
+2. Deleting the account, then booking and appointments.
 3. The patient's records and bills; paying once `PAYMENTS_ENABLED` is on.
 4. The dentist's clinic screens.
 5. The feed, once it is switched on.

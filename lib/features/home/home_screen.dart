@@ -46,12 +46,14 @@ class HomeScreen extends ConsumerWidget {
         ref.invalidate(appointmentsProvider);
       },
       children: [
-        if (Config.demo)
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [_ChatButton(), SizedBox(width: 8), NotificationBell()],
-          ),
-        if (Config.demo) ...[
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (Config.full) ...[_ChatButton(), SizedBox(width: 8)],
+            NotificationBell(),
+          ],
+        ),
+        if (Config.full) ...[
           Semantics(
             header: true,
             label: '${greetingFor(DateTime.now())}, ${me.firstName}',
@@ -74,7 +76,7 @@ class HomeScreen extends ConsumerWidget {
               ? _NextVisit(onFind: () => context.go('/find'))
               : (_mainCard(context, me) ?? const SizedBox.shrink()),
         ),
-        if (Config.demo) ...[const Gap(14), const Reveal(index: 4, child: HabitsCard())],
+        if (Config.full) ...[const Gap(14), const Reveal(index: 4, child: HabitsCard())],
         const Gap(22),
         Text('What would you like to do?', style: T.cardTitle.copyWith(fontSize: 16)),
         const Gap(12),
@@ -98,11 +100,10 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
+  /// Production builds only, so it names only what the backend serves.
   String _subtitle(Me me, bool patient) {
-    if (patient) return 'Find a dentist, book a visit, ask a question.';
-    if (me.isCompany) return 'Your company page, jobs and quotes.';
-    if (me.isStudent) return 'Learn, find work and ask FMD AI.';
-    if (me.isDentist) return 'Your profile, posts and jobs in one place.';
+    if (patient) return 'Find a dentist whose registration FMD has checked.';
+    if (me.isDentist) return 'Your profile and verification in one place.';
     return 'Your clinic desk is in the FMD Clinic OS app.';
   }
 
@@ -130,7 +131,7 @@ class HomeScreen extends ConsumerWidget {
         onTap: () => showGetApp(context, SisterApp.scholar),
       );
     }
-    if (me.isCompany && Config.demo) {
+    if (me.isCompany && Config.full) {
       final name = (me.raw['company'] as Map?)?['name'] as String? ?? 'Your company';
       return _Main(
         icon: 'brief',
@@ -158,7 +159,7 @@ class HomeScreen extends ConsumerWidget {
     Widget t(String icon, String label, VoidCallback onTap, {bool locked = false}) =>
         _Tile(icon: icon, label: label, onTap: onTap, locked: locked);
     final find = t('search', 'Find a dentist', () => context.go('/find'));
-    if (!Config.demo) return [find]; // the live backend has no more yet
+    if (!Config.full) return [find]; // the live backend has no more yet
     final ai = t('spark', 'Ask FMD AI', () => context.go('/assistant'));
     final explore = t('compass', 'Explore', () => context.go('/explore'));
     final jobs = t('brief', 'Jobs', () => context.go('/jobs'));
@@ -196,7 +197,7 @@ class _NextVisit extends ConsumerWidget {
   final VoidCallback onFind;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!Config.demo) {
+    if (!Config.full) {
       return _Main(
         icon: 'search',
         title: 'Find trusted dentists near you',

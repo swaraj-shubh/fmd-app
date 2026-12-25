@@ -188,7 +188,9 @@ void main() {
         await v.upload(kind: 'id_card', path: certificate('id').path, filename: 'id.png', idType: t);
         expect(app.read(verificationProvider).value!.vcase!.doc('id_card')!.idType, t);
       }
+      final colleges = app.listen(collegeSearchProvider('dental'), (_, _) {}); // keep it alive through the debounce
       expect(await app.read(collegeSearchProvider('dental').future), isNotEmpty);
+      colleges.close();
       s = app.read(verificationProvider).value!;
       sameAsServer();
       expect(s.canSubmit, isTrue, reason: s.requirements.where((r) => !r.done).map((r) => r.label).join(', '));

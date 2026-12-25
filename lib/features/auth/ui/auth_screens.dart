@@ -425,13 +425,17 @@ class _JoinScreenState extends State<JoinScreen> {
       '/register',
       'Patient',
       'heart',
-      'Ask FMD AI, find dentists, book visits and keep your dental records in one place.',
+      Config.full
+          ? 'Ask FMD AI, find dentists, book visits and keep your dental records in one place.'
+          : 'Find dentists whose registration FMD has checked.',
     ),
     (
       '/register/dentist',
       'Dentist',
       'stethoscope',
-      'A verified profile patients can find, posts in Explore, and dental jobs.',
+      Config.full
+          ? 'A verified profile patients can find, posts in Explore, and dental jobs.'
+          : 'A verified profile patients can find.',
     ),
     (
       '/register',

@@ -57,3 +57,9 @@ class ApiError implements Exception {
   @override
   String toString() => 'ApiError($status, $code)'; // never the message: it may echo user input
 }
+
+/// How failed loads are tried again (ProviderScope.retry). Riverpod's default is ten tries for any error: 40 seconds of
+/// "Loading" before "You're offline", and a 404 asked for ten times. A lost connection gets two quick tries; an answer
+/// from the server is final.
+Duration? retryLoad(int count, Object error) =>
+    count < 2 && error is ApiError && error.offline ? Duration(milliseconds: 400 * (count + 1)) : null;

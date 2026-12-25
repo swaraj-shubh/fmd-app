@@ -76,7 +76,10 @@ class BusinessRepository {
 }
 
 String rupees(num n) {
-  final s = n.round().toString();
+  if (n < 0) return '−${rupees(-n)}';
+  final paise = (n * 100).round();
+  if (paise % 100 != 0) return '${rupees(paise ~/ 100)}.${'${paise % 100}'.padLeft(2, '0')}';
+  final s = '${paise ~/ 100}';
   if (s.length <= 3) return '₹$s';
   final last3 = s.substring(s.length - 3);
   var rest = s.substring(0, s.length - 3);

@@ -503,7 +503,7 @@ class _Perks extends StatelessWidget {
       'treatment' => const [
         ('cal', 'Pay in full or no-cost EMI'),
         ('file', 'Receipt saved here'),
-        ('shield', 'Dentist paid on your yes'),
+        ('shield', 'Goes straight to your clinic'),
       ],
       _ => const [('check', 'Active right away'), ('file', 'GST invoice saved'), ('shield', 'Cancel renewal anytime')],
     };
@@ -659,7 +659,7 @@ class _TestHintState extends State<_TestHint> {
 /// "Talking to your bank": rings, and a line that changes as the steps go by.
 class _Working extends StatefulWidget {
   const _Working(this.amount);
-  final int amount;
+  final num amount;
   @override
   State<_Working> createState() => _WorkingState();
 }
@@ -825,7 +825,7 @@ class _SuccessState extends State<_Success> {
                 child: const Padding(
                   padding: EdgeInsets.only(top: 10),
                   child: Notice(
-                    'Your visit is confirmed. Free cancellation with a refund is open until 24 hours before.',
+                    'Your visit is confirmed. Cancel more than 24 hours ahead for a full refund, or 4 hours ahead for half.',
                     color: T.ok,
                     icon: 'check',
                   ),

@@ -43,7 +43,15 @@ class _SlotPickerState extends State<SlotPicker> {
 
   static const _open = T.ok, _few = Color(0xFFF5B14A);
 
-  String _label(DateTime d, int i) => i == 0 ? 'TODAY' : (i == 1 ? 'TMRW' : DateFormat('EEE').format(d).toUpperCase());
+  /// By the date in India, not the position: the first free day isn't always today.
+  String _label(DateTime d) {
+    final now = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    return switch (DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays) {
+      0 => 'TODAY',
+      1 => 'TMRW',
+      _ => DateFormat('EEE').format(d).toUpperCase(),
+    };
+  }
 
   Widget _dateChip(int i, DaySlots d) {
     final dt = DateTime.parse(d.date), on = i == _day;
@@ -79,7 +87,7 @@ class _SlotPickerState extends State<SlotPicker> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _label(dt, i),
+                  _label(dt),
                   style: T.small.copyWith(fontSize: 10.5, letterSpacing: .6, color: on ? Colors.white70 : T.muted),
                 ),
                 const SizedBox(height: 2),
@@ -220,7 +228,10 @@ class _SlotPickerState extends State<SlotPicker> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text('₹${v.fee}', style: T.h3.copyWith(fontSize: 15)),
-                    Text('pay at clinic', style: T.small.copyWith(fontSize: 10.5)),
+                    Text(
+                      v.payOnline ? 'online or at clinic' : 'pay at clinic',
+                      style: T.small.copyWith(fontSize: 10.5),
+                    ),
                   ],
                 ),
             ],
@@ -303,7 +314,11 @@ class _SlotPickerState extends State<SlotPicker> {
         Wrap(
           spacing: 14,
           runSpacing: 6,
-          children: [_legend(_open, 'Available'), _legend(_few, 'Filling fast'), _legend(T.muted, 'Booked')],
+          children: [
+            _legend(_open, 'Available'),
+            if (day.venues.any((v) => v.slots.any((s) => s.state == 'few'))) _legend(_few, 'Filling fast'),
+            if (day.venues.any((v) => v.slots.any((s) => !s.bookable))) _legend(T.muted, 'Booked'),
+          ],
         ),
         if (day.venues.length > 1) ...[
           const SizedBox(height: 12),
