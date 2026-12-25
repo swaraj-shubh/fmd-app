@@ -16,6 +16,16 @@ void main() {
     expect(go('/splash?from=%2Fverify', signedIn: true), '/home'); // not a dentist
   });
 
+  test('an account waiting to be deleted only sees Keep my account', () {
+    String? del(String p) => redirectFor(Uri.parse(p), restored: true, signedIn: true, isDentist: true, deleting: true);
+    for (final p in ['/home', '/login', '/verify', '/dentists/FMD-D-12345678', '/splash?from=%2Fhome']) {
+      expect(del(p), '/account/keep');
+    }
+    expect(del('/account/keep'), isNull);
+    expect(go('/account/keep', signedIn: true), '/home'); // kept
+    expect(go('/account/keep'), '/welcome');
+  });
+
   test('signed out: only public screens', () {
     for (final p in [
       '/welcome',

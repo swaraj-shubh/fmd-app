@@ -19,6 +19,9 @@ class Session extends AsyncNotifier<Me?> {
   /// Set when the server ended the session (refresh refused), so Log in can say why.
   bool expired = false;
 
+  /// A plain message for Log in after we ended the session ourselves (password changed).
+  String? notice;
+
   @override
   Future<Me?> build() async {
     final api = ref.watch(apiProvider);
@@ -43,11 +46,23 @@ class Session extends AsyncNotifier<Me?> {
   Future<void> reload() async {
     final me = await _load();
     expired = false;
+    notice = null;
     state = AsyncData(me);
   }
 
   /// Use a MeRead the server just returned (PATCH /me, photo).
   void set(J me) => state = AsyncData(Me.fromJson(me));
+
+  /// The server already ended this session (a password change signs out every device, this one
+  /// included): drop the cookies and go to Log in with [message], without calling /auth/logout.
+  Future<void> endedByServer(String message) async {
+    await ref.read(apiProvider).clearSession();
+    ref.invalidate(pendingInviteProvider);
+    expired = false;
+    notice = message;
+    homeIntroDue = true;
+    state = const AsyncData(null);
+  }
 
   Future<void> signOut({bool everywhere = false}) async {
     final api = ref.read(apiProvider);
@@ -59,6 +74,7 @@ class Session extends AsyncNotifier<Me?> {
     await api.clearSession();
     ref.invalidate(pendingInviteProvider);
     expired = false;
+    notice = null;
     homeIntroDue = true;
     state = const AsyncData(null);
   }

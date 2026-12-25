@@ -40,6 +40,7 @@ class VerificationNotifier extends AsyncNotifier<VerificationState> {
     required String path,
     required String filename,
     String? qualificationId,
+    String? idType,
   }) => _set(
     ref
         .read(apiProvider)
@@ -48,6 +49,7 @@ class VerificationNotifier extends AsyncNotifier<VerificationState> {
           FormData.fromMap({
             'kind': kind,
             'qualification_id': ?qualificationId,
+            'id_type': ?idType,
             'file': MultipartFile.fromFileSync(path, filename: filename),
           }),
         ),

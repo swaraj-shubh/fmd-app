@@ -13,6 +13,12 @@ class Config {
   static const gateUser = String.fromEnvironment('FMD_GATE_USER');
   static const gatePassword = String.fromEnvironment('FMD_GATE_PASSWORD');
 
+  /// The server refuses every POST, PUT, PATCH and DELETE whose `Origin` isn't in its ALLOWED_ORIGINS,
+  /// and (outside local and test) one with no Origin at all (core/csrf.py). A native app sends none, so
+  /// against staging or production the backend must exempt the app. Until it does, a test build can send
+  /// an Origin the backend allows with FMD_ORIGIN. Unset by default: never ship a faked browser origin.
+  static const origin = String.fromEnvironment('FMD_ORIGIN');
+
   /// Where the backend's invite emails point (Clinic OS web); the app claims these links.
   static const inviteHost = String.fromEnvironment('FMD_INVITE_HOST', defaultValue: 'clinic.findmydentist.io');
 

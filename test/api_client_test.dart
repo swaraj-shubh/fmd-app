@@ -34,6 +34,17 @@ void main() {
       final c = client(FakeAdapter({}));
       await expectLater(c.get<void>('/nowhere'), throwsA(isA<ApiError>().having((e) => e.offline, 'offline', isTrue)));
     });
+    test('an answer of the wrong shape is not "offline"', () async {
+      final c = client(
+        FakeAdapter({
+          '/x': (_) => (200, {'items': <Object>[]}, {}),
+        }),
+      );
+      await expectLater(
+        c.get<List<dynamic>>('/x'),
+        throwsA(isA<ApiError>().having((e) => (e.offline, e.message), 'error', (false, ApiError.serverMessage))),
+      );
+    });
     test('toString never carries the message', () {
       expect(const ApiError('secret 123456').toString(), isNot(contains('123456')));
     });

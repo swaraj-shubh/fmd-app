@@ -97,7 +97,7 @@ const P1L = (() => {
   }
 
   /* server/app/services/verification_service.py requirements(), with KYC_PROVIDER=manual as in
-     production (deploy/gcp/production.config.env): identity counts as done, our team checks it. */
+     production (deploy/gcp/production.config.env): identity is a photo ID our team checks by hand. */
   function requirements(dp, c, todayIso) {
     const docs = c ? c.documents : [];
     const quals = c ? c.qualifications : [];
@@ -122,7 +122,7 @@ const P1L = (() => {
     if (c && c.registration_valid_until && c.registration_valid_until < todayIso) {
       reqs.push({ key: "renewal_receipt", label: "Registration renewal receipt", done: kinds.has("renewal_receipt") });
     }
-    reqs.push({ key: "identity", label: "Identity (our team will confirm it by hand)", done: !!c });
+    reqs.push({ key: "identity", label: "A photo ID (our team checks it by hand)", done: kinds.has("id_card") });
     return reqs;
   }
   const EDITABLE = ["draft", "needs_info"];

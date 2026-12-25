@@ -137,14 +137,25 @@ void main() {
     await v.addQualification({'degree': 'BDS', 'specialty': null, 'university': 'Govt Dental College ,', 'year': 2011});
     await expectLater(
       v.submit(),
-      says('Still needed: Registration certificate, A certificate for every degree you listed'),
+      says(
+        'Still needed: Registration certificate, A certificate for every degree you listed, '
+        'A photo ID (our team checks it by hand)',
+      ),
     );
     final file = File('${Directory.systemTemp.createTempSync('fmd').path}/c.jpg')..writeAsBytesSync(Uint8List(64));
     await v.upload(kind: 'registration_certificate', path: file.path, filename: 'c.jpg');
     final q = app.read(verificationProvider).value!.vcase!.qualifications.single;
     expect(q.university, 'Govt Dental College');
     await v.upload(kind: 'degree_certificate', path: file.path, filename: 'bds.jpg', qualificationId: q.id);
+    expect(app.read(verificationProvider).value!.canSubmit, isFalse);
+    await expectLater(
+      v.upload(kind: 'id_card', path: file.path, filename: 'id.jpg'),
+      says('Say which photo ID this is.'),
+    );
+    await v.upload(kind: 'id_card', path: file.path, filename: 'id.jpg', idType: 'pan');
+    expect(app.read(verificationProvider).value!.vcase!.doc('id_card')!.idType, 'pan');
     expect(app.read(verificationProvider).value!.canSubmit, isTrue);
+    expect(await app.read(collegeSearchProvider('dental').future), isNotEmpty);
     await v.submit();
     expect(app.read(verificationProvider).value!.status, 'submitted');
     await expectLater(

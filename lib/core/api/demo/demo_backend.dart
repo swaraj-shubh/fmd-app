@@ -197,22 +197,17 @@ class DemoBackend implements HttpClientAdapter {
   J? _byVerifiedEmail(String email) =>
       _accounts.where((a) => a['email'] == email && a['email_verified'] == true).firstOrNull;
 
-  /// "98765 43210" / "+91 98765-43210" → +919876543210, as schemas/common.py normalise_phone.
+  /// "98765 43210" / "+91 98765-43210" / "+44 7911 123456" → E.164, as the server's validate_phone
+  /// (a valid number from one of the 50 accepted countries).
   String _phone(String raw) {
-    var d = raw.replaceAll(RegExp(r'[\s\-().]'), '');
-    if (RegExp(r'^[6-9][0-9]{9}$').hasMatch(d)) d = '+91$d';
-    if (RegExp(r'^0[6-9][0-9]{9}$').hasMatch(d)) d = '+91${d.substring(1)}';
-    if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(d)) {
-      _invalid('Enter a valid mobile number, e.g. 98765 43210 or +91 98765 43210');
+    if (rules.phoneProblem(raw) != null) {
+      _invalid('Enter a valid mobile number. For a number outside India, start with + and the country code.');
     }
-    return d;
+    return rules.toPhone(raw);
   }
 
   /// OTP send limit: once every 30 s per destination (otp_service.py).
   void _sendCode(String dest) {
-    if (dest.startsWith('+') && !dest.startsWith('+91')) {
-      _bad('We can only send OTPs to Indian mobile numbers for now.');
-    }
     final sent = (_s['otps'] as J)[dest] as String?;
     if (sent != null && DateTime.now().difference(DateTime.parse(sent)).inSeconds < 30) {
       _tooMany('Please wait 30 seconds before requesting another OTP.');
@@ -749,10 +744,13 @@ class DemoBackend implements HttpClientAdapter {
       final a = mine.where((a) => a['id'] == seg[0]).firstOrNull;
       if (a == null) _notFound('Appointment not found');
       if (m == 'PATCH') {
-        if (!const ['requested', 'confirmed'].contains(a['status'])) _conflict("This appointment can't be changed any more.");
+        if (!const ['requested', 'confirmed'].contains(a['status'])) {
+          _conflict("This appointment can't be changed any more.");
+        }
         final note = (b['note'] as String?)?.trim();
         if (note != null && note.length > 300) _invalid('Keep the note under 300 characters.');
-        if (b.containsKey('reason') && !const ['consultation', 'cleaning', 'followup', 'treatment'].contains(b['reason'])) {
+        if (b.containsKey('reason') &&
+            !const ['consultation', 'cleaning', 'followup', 'treatment'].contains(b['reason'])) {
           _invalid('Choose what the visit is for');
         }
         if (b.containsKey('note')) a['note'] = note == null || note.isEmpty ? null : note;
@@ -829,7 +827,9 @@ class DemoBackend implements HttpClientAdapter {
       final a = mine.where((a) => a['id'] == seg[0]).firstOrNull;
       if (a == null) _notFound('Appointment not found');
       if (a['status'] == 'cancelled') _conflict('This appointment is already cancelled.');
-      if (!const ['requested', 'confirmed'].contains(a['status'])) _conflict("This appointment can't be cancelled any more.");
+      if (!const ['requested', 'confirmed'].contains(a['status'])) {
+        _conflict("This appointment can't be cancelled any more.");
+      }
       _cancelAppointment(a);
       _notifyBooking(a, 'A patient cancelled', 'The time is free again');
       return _Res(200, read(a));
@@ -1051,10 +1051,11 @@ class DemoBackend implements HttpClientAdapter {
         case 'colleges':
           _auth(o);
           final t = (q['q'] ?? '').toLowerCase().trim();
-          return _Res(
-            200,
-            t.length < 2 ? <String>[] : data.colleges.where((c) => c.toLowerCase().contains(t)).take(10).toList(),
-          );
+          return _Res(200, [
+            if (t.length >= 2)
+              for (final c in data.colleges.where((c) => c.toLowerCase().contains(t)).take(10))
+                {'name': c, 'state': ''},
+          ]);
       }
     }
 
@@ -1702,6 +1703,7 @@ class DemoBackend implements HttpClientAdapter {
       }
       final kind = field['kind'];
       final qid = field['qualification_id'];
+      if (kind == 'id_card' && field['id_type'] == null) _bad('Say which photo ID this is.');
       if (kind == 'degree_certificate') {
         final q = objs(c['qualifications']).where((x) => x['id'] == qid).firstOrNull;
         if (q == null) _notFound('Add the degree before uploading its certificate.');
@@ -1716,6 +1718,7 @@ class DemoBackend implements HttpClientAdapter {
         'id': _id('doc'),
         'kind': kind,
         'qualification_id': kind == 'degree_certificate' ? qid : null,
+        'id_type': kind == 'id_card' ? field['id_type'] : null,
         'filename': name,
         'content_type': name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
         'size_bytes': file.length,

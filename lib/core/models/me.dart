@@ -31,6 +31,7 @@ class Me {
       emergencyPhone = raw['emergency_contact_phone'] as String?,
       photoUrl = raw['photo_url'] as String?,
       createdAt = DateTime.parse(raw['created_at'] as String),
+      deletionScheduledFor = raw['deletion_scheduled_for'] as String?,
       dentistProfile = raw['dentist_profile'] == null ? null : DentistProfile.fromJson(raw['dentist_profile'] as J),
       workspaces = objs(raw['workspaces']).map(Workspace.fromJson).toList();
 
@@ -42,6 +43,9 @@ class Me {
   final String country;
   final String? emergencyName, emergencyPhone, photoUrl;
   final DateTime createdAt;
+
+  /// Set while the account waits to be deleted: every other call answers 423, so only [KeepAccountScreen] shows.
+  final String? deletionScheduledFor;
   final DentistProfile? dentistProfile;
   final List<Workspace> workspaces;
 

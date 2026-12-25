@@ -14,16 +14,19 @@ class ScheduleView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(c.address.isEmpty ? 'Address not added yet' : address, style: T.bodyMuted),
+        Text(address.isEmpty ? 'Address not added yet' : address, style: T.bodyMuted),
         const Gap(12),
         Text('Timings', style: T.label),
         const Gap(4),
-        for (var d = 1; d <= 7; d++)
-          InfoRow(
-            weekdayNames[d - 1],
-            c.hours[d] == null ? 'Closed' : '${fmtTime(c.hours[d]![0])} – ${fmtTime(c.hours[d]![1])}',
-          ),
+        if (c.hours.values.every((h) => h == null))
+          Text('Not added yet', style: T.bodyMuted)
+        else
+          for (var d = 1; d <= 7; d++) InfoRow(weekdayNames[d - 1], _day(c.hours[d])),
       ],
     );
   }
+
+  static String _day(List<String>? h) => h == null
+      ? 'Closed'
+      : [for (var i = 0; i < h.length; i += 2) '${fmtTime(h[i])} – ${fmtTime(h[i + 1])}'].join(', ');
 }

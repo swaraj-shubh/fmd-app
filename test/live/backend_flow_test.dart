@@ -3,7 +3,7 @@
 //
 //   FMD_API_BASE=http://localhost:8000/api/v1 FMD_API_LOG=/path/to/api.log flutter test test/live
 //
-// The backend must run with APP_ENV=local, SMS_PROVIDER=log, EMAIL_PROVIDER=log (codes are read
+// The backend must run with APP_ENV=local, KYC_PROVIDER=manual, SMS_PROVIDER=log, EMAIL_PROVIDER=log (codes are read
 // from its log) and be seeded with `uv run python -m scripts.seed_search_directory --yes`.
 @Tags(['live'])
 library;
@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fmd_app/core/api/api_client.dart';
 import 'package:fmd_app/core/api/api_error.dart';
 import 'package:fmd_app/core/models/json.dart';
+import 'package:fmd_app/core/reference.dart';
 import 'package:fmd_app/core/rules/rules.dart' as rules;
 import 'package:fmd_app/core/state.dart';
 import 'package:fmd_app/features/account/data/account_repository.dart';
@@ -27,8 +28,9 @@ import 'package:fmd_app/features/find/data/find_repository.dart';
 import 'package:fmd_app/features/verification/data/verification_repository.dart';
 import 'package:image/image.dart' as img;
 
-final base = Platform.environment['FMD_API_BASE'];
-final logPath = Platform.environment['FMD_API_LOG'];
+String? _setting(String name, String defined) => Platform.environment[name] ?? (defined.isEmpty ? null : defined);
+final base = _setting('FMD_API_BASE', const String.fromEnvironment('FMD_API_BASE'));
+final logPath = _setting('FMD_API_LOG', const String.fromEnvironment('FMD_API_LOG'));
 
 /// The newest code the API logged for [to] since [from] (a log offset).
 Future<String> codeFor(String to, int from) async {
@@ -175,6 +177,18 @@ void main() {
         filename: 'bds.png',
         qualificationId: bds.id,
       );
+      sameAsServer();
+      expect(app.read(verificationProvider).value!.canSubmit, isFalse);
+      // KYC_PROVIDER=manual, as in production: the photo ID is required.
+      await expectLater(
+        v.upload(kind: 'id_card', path: certificate('id').path, filename: 'id.png'),
+        throwsA(isA<ApiError>().having((e) => e.message, 'message', 'Say which photo ID this is.')),
+      );
+      for (final t in rules.idTypes.keys) {
+        await v.upload(kind: 'id_card', path: certificate('id').path, filename: 'id.png', idType: t);
+        expect(app.read(verificationProvider).value!.vcase!.doc('id_card')!.idType, t);
+      }
+      expect(await app.read(collegeSearchProvider('dental').future), isNotEmpty);
       s = app.read(verificationProvider).value!;
       sameAsServer();
       expect(s.canSubmit, isTrue, reason: s.requirements.where((r) => !r.done).map((r) => r.label).join(', '));
@@ -215,6 +229,30 @@ void main() {
       final c = rules.completeness(dp.raw, me.photoUrl != null);
       expect(c.percent, dp.percent);
       expect(c.missing, dp.missing);
+      app.dispose();
+    },
+  );
+
+  test(
+    'an account scheduled for deletion is refused everywhere until it is kept',
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 4)),
+    () async {
+      final app = newApp();
+      final phone = await signUp(app, dentist: false);
+      final api = app.read(apiProvider);
+      final at = logSize();
+      await sendWithRetry(() => api.post<void>('/me/deletion/code'));
+      await api.post<J>('/me/deletion', {'otp': await codeFor(phone, at)});
+      final session = app.read(sessionProvider.notifier);
+      await session.reload();
+      expect(app.read(sessionProvider).value!.deletionScheduledFor, isNotNull);
+      final acc = app.read(accountRepoProvider);
+      await expectLater(acc.sessions(), throwsA(isA<ApiError>().having((e) => e.status, 'status', 423)));
+      await acc.keepAccount();
+      await session.reload();
+      expect(app.read(sessionProvider).value!.deletionScheduledFor, isNull);
+      expect(await acc.sessions(), isNotEmpty);
       app.dispose();
     },
   );

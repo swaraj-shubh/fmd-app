@@ -16,10 +16,10 @@ class ProviderCard {
       practiceAreas = strs(j['practice_areas']),
       reasons = strs(j['reasons']),
       newOnFmd = j['new_on_fmd'] as bool? ?? false,
-      // Phase 2 extras, absent from today's backend.
       clinicName = (j['clinic'] as J?)?['name'] as String?,
-      clinicArea = (j['clinic'] as J?)?['area'] as String?,
+      clinicArea = ((j['clinic'] as J?)?['locality'] ?? (j['clinic'] as J?)?['area']) as String?, // demo: area
       clinicCity = (j['clinic'] as J?)?['city'] as String?,
+      // Demo only: the backend sends no next slot.
       nextDate = (j['next_slot'] as J?)?['date'] as String?,
       nextTime = (j['next_slot'] as J?)?['time'] as String?,
       treatments = strs(j['treatments']);
@@ -75,6 +75,12 @@ class Suggestion {
   };
 }
 
+/// A listed clinic on a dentist's page; its address and hours are at `/public/clinics/{id}`.
+class ClinicLink {
+  ClinicLink.fromJson(J j) : id = j['id'] as String, name = j['name'] as String, city = j['city'] as String;
+  final String id, name, city;
+}
+
 class ProviderDetail {
   ProviderDetail.fromJson(J j)
     : publicId = j['public_id'] as String,
@@ -93,11 +99,13 @@ class ProviderDetail {
       treatments = strs(j['treatments']),
       awards = objs(j['awards']).map(ProfileItem.fromJson).toList(),
       memberships = objs(j['memberships']).map(ProfileItem.fromJson).toList(),
-      experience = objs(j['experience']).map(ProfileItem.fromJson).toList();
+      experience = objs(j['experience']).map(ProfileItem.fromJson).toList(),
+      clinics = objs(j['clinics']).map(ClinicLink.fromJson).toList();
   final String publicId, name;
   final String? photoUrl, councilName, registrationNo, about;
   final int? registrationYear, experienceYears, specialistYears;
   final List<Degree> degrees;
   final List<String> specialties, languages, practiceAreas, treatments;
   final List<ProfileItem> awards, memberships, experience;
+  final List<ClinicLink> clinics;
 }

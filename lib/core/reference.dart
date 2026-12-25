@@ -45,8 +45,12 @@ final languageSearchProvider = FutureProvider.family<List<J>, String>(
           .cast<J>(),
 );
 
+/// `/reference/colleges` answers `{name, state}`; the form only needs the name.
 final collegeSearchProvider = FutureProvider.family<List<String>, String>(
   (ref, q) async => q.trim().length < 2
       ? const []
-      : (await ref.read(apiProvider).get<List<dynamic>>('/reference/colleges', query: {'q': q})).cast<String>(),
+      : [
+          for (final c in await ref.read(apiProvider).get<List<dynamic>>('/reference/colleges', query: {'q': q}))
+            (c as J)['name'] as String,
+        ],
 );

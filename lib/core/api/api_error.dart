@@ -1,3 +1,5 @@
+import 'dart:io' show IOException;
+
 import 'package:dio/dio.dart';
 
 /// The one error type the UI sees. [message] is shown to the user as-is (docs/02-backend.md "Errors").
@@ -25,7 +27,10 @@ class ApiError implements Exception {
       if (e.error is ApiError) return e.error! as ApiError;
       final r = e.response;
       if (r == null) {
-        return const ApiError(offlineMessage, code: 'offline');
+        // `unknown` without an IO error is an answer we couldn't read (wrong shape, not JSON), not a lost connection.
+        return e.type == DioExceptionType.unknown && e.error is! IOException
+            ? const ApiError(serverMessage, code: 'server')
+            : const ApiError(offlineMessage, code: 'offline');
       }
       return fromResponse(r.statusCode ?? 0, r.data);
     }

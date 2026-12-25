@@ -24,9 +24,13 @@ class VDocument {
     : id = j['id'] as String,
       kind = j['kind'] as String,
       qualificationId = j['qualification_id'] as String?,
+      idType = j['id_type'] as String?,
       filename = j['filename'] as String;
   final String id, kind, filename;
   final String? qualificationId;
+
+  /// Which photo ID (`id_card` only): a key of rules.idTypes.
+  final String? idType;
 }
 
 class VCase {

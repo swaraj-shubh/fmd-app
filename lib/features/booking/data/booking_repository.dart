@@ -68,14 +68,38 @@ class ClinicSchedule {
       city = j['city'] as String? ?? '',
       pincode = j['pincode'] as String? ?? '',
       hours = {for (var d = 1; d <= 7; d++) d: ((j['hours'] as Map?)?['$d'] as List?)?.cast<String>()};
+
+  /// `GET /public/clinics/{id}` (PublicClinic): one row per session, weekday 0 = Monday, times HH:mm:ss.
+  ClinicSchedule.fromPublic(J j)
+    : name = j['name'] as String?,
+      address = [
+        j['address_line1'],
+        j['address_line2'],
+        j['landmark'],
+      ].whereType<String>().where((s) => s.isNotEmpty).join(', '),
+      area = j['locality'] as String? ?? '',
+      city = j['city'] as String? ?? '',
+      pincode = j['postal_code'] as String? ?? '',
+      hours = {for (var d = 1; d <= 7; d++) d: null} {
+    for (final h in objs(j['hours'])) {
+      (hours[(h['weekday'] as int) + 1] ??= []).addAll([
+        for (final k in const ['opens', 'closes']) (h[k] as String).substring(0, 5),
+      ]);
+    }
+  }
   final String? name;
   final String address, area, city, pincode;
 
-  /// ISO weekday → [open, close]; null when closed.
+  /// ISO weekday → [open, close], twice over for a split day; null when closed.
   final Map<int, List<String>?> hours;
 }
 
-/// A dentist's clinic; null when none is listed.
+/// One listed clinic's address and hours (public).
+final publicClinicProvider = FutureProvider.autoDispose.family<ClinicSchedule, String>(
+  (ref, id) async => ClinicSchedule.fromPublic(await ref.read(apiProvider).get<J>('/public/clinics/$id')),
+);
+
+/// A dentist's clinic; null when none is listed (demo only: the backend has no such route).
 final providerClinicProvider = FutureProvider.autoDispose.family<ClinicSchedule?, String>((ref, publicId) async {
   try {
     return ClinicSchedule.fromJson(await ref.read(apiProvider).get<J>('/providers/$publicId/clinic'));
@@ -95,7 +119,10 @@ final areasProvider = FutureProvider<List<String>>(
 
 /// One step in an appointment's history.
 class ApptEvent {
-  ApptEvent.fromJson(J j) : at = DateTime.parse(j['at'] as String), kind = j['kind'] as String, note = j['note'] as String?;
+  ApptEvent.fromJson(J j)
+    : at = DateTime.parse(j['at'] as String),
+      kind = j['kind'] as String,
+      note = j['note'] as String?;
   final DateTime at;
   final String kind;
   final String? note;

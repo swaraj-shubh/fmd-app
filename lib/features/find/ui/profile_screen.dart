@@ -11,7 +11,8 @@ import '../../../core/rules/rules.dart' as rules;
 import '../../../core/state.dart';
 import '../../../core/widgets/profile_kit.dart';
 import '../../../core/widgets/ui.dart';
-import '../../booking/data/booking_repository.dart' show providerClinicProvider, slotsProvider, venuesProvider;
+import '../../booking/data/booking_repository.dart'
+    show providerClinicProvider, publicClinicProvider, slotsProvider, venuesProvider;
 import '../../booking/ui/schedule_view.dart';
 import '../../booking/ui/slot_picker.dart';
 import '../../explore/data/explore_repository.dart';
@@ -102,7 +103,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
   Widget _page(ProviderDetail d) {
     final id = d.publicId;
-    final clinic = ref.watch(providerClinicProvider(id)).value;
+    final demoClinic = Config.demo ? ref.watch(providerClinicProvider(id)).value : null;
+    final clinicName = demoClinic?.name ?? d.clinics.firstOrNull?.name;
+    final clinicCity = demoClinic?.city ?? d.clinics.firstOrNull?.city;
     final signedIn = ref.watch(sessionProvider).value != null;
     final creator = Config.demo ? ref.watch(creatorProvider(id)).value : null;
     final saved =
@@ -112,7 +115,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     final following = creator?['following'] == true;
     final exp = rules.experienceLine(d.experienceYears, d.specialistYears);
     final spec = d.specialties.isEmpty ? 'Dentist' : d.specialties.join(', ');
-    final headline = [clinic?.name, clinic?.city].whereType<String>().where((s) => s.isNotEmpty).join(', ');
+    final headline = [clinicName, clinicCity].whereType<String>().where((s) => s.isNotEmpty).join(', ');
 
     final tabs = [
       if (Config.demo) ('posts', 'Posts', 'grid'),
@@ -166,7 +169,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             ),
           if (d.experienceYears != null) Stat(d.experienceYears!, 'yrs exp.'),
         ],
-        bio: _Bio(d, clinic?.name, exp, onClinic: () => setState(() => _tab = 'clinic')),
+        bio: _Bio(d, clinicName, exp, onClinic: () => setState(() => _tab = 'clinic')),
         highlights: d.treatments.isEmpty
             ? null
             : Highlights(
@@ -186,7 +189,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       panel: switch (_tab) {
         'posts' => _PostsPanel(id),
         'book' => _BookPanel(id),
-        'clinic' => _ClinicPanel(id),
+        'clinic' => Config.demo ? _VenuesPanel(id) : _ClinicPanel(d.clinics),
         _ => _AboutPanel(d, onBook: () => setState(() => _tab = Config.demo ? 'book' : 'clinic')),
       },
     );
@@ -604,34 +607,37 @@ class _BookPanelState extends ConsumerState<_BookPanel> {
 
 // ───────────────────────── Clinic ─────────────────────────
 
+/// The dentist's listed clinics, each with its address and hours.
 class _ClinicPanel extends ConsumerWidget {
-  const _ClinicPanel(this.id);
-  final String id;
+  const _ClinicPanel(this.clinics);
+  final List<ClinicLink> clinics;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (Config.demo) return _VenuesPanel(id);
-    return ref
-        .watch(providerClinicProvider(id))
-        .when(
-          loading: () => const Skeleton(height: 160, radius: 16),
-          error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(providerClinicProvider(id))),
-          data: (c) => c == null
-              ? const StateView(icon: 'pin', title: 'No clinic listed yet')
-              : HyCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        c.name ?? 'Clinic',
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: T.fg),
-                      ),
-                      const SizedBox(height: 12),
-                      ScheduleView(c),
-                    ],
-                  ),
+  Widget build(BuildContext context, WidgetRef ref) => clinics.isEmpty
+      ? const StateView(icon: 'pin', title: 'No clinic listed yet')
+      : Column(
+          children: [
+            for (final l in clinics)
+              HyCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.name,
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: T.fg),
+                    ),
+                    const SizedBox(height: 12),
+                    ref
+                        .watch(publicClinicProvider(l.id))
+                        .when(
+                          loading: () => const Skeleton(height: 160, radius: 16),
+                          error: (e, _) => ErrorView(e, onRetry: () => ref.invalidate(publicClinicProvider(l.id))),
+                          data: ScheduleView.new,
+                        ),
+                  ],
                 ),
+              ),
+          ],
         );
-  }
 }
 
 /// Every clinic this dentist sees patients at, with the days and hours at each (demo).

@@ -6,6 +6,7 @@ import '../core/state.dart';
 import '../features/account/ui/account_screen.dart';
 import '../features/account/ui/me_profile_screen.dart';
 import '../features/account/ui/edit_details_screen.dart';
+import '../features/account/ui/keep_account_screen.dart';
 import '../features/assistant/assistant_screen.dart';
 import '../features/assistant/tools_screens.dart';
 import '../features/auth/ui/auth_screens.dart';
@@ -62,6 +63,7 @@ String? redirectFor(
   required bool isDentist,
   String? pendingInvite,
   bool expired = false,
+  bool deleting = false,
 }) {
   final loc = uri.path;
   if (!restored) return loc == '/splash' ? null : '/splash?from=${Uri.encodeComponent(uri.toString())}';
@@ -73,11 +75,15 @@ String? redirectFor(
           signedIn: signedIn,
           isDentist: isDentist,
           pendingInvite: pendingInvite,
+          deleting: deleting,
         ) ??
         target;
   }
   // A session the server ended goes to Log in, which says why.
   if (!signedIn) return _isPublic(loc) ? null : (expired ? '/login' : '/welcome');
+  // Waiting to be deleted: the server refuses everything but "Keep my account" and signing out.
+  if (deleting) return loc == '/account/keep' ? null : '/account/keep';
+  if (loc == '/account/keep') return '/home';
   if (_authPaths.contains(loc)) return pendingInvite != null ? '/invite/$pendingInvite' : '/home';
   if (loc == '/browse') return '/find';
   if ((loc.startsWith('/profile') || loc == '/verify') && !isDentist) return '/home';
@@ -104,6 +110,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         isDentist: s.value?.isDentist ?? false,
         pendingInvite: ref.read(pendingInviteProvider),
         expired: ref.read(sessionProvider.notifier).expired,
+        deleting: s.value?.deletionScheduledFor != null,
       );
     },
     routes: [
@@ -136,6 +143,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           time: s.uri.queryParameters['time'],
         ),
       ),
+      r('/account/keep', (_) => const KeepAccountScreen()),
       r('/account/edit', (_) => const EditDetailsScreen()),
       r('/assistant/tools/:tool', (s) => ToolScreen(s.pathParameters['tool']!)),
       r('/account/settings', (s) => AccountSettingsScreen(tab: s.uri.queryParameters['tab'])),
@@ -149,7 +157,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       r('/record/:id', (s) => RecordScreen(s.pathParameters['id']!)),
       r('/edge', (_) => const EdgeScreen()),
       r('/edge/new', (s) => EdgeNewScreen(need: s.uri.queryParameters['need'])),
-      r('/edge/:ref', (s) => EdgeRequestScreen(s.pathParameters['ref']!, justSent: s.uri.queryParameters['new'] == '1')),
+      r(
+        '/edge/:ref',
+        (s) => EdgeRequestScreen(s.pathParameters['ref']!, justSent: s.uri.queryParameters['new'] == '1'),
+      ),
       r('/notifications', (_) => const NotificationsScreen()),
       r('/chats', (_) => const ChatsScreen()),
       r('/membership', (_) => const MembershipScreen()),

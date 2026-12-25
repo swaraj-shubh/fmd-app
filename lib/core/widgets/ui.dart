@@ -308,42 +308,128 @@ class Field extends StatelessWidget {
   }
 }
 
-/// "+91" prefix box + 10 digits.
+/// A mobile number with a country picker (India by default), like the web's PhoneField. The number
+/// is typed without its country code; the parent keeps [country] and reads the E.164 form with
+/// `rules.toPhone(controller.text, country)`.
 class PhoneField extends StatelessWidget {
   const PhoneField({
     super.key,
     required this.controller,
+    required this.country,
+    required this.onCountry,
     this.label = 'Mobile Number',
     this.optional = false,
     this.onChanged,
   });
   final TextEditingController controller;
+  final String country;
+  final ValueChanged<String> onCountry;
   final String label;
   final bool optional;
   final ValueChanged<String>? onChanged;
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _CountrySheet(selected: country),
+    );
+    if (picked != null) onCountry(picked);
+  }
+
   @override
-  Widget build(BuildContext context) => Field(
-    label: label,
-    optional: optional,
-    controller: controller,
-    hint: '98765 43210',
-    keyboard: TextInputType.phone,
-    autofill: const [AutofillHints.telephoneNumberNational],
-    formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')), LengthLimitingTextInputFormatter(14)],
-    onChanged: onChanged,
-    prefix: Container(
-      width: 56,
-      margin: const EdgeInsets.only(right: 8),
-      decoration: const BoxDecoration(
-        border: Border(right: BorderSide(color: T.border)),
+  Widget build(BuildContext context) {
+    final c = rules.countryFor(country);
+    final india = c.code == rules.defaultCountry;
+    return Field(
+      label: label,
+      optional: optional,
+      controller: controller,
+      hint: india ? '98765 43210' : 'Mobile number',
+      keyboard: TextInputType.phone,
+      autofill: const [AutofillHints.telephoneNumberNational],
+      formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 ()-]')), LengthLimitingTextInputFormatter(20)],
+      onChanged: onChanged,
+      prefix: Semantics(
+        button: true,
+        label: 'Country code, ${c.name} ${c.dial}. Tap to change.',
+        child: InkWell(
+          onTap: () => _pick(context),
+          child: Container(
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: const BoxDecoration(
+              border: Border(right: BorderSide(color: T.border)),
+            ),
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${c.code} ${c.dial}',
+                  style: T.body.copyWith(color: T.muted, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: 2),
+                const Icon(Icons.arrow_drop_down, size: 20, color: T.muted),
+              ],
+            ),
+          ),
+        ),
       ),
-      alignment: Alignment.center,
-      child: Text(
-        rules.countryCode,
-        style: T.body.copyWith(color: T.muted, fontWeight: FontWeight.w600),
+    );
+  }
+}
+
+class _CountrySheet extends StatefulWidget {
+  const _CountrySheet({required this.selected});
+  final String selected;
+  @override
+  State<_CountrySheet> createState() => _CountrySheetState();
+}
+
+class _CountrySheetState extends State<_CountrySheet> {
+  String _q = '';
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.trim().toLowerCase();
+    final list = [
+      for (final c in rules.countries)
+        if (q.isEmpty || c.name.toLowerCase().contains(q) || c.dial.contains(q) || c.code.toLowerCase() == q) c,
+    ];
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.7,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(T.pad, 0, T.pad, 8),
+              child: TextField(
+                autofocus: false,
+                decoration: const InputDecoration(hintText: 'Search country or code'),
+                onChanged: (v) => setState(() => _q = v),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: list.length,
+                itemBuilder: (_, i) {
+                  final c = list[i];
+                  return ListTile(
+                    title: Text(c.name, style: T.body),
+                    trailing: Text(c.dial, style: T.bodyMuted),
+                    selected: c.code == widget.selected,
+                    onTap: () => Navigator.of(context).pop(c.code),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class PasswordField extends StatefulWidget {

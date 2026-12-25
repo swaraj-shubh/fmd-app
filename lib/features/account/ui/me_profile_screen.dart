@@ -10,6 +10,7 @@ import '../../../app/theme/tokens.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/models/json.dart';
 import '../../../core/models/me.dart';
+import '../../../core/rules/rules.dart' as rules;
 import '../../../core/state.dart';
 import '../../../core/widgets/profile_kit.dart';
 import '../../../core/widgets/ui.dart';
@@ -371,10 +372,7 @@ class _About extends StatelessWidget {
   final String? clinic;
   final List<J>? following;
 
-  String _phone() {
-    final p = me.phone;
-    return p.startsWith('+91') && p.length == 13 ? '+91 ${p.substring(3, 8)} ${p.substring(8)}' : p;
-  }
+  String _phone() => rules.phoneDisplay(me.phone);
 
   Widget _line(String icon, Widget child) => Padding(
     padding: const EdgeInsets.only(bottom: 12),

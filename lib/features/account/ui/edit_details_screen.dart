@@ -37,9 +37,9 @@ class _EditDetailsScreenState extends ConsumerState<EditDetailsScreen> {
     ])
       k: TextEditingController(text: _orig[k] as String? ?? ''),
   };
-  late final _ecPhone = TextEditingController(
-    text: (_orig['emergency_contact_phone'] as String?)?.replaceFirst(rules.countryCode, '') ?? '',
-  );
+  late final _ecSplit = rules.splitPhone(_orig['emergency_contact_phone'] as String?);
+  late final _ecPhone = TextEditingController(text: _ecSplit.national);
+  late String _ecCountry = _ecSplit.country;
   late String _country = _orig['country'] as String? ?? 'IN';
   late String? _dob = _orig['date_of_birth'] as String?;
   late String? _gender = _orig['gender'] as String?;
@@ -166,7 +166,7 @@ class _EditDetailsScreenState extends ConsumerState<EditDetailsScreen> {
         ((ecName == null) != (ecPhone == null)
             ? 'Add both a name and a mobile number for your emergency contact, or leave both empty.'
             : null) ??
-        (ecPhone != null ? rules.phoneProblem(ecPhone) : null);
+        (ecPhone != null ? rules.phoneProblem(ecPhone, _ecCountry) : null);
     if (problem != null) return setState(() => _error = problem);
     setState(() => _error = null);
     try {
@@ -178,7 +178,7 @@ class _EditDetailsScreenState extends ConsumerState<EditDetailsScreen> {
         'gender': _gender,
         ...address,
         'emergency_contact_name': ecName,
-        'emergency_contact_phone': ecPhone == null ? null : rules.toPhone(ecPhone),
+        'emergency_contact_phone': ecPhone == null ? null : rules.toPhone(ecPhone, _ecCountry),
       });
       ref.read(sessionProvider.notifier).set(me);
       if (mounted) Navigator.of(context).pop();
@@ -367,7 +367,13 @@ class _EditDetailsScreenState extends ConsumerState<EditDetailsScreen> {
         Text('Someone a clinic can call if something goes wrong during a visit.', style: T.small),
         const Gap(12),
         _f('emergency_contact_name', 'Name', optional: true),
-        PhoneField(controller: _ecPhone, label: 'Mobile', optional: true),
+        PhoneField(
+          controller: _ecPhone,
+          country: _ecCountry,
+          onCountry: (c) => setState(() => _ecCountry = c),
+          label: 'Mobile',
+          optional: true,
+        ),
       ],
     );
   }

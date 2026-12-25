@@ -3,28 +3,142 @@
 /// same messages. The server always checks too: these only save a round trip and drive display.
 library;
 
-const countryCode = '+91';
+import 'package:phone_numbers_parser/phone_numbers_parser.dart';
 
-// client/shared/src/components/PhoneField.tsx
-String toPhone(String mobile) {
-  var digits = mobile.replaceAll(RegExp(r'\D'), '');
-  if (digits.length == 12 && digits.startsWith('91')) digits = digits.substring(2);
-  if (digits.length == 11 && digits.startsWith('0')) digits = digits.substring(1);
-  return '$countryCode$digits';
+// client/shared/src/countries.ts and client/shared/src/components/PhoneField.tsx; server: app/core/phone.py.
+// The server stores E.164, reads a number typed without "+" as Indian, and accepts these 50 countries.
+
+typedef Country = ({String code, String name, String dial});
+
+const defaultCountry = 'IN';
+
+const _countryTable = <String, (String, String)>{
+  'IN': ('India', '+91'),
+  'AE': ('United Arab Emirates', '+971'),
+  'AT': ('Austria', '+43'),
+  'AU': ('Australia', '+61'),
+  'BD': ('Bangladesh', '+880'),
+  'BE': ('Belgium', '+32'),
+  'BH': ('Bahrain', '+973'),
+  'BR': ('Brazil', '+55'),
+  'BT': ('Bhutan', '+975'),
+  'CA': ('Canada', '+1'),
+  'CH': ('Switzerland', '+41'),
+  'CN': ('China', '+86'),
+  'DE': ('Germany', '+49'),
+  'DK': ('Denmark', '+45'),
+  'ES': ('Spain', '+34'),
+  'FJ': ('Fiji', '+679'),
+  'FR': ('France', '+33'),
+  'GB': ('United Kingdom', '+44'),
+  'HK': ('Hong Kong', '+852'),
+  'ID': ('Indonesia', '+62'),
+  'IE': ('Ireland', '+353'),
+  'IL': ('Israel', '+972'),
+  'IT': ('Italy', '+39'),
+  'JP': ('Japan', '+81'),
+  'KE': ('Kenya', '+254'),
+  'KR': ('South Korea', '+82'),
+  'KW': ('Kuwait', '+965'),
+  'LK': ('Sri Lanka', '+94'),
+  'MU': ('Mauritius', '+230'),
+  'MV': ('Maldives', '+960'),
+  'MX': ('Mexico', '+52'),
+  'MY': ('Malaysia', '+60'),
+  'NG': ('Nigeria', '+234'),
+  'NL': ('Netherlands', '+31'),
+  'NO': ('Norway', '+47'),
+  'NP': ('Nepal', '+977'),
+  'NZ': ('New Zealand', '+64'),
+  'OM': ('Oman', '+968'),
+  'PH': ('Philippines', '+63'),
+  'PK': ('Pakistan', '+92'),
+  'PL': ('Poland', '+48'),
+  'PT': ('Portugal', '+351'),
+  'QA': ('Qatar', '+974'),
+  'SA': ('Saudi Arabia', '+966'),
+  'SE': ('Sweden', '+46'),
+  'SG': ('Singapore', '+65'),
+  'TH': ('Thailand', '+66'),
+  'TR': ('Türkiye', '+90'),
+  'US': ('United States', '+1'),
+  'ZA': ('South Africa', '+27'),
+};
+
+/// India first, then A to Z by name (the order of the web's country picker).
+final List<Country> countries = () {
+  final all = [for (final e in _countryTable.entries) (code: e.key, name: e.value.$1, dial: e.value.$2)];
+  all.sort((a, b) {
+    if (a.code == defaultCountry) return -1;
+    if (b.code == defaultCountry) return 1;
+    return a.name.compareTo(b.name);
+  });
+  return List<Country>.unmodifiable(all);
+}();
+
+bool isSupportedCountry(String? code) => code != null && _countryTable.containsKey(code);
+
+Country countryFor(String? code) => countries.firstWhere((c) => c.code == code, orElse: () => countries.first);
+
+/// Places that share another country's numbering and count as that country (server: _SAME_AS).
+const _sameAs = {'GG': 'GB', 'JE': 'GB', 'IM': 'GB'};
+
+PhoneNumber? _parse(String mobile, String country) {
+  var value = mobile.trim();
+  if (value.startsWith('00')) value = '+${value.substring(2)}';
+  final iso = isSupportedCountry(country) ? country : defaultCountry;
+  try {
+    return PhoneNumber.parse(value, destinationCountry: IsoCode.values.byName(iso));
+  } catch (_) {
+    return null;
+  }
 }
 
-String? phoneProblem(String mobile) {
-  final national = toPhone(mobile).substring(countryCode.length);
-  return RegExp(r'^[6-9][0-9]{9}$').hasMatch(national)
-      ? null
-      : 'Enter a valid 10-digit Indian mobile number, e.g. 98765 43210.';
+String? _region(PhoneNumber n) => _sameAs[n.isoCode.name] ?? n.isoCode.name;
+
+/// E.164 form of a typed mobile number. A number starting with "+" keeps its own country code;
+/// anything else is read in [country] (India by default, as the server does).
+String toPhone(String mobile, [String country = defaultCountry]) {
+  final parsed = _parse(mobile, country);
+  if (parsed != null) return parsed.international;
+  return '${countryFor(country).dial}${mobile.replaceAll(RegExp(r'\D'), '')}';
 }
 
-/// "+919876543210" → "98765 43210" for display.
-String nationalDisplay(String e164) {
-  final d = e164.startsWith(countryCode) ? e164.substring(3) : e164;
-  return d.length == 10 ? '${d.substring(0, 5)} ${d.substring(5)}' : d;
+/// The server's rule for a new number: a valid number from one of the 50 countries.
+String? phoneProblem(String mobile, [String country = defaultCountry]) {
+  final parsed = _parse(mobile, country);
+  if (parsed == null || !parsed.isValid()) {
+    return country == defaultCountry && !mobile.trim().startsWith('+')
+        ? 'Enter a valid 10-digit mobile number, e.g. 98765 43210, or pick your country.'
+        : 'Enter a valid mobile number for the country you picked.';
+  }
+  return isSupportedCountry(_region(parsed)) ? null : "We don't accept phone numbers from this country yet.";
 }
+
+/// A stored E.164 number split for editing: its country and the number without the code.
+({String country, String national}) splitPhone(String? e164) {
+  if (e164 == null || e164.isEmpty) return (country: defaultCountry, national: '');
+  try {
+    final p = PhoneNumber.parse(e164);
+    final region = _region(p);
+    if (isSupportedCountry(region)) return (country: region!, national: p.format(format: PhoneNumberFormat.nsn));
+  } catch (_) {}
+  return (country: defaultCountry, national: e164.replaceFirst('+91', ''));
+}
+
+/// "+919876543210" → "+91 98765 43210"; other countries in their international format.
+String phoneDisplay(String e164) {
+  try {
+    final p = PhoneNumber.parse(e164);
+    if (p.isoCode == IsoCode.IN) return '+91 ${p.nsn.substring(0, 5)} ${p.nsn.substring(5)}';
+    return p.format();
+  } catch (_) {
+    return e164;
+  }
+}
+
+/// The number without its country code, spaced for display: "98765 43210".
+String nationalDisplay(String e164) => splitPhone(e164).national;
 
 // client/shared/src/components/PasswordStrength.tsx (server: schemas/auth.py Password)
 final List<(String, bool Function(String))> passwordRules = [
@@ -52,7 +166,14 @@ String? emailProblem(String v) => RegExp(r'^\S+@\S+\.\S+$').hasMatch(v.trim()) ?
     final email = value.toLowerCase();
     return (identifier: email, problem: emailProblem(email));
   }
-  return (identifier: toPhone(value), problem: phoneProblem(value));
+  // The sign-in fields have no country picker: a number outside India starts with "+".
+  final problem = phoneProblem(value);
+  return (
+    identifier: toPhone(value),
+    problem: problem == null
+        ? null
+        : 'Enter a valid mobile number or email. Outside India? Start with + and your country code.',
+  );
 }
 
 // client/shared/src/components/AddressFields.tsx (addressProblem)
@@ -146,7 +267,7 @@ List<String> yearProblems(
 typedef Req = ({String key, String label, bool done});
 
 /// server/app/services/verification_service.py requirements(), with KYC_PROVIDER=manual as in
-/// production: identity counts as done. Display only: prefer the server's `requirements`.
+/// production: identity is a photo ID our team checks by hand. Display only: prefer the server's `requirements`.
 /// [dp]: `council`, `registration_year`. [c]: the case JSON (or null). [todayIso]: yyyy-mm-dd.
 List<Req> requirements(Map<String, dynamic>? dp, Map<String, dynamic>? c, String todayIso) {
   final docs = (c?['documents'] as List? ?? []).cast<Map<String, dynamic>>();
@@ -191,9 +312,18 @@ List<Req> requirements(Map<String, dynamic>? dp, Map<String, dynamic>? c, String
       ));
     }
   }
-  reqs.add((key: 'identity', label: 'Identity (our team will confirm it by hand)', done: c != null));
+  reqs.add((key: 'identity', label: 'A photo ID (our team checks it by hand)', done: kinds.contains('id_card')));
   return reqs;
 }
+
+/// client/shared/src/types/verification.ts ID_TYPE_LABELS: the photo IDs the server takes (`id_type`).
+const idTypes = {
+  'aadhaar_masked': 'Aadhaar (number masked)',
+  'pan': 'PAN card',
+  'voter_id': 'Voter ID',
+  'passport': 'Passport',
+  'driving_licence': 'Driving licence',
+};
 
 const editableStatuses = ['draft', 'needs_info'];
 bool canSubmit(Map<String, dynamic>? dp, Map<String, dynamic>? c, String todayIso) =>
@@ -430,7 +560,7 @@ const _notStarted = BannerSpec(
   checklist: [
     'State Dental Council registration certificate',
     'BDS (and any MDS) degree certificate',
-    'Aadhaar, PAN or passport for a quick selfie check',
+    'One photo ID: masked Aadhaar, PAN, voter ID, passport or driving licence',
   ],
   cta: 'Start verification',
 );

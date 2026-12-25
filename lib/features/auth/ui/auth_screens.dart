@@ -150,12 +150,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _otp = true;
   final _id = TextEditingController();
   final _pw = TextEditingController();
-  String? _error;
+  String? _error, _notice;
 
   @override
   void initState() {
     super.initState();
-    if (ref.read(sessionProvider.notifier).expired) _error = ApiError.sessionEndedMessage;
+    final session = ref.read(sessionProvider.notifier);
+    if (session.expired) _error = ApiError.sessionEndedMessage;
+    _notice = session.notice;
   }
 
   @override
@@ -229,6 +231,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ? "We'll send a one-time password to your mobile or email."
             : 'Sign in with your mobile number or email.',
       ),
+      if (_notice != null) Notice(_notice!),
       AutofillGroup(
         child: Column(
           children: [
@@ -236,6 +239,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               label: 'Mobile Number / Email ID',
               controller: _id,
               hint: _otp ? '98765 43210 or you@example.com' : '98765 43210',
+              help: 'Outside India? Start with + and your country code.',
               keyboard: TextInputType.emailAddress,
               autofill: const [AutofillHints.username],
               action: _otp ? TextInputAction.done : TextInputAction.next,
@@ -296,6 +300,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _pw = TextEditingController();
   final _pw2 = TextEditingController();
   bool _offers = false, _age = false, _terms = false;
+  String _country = rules.defaultCountry;
   String? _error;
 
   @override
@@ -320,11 +325,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return setState(() => _error = 'Please tick both boxes to confirm your age and accept the terms.');
     }
     final problem =
-        rules.phoneProblem(_mobile.text) ??
+        rules.phoneProblem(_mobile.text, _country) ??
         rules.passwordProblem(_pw.text) ??
         (_pw2.text != _pw.text ? "Passwords don't match" : null);
     if (problem != null) return setState(() => _error = problem);
-    final phone = rules.toPhone(_mobile.text);
+    final phone = rules.toPhone(_mobile.text, _country);
     final repo = ref.read(authRepoProvider);
     setState(() => _error = null);
     try {
@@ -378,7 +383,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 autofill: const [AutofillHints.name],
                 capitalization: TextCapitalization.words,
               ),
-              PhoneField(controller: _mobile),
+              PhoneField(controller: _mobile, country: _country, onCountry: (c) => setState(() => _country = c)),
               PasswordField(controller: _pw, label: 'Create Password', checklist: true, newPassword: true),
               PasswordField(controller: _pw2, label: 'Confirm Password', newPassword: true),
             ],
@@ -547,6 +552,7 @@ class _ForgotScreenState extends ConsumerState<ForgotScreen> {
         label: 'Mobile Number / Email ID',
         controller: _id,
         hint: '98765 43210 or you@example.com',
+        help: 'Outside India? Start with + and your country code.',
         keyboard: TextInputType.emailAddress,
         autofill: const [AutofillHints.username],
       ),

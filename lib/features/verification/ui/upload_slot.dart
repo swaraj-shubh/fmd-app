@@ -50,11 +50,12 @@ class UploadSlot extends ConsumerStatefulWidget {
     required this.label,
     this.hint,
     this.qualificationId,
+    this.idType,
     required this.doc,
     required this.enabled,
   });
   final String kind, label;
-  final String? hint, qualificationId;
+  final String? hint, qualificationId, idType;
   final VDocument? doc;
   final bool enabled;
   @override
@@ -137,7 +138,13 @@ class _UploadSlotState extends ConsumerState<UploadSlot> {
     try {
       await ref
           .read(verificationProvider.notifier)
-          .upload(kind: widget.kind, path: path, filename: name, qualificationId: widget.qualificationId);
+          .upload(
+            kind: widget.kind,
+            path: path,
+            filename: name,
+            qualificationId: widget.qualificationId,
+            idType: widget.idType,
+          );
       if (mounted) toast(context, 'Uploaded');
     } catch (e) {
       if (mounted) setState(() => _error = ApiError.from(e).message);
@@ -200,7 +207,7 @@ class _UploadSlotState extends ConsumerState<UploadSlot> {
               padding: const EdgeInsets.only(top: 8),
               child: Notice(
                 'This photo looks blurry, so our team may not be able to read it. Retake it in good light, holding the '
-                'phone steady over the certificate.',
+                'phone steady over the document.',
                 color: T.warning,
                 icon: 'alert',
                 child: Padding(

@@ -7,8 +7,8 @@ import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 
 import 'api_error.dart';
 
-/// The one HTTP client. Cookies (`fmd_access`, `fmd_refresh`) live in [jar]; no `Origin` header is
-/// ever sent (BLOCKERS.md). Request and response bodies are never logged.
+/// The one HTTP client. Cookies (`fmd_access`, `fmd_refresh`) live in [jar]; an `Origin` header is sent
+/// only when [origin] is set (Config.origin, test builds against a backend that allows it). Request and response bodies are never logged.
 class ApiClient {
   ApiClient({
     required String baseUrl,
@@ -16,6 +16,7 @@ class ApiClient {
     required String userAgent,
     String? gateUser,
     String? gatePassword,
+    String? origin,
     HttpClientAdapter? adapter,
   }) : dio = Dio(
          BaseOptions(
@@ -25,6 +26,7 @@ class ApiClient {
            headers: {
              'user-agent': userAgent,
              'accept': 'application/json',
+             if (origin != null && origin.isNotEmpty) 'origin': origin,
              if (gateUser != null && gateUser.isNotEmpty)
                'authorization': 'Basic ${base64Encode(utf8.encode('$gateUser:$gatePassword'))}',
            },

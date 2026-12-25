@@ -28,6 +28,7 @@ Future<void> main() async {
     userAgent: await buildUserAgent(),
     gateUser: Config.gateUser,
     gatePassword: Config.gatePassword,
+    origin: Config.origin,
   );
   runApp(ProviderScope(overrides: [apiProvider.overrideWithValue(api)], child: const FmdApp()));
 }

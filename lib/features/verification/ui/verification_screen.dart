@@ -29,7 +29,7 @@ const steps = [
     reqs: ['registration', 'registration_certificate', 'renewal_receipt', 'name_change_proof'],
   ),
   (label: 'Degrees', hint: 'BDS, MDS and certificates', reqs: ['bds', 'degree_certificates', 'degree_years']),
-  (label: 'Identity', hint: 'ID and selfie check', reqs: ['identity']),
+  (label: 'Identity', hint: 'Photo ID', reqs: ['identity']),
   (label: 'Review & submit', hint: 'Check and send', reqs: <String>[]),
 ];
 
@@ -70,8 +70,8 @@ class VerificationScreen extends ConsumerWidget {
                 'with your State Dental Council. Four steps, about 10 minutes, and your progress is saved as you go.',
           ),
           Text(
-            'Keep ready: your council registration certificate, BDS (and any MDS) certificate, and Aadhaar, PAN or '
-            'passport for a quick selfie check.',
+            'Keep ready: your council registration certificate, BDS (and any MDS) certificate, and one photo ID '
+            '(masked Aadhaar, PAN, voter ID, passport or driving licence).',
             style: T.small,
           ),
           const Gap(18),
@@ -156,7 +156,7 @@ class _Body extends ConsumerWidget {
                     'Your State Dental Council registration certificate',
                     'Your BDS degree certificate',
                     'An MDS certificate for each specialty you want shown',
-                    'Aadhaar, PAN or passport for a quick selfie check',
+                    'One photo ID: masked Aadhaar, PAN, voter ID, passport or driving licence',
                   ])
                     Text('•  $t', style: T.bodyMuted),
                   const Gap(10),
@@ -437,16 +437,21 @@ class _WizardState extends ConsumerState<_Wizard> {
               padding: const EdgeInsets.only(bottom: 10),
               child: Text('To continue: ${missing.map((r) => r.label.toLowerCase()).join(', ')}', style: T.small),
             ),
-          Row(
-            children: [
-              if (step > 0) Btn.small('Back', onPressed: () => go(step - 1)),
-              const Spacer(),
-              Btn.small(
-                'Continue to ${steps[step + 1].label.toLowerCase()}',
-                kind: BtnKind.primary,
-                onPressed: stepDone(v, step) ? () => go(step + 1) : null,
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            // Wraps instead of overflowing on a narrow phone or with large text.
+            child: Wrap(
+              alignment: step > 0 ? WrapAlignment.spaceBetween : WrapAlignment.end,
+              runSpacing: 10,
+              children: [
+                if (step > 0) Btn.small('Back', onPressed: () => go(step - 1)),
+                Btn.small(
+                  'Continue to ${steps[step + 1].label.toLowerCase()}',
+                  kind: BtnKind.primary,
+                  onPressed: stepDone(v, step) ? () => go(step + 1) : null,
+                ),
+              ],
+            ),
           ),
         ],
       ],
@@ -1023,16 +1028,9 @@ class _IdentityStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _heading(
-          "Confirm it's you",
-          'A quick selfie check matched to your ID protects patients, and you, from someone pretending to be you.',
-        ),
+        _heading("Confirm it's you", 'Checking your ID protects patients, and you, from someone pretending to be you.'),
         if (v.identityManual)
-          // Production: KYC_PROVIDER=manual.
-          const Notice(
-            "Nothing to do here: our team confirms your identity by hand when they review your documents. If we need "
-            "anything else, we'll ask you here and by email.",
-          )
+          _PhotoId(v: v) // production: KYC_PROVIDER=manual
         else ...[
           // An automatic provider (Persona, or "log" in development). Its page returns to the web, so
           // the dentist comes back here and checks again (BLOCKERS.md: app links).
@@ -1054,6 +1052,61 @@ class _IdentityStep extends ConsumerWidget {
             Text('${v.identityAttemptsLeft} attempts left.', style: T.small),
           ],
         ],
+      ],
+    );
+  }
+}
+
+/// One photo ID our team compares with the registration by hand (VerificationFlow.tsx PhotoId).
+class _PhotoId extends StatefulWidget {
+  const _PhotoId({required this.v});
+  final VerificationState v;
+  @override
+  State<_PhotoId> createState() => _PhotoIdState();
+}
+
+class _PhotoIdState extends State<_PhotoId> {
+  late String? _type = widget.v.vcase!.doc('id_card')?.idType;
+
+  @override
+  Widget build(BuildContext context) {
+    final doc = widget.v.vcase!.doc('id_card');
+    final sent = rules.idTypes[doc?.idType];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Upload a clear photo of one government photo ID. Our team checks that the name and photo match your '
+          'registration. No selfie or video call needed.',
+          style: T.body,
+        ),
+        const Gap(8),
+        Text(
+          "•  Aadhaar: only a masked Aadhaar (first 8 digits hidden), from the UIDAI site or app. We can't accept a full "
+          'Aadhaar number.\n'
+          '•  The whole card, all four corners, no glare. The front is enough.',
+          style: T.bodyMuted,
+        ),
+        const Gap(14),
+        SelectField<String>(
+          label: 'Which ID is it?',
+          items: rules.idTypes,
+          value: _type,
+          onChanged: widget.v.canEdit ? (t) => setState(() => _type = t) : null,
+        ),
+        UploadSlot(
+          kind: 'id_card',
+          label: sent == null ? 'Photo ID' : 'Photo ID: $sent',
+          hint: _type == null ? 'Choose which ID it is first.' : null,
+          idType: _type,
+          doc: doc,
+          enabled: widget.v.canEdit && _type != null,
+        ),
+        const Gap(10),
+        Text(
+          "Only FMD's review team sees it, and we delete it 30 days after your verification is approved.",
+          style: T.small,
+        ),
       ],
     );
   }

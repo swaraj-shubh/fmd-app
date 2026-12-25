@@ -41,6 +41,9 @@ class AccountRepository {
   Future<void> enableMfa(String code) => _api.post<void>('/me/mfa', {'code': code});
   Future<void> disableMfa(String password) => _api.delete<void>('/me/mfa', {'password': password});
 
+  /// "Keep my account": cancels a scheduled deletion.
+  Future<void> keepAccount() => _api.delete<void>('/me/deletion');
+
   Future<List<SessionInfo>> sessions() async =>
       (await _api.get<List<dynamic>>('/me/sessions')).cast<J>().map(SessionInfo.fromJson).toList();
   Future<void> revokeSession(String id) => _api.delete<void>('/me/sessions/$id');

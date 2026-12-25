@@ -365,8 +365,8 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     setState(() => _error = null);
     try {
       await ref.read(accountRepoProvider).changePassword(_cur.text, _new.text);
-      ref.invalidate(sessionsProvider); // the server signed out every other device
-      if (mounted) Navigator.of(context).pop(true);
+      // The server ends every session, this one too (auth_service.change_password): log in again.
+      await ref.read(sessionProvider.notifier).endedByServer('Password changed. Log in with your new password.');
     } catch (e) {
       setState(() => _error = ApiError.from(e).message);
     }
@@ -471,7 +471,7 @@ class SecurityTab extends ConsumerWidget {
           const Gap(10),
           const EmailSettings(),
         ]),
-        box('Password', 'Changing your password signs you out on every other device.', [
+        box('Password', 'Changing your password signs you out on every device, this one included.', [
           Row(
             children: [
               Expanded(child: Text('••••••••', style: T.bodyMuted)),

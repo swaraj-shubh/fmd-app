@@ -22,9 +22,25 @@ void main() {
           : <String, dynamic>{'council': 'KA', 'registration_year': 2016};
       test(name, () {
         final c = s['case'] as Map<String, dynamic>?;
-        final got = requirements(dp, c, today).map((r) => {'key': r.key, 'label': r.label, 'done': r.done}).toList();
-        expect(got, s['requirements']);
-        expect(canSubmit(dp, c, today), s['can_submit']);
+        // Recorded before a photo ID was required, so identity is checked on its own below.
+        List<Object?> others(Iterable<Map<String, dynamic>> reqs) => reqs.where((r) => r['key'] != 'identity').toList();
+        expect(
+          others(requirements(dp, c, today).map((r) => {'key': r.key, 'label': r.label, 'done': r.done})),
+          others((s['requirements'] as List).cast()),
+        );
+        expect(canSubmit(dp, c, today), isFalse);
+        final withId = c == null
+            ? null
+            : {
+                ...c,
+                'documents': [
+                  ...c['documents'] as List,
+                  {'kind': 'id_card', 'id_type': 'pan'},
+                ],
+              };
+        expect(canSubmit(dp, withId, today), s['can_submit']);
+        final identity = requirements(dp, withId, today).last;
+        expect((identity.label, identity.done), ('A photo ID (our team checks it by hand)', c != null));
       });
     }
   });
@@ -134,12 +150,46 @@ void main() {
       expect(toPhone('098765 43210'), '+919876543210');
       expect(toPhone('+91 98765 43210'), '+919876543210');
       expect(phoneProblem('98765 43210'), isNull);
-      expect(phoneProblem('12345 67890'), isNotNull);
+      expect(phoneProblem('55512 34567'), isNotNull);
+    });
+    test('phone, other countries (the server accepts 50)', () {
+      expect(toPhone('+44 7400 123456'), '+447400123456');
+      expect(toPhone('0044 7400 123456'), '+447400123456');
+      expect(toPhone('7400 123456', 'GB'), '+447400123456');
+      expect(toPhone('(415) 555-2671', 'US'), '+14155552671');
+      expect(phoneProblem('+44 7400 123456'), isNull);
+      expect(phoneProblem('7400 123456', 'GB'), isNull);
+      expect(phoneProblem('(415) 555-2671', 'US'), isNull);
+      // India's own rule still holds, and the message says how to fix it
+      expect(phoneProblem('55512 34567'), contains('10-digit'));
+      // a real number from a country FMD doesn't accept
+      expect(phoneProblem('+7 912 345 67 89'), "We don't accept phone numbers from this country yet.");
+      // a wrong number for the picked country
+      expect(phoneProblem('12345', 'GB'), 'Enter a valid mobile number for the country you picked.');
+    });
+    test('countries: 50, India first, then A to Z', () {
+      expect(countries.length, 50);
+      expect(countries.first.code, 'IN');
+      final rest = countries.skip(1).map((c) => c.name).toList();
+      expect(rest, [...rest]..sort());
+      expect(countryFor('GB').dial, '+44');
+      expect(isSupportedCountry('RU'), isFalse);
+    });
+    test('splitPhone and phoneDisplay', () {
+      expect(splitPhone('+919876543210').country, 'IN');
+      expect(splitPhone('+919876543210').national, '98765 43210');
+      expect(splitPhone('+447400123456').country, 'GB');
+      expect(splitPhone(null).country, 'IN');
+      expect(phoneDisplay('+919876543210'), '+91 98765 43210');
+      expect(phoneDisplay('+447400123456'), startsWith('+44'));
     });
     test('identifier', () {
       expect(resolveIdentifier(' A@B.Co ').identifier, 'a@b.co');
       expect(resolveIdentifier('a@b').problem, 'Enter a valid email address.');
       expect(resolveIdentifier('9876543210').identifier, '+919876543210');
+      expect(resolveIdentifier('+44 7400 123456').identifier, '+447400123456');
+      expect(resolveIdentifier('+44 7400 123456').problem, isNull);
+      expect(resolveIdentifier('12345').problem, contains('Start with + and your country code'));
     });
     test('password', () {
       expect(

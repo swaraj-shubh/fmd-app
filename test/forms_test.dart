@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fmd_app/app/config.dart';
 import 'package:fmd_app/app/theme/tokens.dart';
 import 'package:fmd_app/core/api/api_client.dart';
 import 'package:fmd_app/core/api/api_error.dart';
@@ -13,9 +14,14 @@ import 'package:fmd_app/core/models/me.dart';
 import 'package:fmd_app/core/state.dart';
 import 'package:fmd_app/core/widgets/ui.dart';
 import 'package:fmd_app/features/account/ui/edit_details_screen.dart';
+import 'package:fmd_app/features/account/ui/keep_account_screen.dart';
+import 'package:fmd_app/features/account/ui/security_widgets.dart';
 import 'package:fmd_app/features/auth/ui/auth_screens.dart';
 import 'package:fmd_app/features/auth/ui/code_screen.dart';
 import 'package:fmd_app/features/dentist_profile/ui/registration_form.dart';
+import 'package:fmd_app/features/find/ui/profile_screen.dart';
+import 'package:fmd_app/features/verification/ui/upload_slot.dart';
+import 'package:fmd_app/features/verification/ui/verification_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -68,6 +74,95 @@ Future<void> typeInto(WidgetTester t, String label, String value) async {
 }
 
 void main() {
+  testWidgets('photo ID (KYC by hand): choose which ID first, then upload', (t) async {
+    final state = {
+      'case': {'id': 'c', 'status': 'draft', 'qualifications': <Object>[], 'documents': <Object>[]},
+      'requirements': [
+        {'key': 'identity', 'label': 'A photo ID (our team checks it by hand)', 'done': false},
+      ],
+      'can_edit': true,
+      'can_submit': false,
+      'identity_manual': true,
+    };
+    await pump(
+      t,
+      const Scaffold(body: VerificationScreen()),
+      FakeAdapter({'/auth/me': (_) => (200, meJson, {}), '/me/verification': (_) => (200, state, {})}),
+    );
+    expect(find.textContaining('Nothing to do here'), findsNothing);
+    expect(find.text('Choose which ID it is first.'), findsOneWidget);
+    expect(find.text('Upload photo or PDF'), findsNothing);
+    await tapText(t, 'Choose…');
+    await t.pumpAndSettle();
+    await tapText(t, 'PAN card');
+    await t.pumpAndSettle();
+    expect(find.text('Upload photo or PDF'), findsOneWidget);
+    expect(t.widget<UploadSlot>(find.byType(UploadSlot)).idType, 'pan');
+  });
+
+  testWidgets('Keep my account cancels the deletion and re-reads the account', (t) async {
+    var kept = false;
+    final api = await pump(
+      t,
+      const KeepAccountScreen(),
+      FakeAdapter({
+        '/auth/me': (_) => (200, {...meJson, 'deletion_scheduled_for': kept ? null : '2027-01-24T10:00:00Z'}, {}),
+        '/me/deletion': (_) {
+          kept = true;
+          return (204, null, {});
+        },
+      }),
+    );
+    expect(find.textContaining('24 Jan 2027'), findsOneWidget);
+    await tapText(t, 'Keep my account');
+    await t.pumpAndSettle();
+    expect(api.calls, containsAllInOrder(['DELETE /me/deletion', 'GET /auth/me']));
+    expect(find.textContaining('24 Jan 2027'), findsNothing);
+  });
+
+  // Config.demo is a build define: run with --dart-define=FMD_DATA=api to include this one.
+  testWidgets("a dentist's Clinic tab shows the listed clinic, its address and split hours", skip: Config.demo, (
+    t,
+  ) async {
+    await pump(
+      t,
+      const PublicProfileScreen('FMD-D-12345678'),
+      FakeAdapter({
+        '/providers/FMD-D-12345678': (_) => (
+          200,
+          {
+            'public_id': 'FMD-D-12345678',
+            'name': 'Asha Test',
+            'clinics': [
+              {'id': 'c1', 'name': 'Smile Test', 'locality': 'Indiranagar', 'city': 'Bengaluru'},
+            ],
+          },
+          {},
+        ),
+        '/public/clinics/c1': (_) => (
+          200,
+          {
+            'name': 'Smile Test',
+            'address_line1': '12 Main Road',
+            'locality': 'Indiranagar',
+            'city': 'Bengaluru',
+            'postal_code': '560038',
+            'hours': [
+              {'weekday': 0, 'opens': '09:00:00', 'closes': '13:00:00'},
+              {'weekday': 0, 'opens': '17:00:00', 'closes': '20:30:00'},
+            ],
+          },
+          {},
+        ),
+      }),
+    );
+    await tapText(t, 'Clinic');
+    await t.pumpAndSettle();
+    expect(find.text('12 Main Road, Indiranagar, Bengaluru 560038'), findsOneWidget);
+    expect(find.text('9:00 AM – 1:00 PM, 5:00 PM – 8:30 PM'), findsOneWidget);
+    expect(find.text('Closed'), findsNWidgets(6));
+  });
+
   group('Log in (A2)', () {
     testWidgets('empty and invalid identifiers are caught before any call', (t) async {
       final api = await pump(t, const LoginScreen(), FakeAdapter({}));
@@ -77,7 +172,10 @@ void main() {
       await typeInto(t, 'Mobile Number / Email ID', '12345');
       await tapText(t, 'Send OTP');
       await t.pumpAndSettle();
-      expect(find.text('Enter a valid 10-digit Indian mobile number, e.g. 98765 43210.'), findsOneWidget);
+      expect(
+        find.text('Enter a valid mobile number or email. Outside India? Start with + and your country code.'),
+        findsOneWidget,
+      );
       await typeInto(t, 'Mobile Number / Email ID', 'a@b');
       await tapText(t, 'Send OTP');
       await t.pumpAndSettle();
@@ -161,6 +259,53 @@ void main() {
       expect(find.text('An account with this mobile number already exists. Sign in instead.'), findsOneWidget);
     });
 
+    testWidgets('a number from another country: pick it, and the server gets E.164', (t) async {
+      String? sent;
+      await pump(
+        t,
+        const RegisterScreen(),
+        FakeAdapter({
+          '/auth/otp': (o) {
+            sent = (o.data as Map)['identifier'] as String;
+            return (204, null, {});
+          },
+        }),
+      );
+      await typeInto(t, 'Full Name', 'Asha Rao');
+      await typeInto(t, 'Create Password', 'Smile#2026');
+      await typeInto(t, 'Confirm Password', 'Smile#2026');
+      await t.tap(find.text('IN +91'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, 'kingdom');
+      await t.pumpAndSettle();
+      await t.tap(find.text('United Kingdom'));
+      await t.pumpAndSettle();
+      expect(find.text('GB +44'), findsOneWidget);
+      await typeInto(t, 'Mobile Number', '7400 123456');
+      await tapText(t, 'I confirm I am 18 years or older');
+      await tapText(t, 'By signing up, I agree to the terms of use and privacy policy');
+      await tapText(t, 'Send OTP');
+      await t.pumpAndSettle();
+      expect(sent, '+447400123456');
+    });
+
+    testWidgets('a number that is wrong for the picked country is caught before any call', (t) async {
+      final api = await pump(t, const RegisterScreen(), FakeAdapter({}));
+      await typeInto(t, 'Full Name', 'Asha Rao');
+      await typeInto(t, 'Mobile Number', '55512 34567');
+      await typeInto(t, 'Create Password', 'Smile#2026');
+      await typeInto(t, 'Confirm Password', 'Smile#2026');
+      await tapText(t, 'I confirm I am 18 years or older');
+      await tapText(t, 'By signing up, I agree to the terms of use and privacy policy');
+      await tapText(t, 'Send OTP');
+      await t.pumpAndSettle();
+      expect(
+        find.text('Enter a valid 10-digit mobile number, e.g. 98765 43210, or pick your country.'),
+        findsOneWidget,
+      );
+      expect(api.calls.where((c) => c.contains('/auth/otp')), isEmpty);
+    });
+
     testWidgets('the live checklist ticks as you type', (t) async {
       final semantics = t.ensureSemantics();
       await pump(t, const RegisterScreen(), FakeAdapter({}));
@@ -169,6 +314,27 @@ void main() {
       expect(find.bySemanticsLabel('a lowercase letter, done'), findsOneWidget);
       expect(find.bySemanticsLabel('a number, not yet'), findsOneWidget);
       semantics.dispose();
+    });
+  });
+
+  group('Change password', () {
+    testWidgets('the server ends every session, this one too: back to Log in with a message', (t) async {
+      final api = await pump(
+        t,
+        const ChangePasswordScreen(),
+        FakeAdapter({'/me/password': (o) => (204, null, {})}),
+        signedIn: true,
+      );
+      await typeInto(t, 'Current password', 'Smile#2026');
+      await typeInto(t, 'New password', 'Smile#2027');
+      await typeInto(t, 'Confirm new password', 'Smile#2027');
+      await tapText(t, 'Save password');
+      await t.pumpAndSettle();
+      final container = ProviderScope.containerOf(t.element(find.byType(ChangePasswordScreen)));
+      expect(api.calls, contains('POST /me/password'));
+      expect(api.calls.where((c) => c.contains('/auth/logout')), isEmpty); // already ended: no call
+      expect(container.read(sessionProvider).value, isNull);
+      expect(container.read(sessionProvider.notifier).notice, 'Password changed. Log in with your new password.');
     });
   });
 
