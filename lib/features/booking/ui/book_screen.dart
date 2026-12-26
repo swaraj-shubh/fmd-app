@@ -105,6 +105,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
       title: _step == 2 ? '' : (widget.rescheduleId == null ? 'Book an appointment' : 'Reschedule'),
       onBack: _step == 1 ? () => setState(() => _step = 0) : null,
       bottom: switch (_step) {
+        0 when slots.value?.isEmpty ?? false => null, // nothing to pick: a visit request, or no open times
         0 => Row(
           children: [
             Expanded(

@@ -860,9 +860,12 @@ void main() {
     expect(orthoPosts, isNotEmpty);
     expect(orthoPosts.every((p) => (p['creator'] as J)['book'] == 'FMD-D-14747285'), isTrue);
 
-    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), isEmpty);
+    // The Me tab stays open in the background: keeping a post elsewhere must reach its count.
+    final saved = myPostsProvider('saved');
+    addTearDown(c.listen(saved, (_, _) {}).close);
+    expect(await c.read(saved.future), isEmpty);
     await repo.keep(orthoPosts.first['id'] as String, true);
-    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), hasLength(1));
+    expect(await c.read(saved.future), hasLength(1));
     expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'mine'}))['posts']), isEmpty);
 
     // The profile follows by the creator id the server gives for that dentist.

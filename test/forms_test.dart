@@ -20,6 +20,7 @@ import 'package:fmd_app/features/account/ui/keep_account_screen.dart';
 import 'package:fmd_app/features/account/ui/security_widgets.dart';
 import 'package:fmd_app/features/auth/ui/auth_screens.dart';
 import 'package:fmd_app/features/auth/ui/code_screen.dart';
+import 'package:fmd_app/features/booking/ui/book_screen.dart';
 import 'package:fmd_app/features/booking/ui/visit_request_form.dart';
 import 'package:fmd_app/features/dentist_profile/ui/my_profile_screen.dart';
 import 'package:fmd_app/features/dentist_profile/ui/registration_form.dart';
@@ -297,6 +298,21 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Send request'), findsOneWidget);
     expect(api.calls.where((c) => c.startsWith('POST')), hasLength(2));
+  });
+
+  testWidgets('with no times to pick, the booking page has no Continue bar', (t) async {
+    await pump(
+      t,
+      const BookScreen('FMD-D-12345678'),
+      FakeAdapter({
+        '/providers/FMD-D-12345678': (_) => (200, {'public_id': 'FMD-D-12345678', 'name': 'Asha Test'}, {}),
+        '/providers/FMD-D-12345678/slots': (_) => (200, {'days': <Object>[]}, {}),
+        '/providers/FMD-D-12345678/venues': (_) => (200, <Object>[], {}),
+        '/me/visit-requests': (_) => (200, <Object>[], {}),
+      }),
+    );
+    expect(find.text('Book an appointment'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
   });
 
   // A production build hides what the backend doesn't serve yet. Run with --dart-define-from-file=env/production.json

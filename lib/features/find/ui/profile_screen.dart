@@ -198,7 +198,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 }
 
 String _initials(String t) {
-  final w = t.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+  final w = t.split(RegExp(r'[^\p{L}\p{N}]+', unicode: true)).where((x) => x.isNotEmpty).toList();
   if (w.isEmpty) return '?';
   return w.length == 1 ? w[0][0].toUpperCase() : (w[0][0] + w[1][0]).toUpperCase();
 }

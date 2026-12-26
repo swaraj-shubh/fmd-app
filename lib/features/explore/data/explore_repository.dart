@@ -74,7 +74,11 @@ class ExploreRepository {
 
   /// [on]: liked (or kept) from now on; the server is told which, so a double tap can't turn into the opposite.
   Future<void> like(String post, bool on) => _post('/explore/posts/$post/like', {'on': on});
-  Future<void> keep(String post, bool on) => _post('/explore/posts/$post/keep', {'on': on});
+  Future<void> keep(String post, bool on) async {
+    await _post('/explore/posts/$post/keep', {'on': on});
+    _ref.invalidate(myPostsProvider); // the Me tab stays open behind this one
+  }
+
   Future<void> likeClip(String clip) => _post('/explore/clips/$clip/like');
   Future<void> seen(String creator) => _post('/explore/moments/$creator/seen');
 
