@@ -14,9 +14,9 @@ import '../../../core/rules/rules.dart' as rules;
 import '../../../core/state.dart';
 import '../../../core/widgets/profile_kit.dart';
 import '../../../core/widgets/ui.dart';
-import '../../../shells/gates.dart';
 import '../../explore/data/explore_repository.dart';
-import '../../explore/ui/explore_screen.dart' show MomentViewer, composePost;
+import '../../explore/ui/composer.dart';
+import '../../explore/ui/explore_screen.dart' show MomentViewer;
 import '../../explore/ui/clips_view.dart' show openReels;
 import '../../explore/ui/explore_widgets.dart';
 import '../../verification/ui/verification_banner.dart';
@@ -105,7 +105,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
     final dp = me.dentistProfile;
     final kind = me.raw['account_kind'] as String? ?? (dp != null ? 'dentist' : 'patient');
     final clinic = me.workspaces.firstOrNull?.clinicName;
-    final canPost = Config.full && me.canManage;
+    final canPost = Config.full && mayPost(me);
     final mine = Config.full ? ref.watch(myPostsProvider('mine')).value : null;
     final savedPosts = Config.full ? ref.watch(myPostsProvider('saved')).value : null;
     final following = Config.full ? ref.watch(followingProvider).value : null;
@@ -147,15 +147,8 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
         role: _Role(kind, dp != null),
         headline: headline,
         actions: [
-          if (Config.full && me.isDentist) ...[
-            HyButton(
-              'New post',
-              icon: 'edit',
-              primary: true,
-              onTap: () {
-                if (requireVerified(context, me, 'post on Explore')) composePost(context);
-              },
-            ),
+          if (Config.full && mayPost(me)) ...[
+            HyButton('New post', icon: 'edit', primary: true, onTap: () => composePost(context, ref)),
             HyButton('Edit profile', icon: 'edit', onTap: () => context.push('/account/edit')),
           ] else
             HyButton('Edit profile', icon: 'edit', primary: true, onTap: () => context.push('/account/edit')),
@@ -222,7 +215,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
                   ? 'Share dental tips with patients. Your posts show here and in Explore.'
                   : 'Posts and videos are shared by verified dentists on FMD.',
               canPost ? 'Create your first post' : 'Go to Explore',
-              canPost ? () => composePost(context) : () => context.go('/explore'),
+              canPost ? () => composePost(context, ref) : () => context.go('/explore'),
             ),
             'reels' => _reels(me.id, canPost),
             'saved' => _grid(

@@ -356,8 +356,17 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
   - The "..." menu: Report on other people's posts and comments (the server's reasons), Delete on your own. A post on your own profile
     no longer offers Follow. Jobs uses the same report sheet, which now says thanks in the sheet instead of a toast.
   - A repost says "Reposted by ..." with its note. Closed comments say why instead of showing a box that would be refused.
-  - Not in the app yet: replying to and liking comments, hiding and pinning them, more than one photo, editing a post, rejected posts,
-    posting as a clinic, reposting and collaborating.
+  - Comments: like and reply (one level). On your own post you answer as its author, not as a patient, and can pin one comment or hide
+    others' from everyone else. A deleted comment that was answered leaves "Comment deleted" above its replies.
+  - New post: up to 10 photos, in any order, each with a description that screen readers read out. A hint under the caption says what the
+    server would refuse or have FMD check. "Post as" shows when you may post for a clinic too, so a clinic's owner can post without being
+    a dentist.
+  - Editing a live post changes its words and descriptions only: the server keeps the photos. Unchanged words aren't sent again, because
+    the server would check them again and could take the post off the feed.
+  - The Me tab shows your clinics' posts next to your own, and those FMD refused or took down, with FMD's note. A refused one can be
+    changed and sent again. Website drafts aren't shown.
+  - Topics still come from #tags; editing never removes a topic chosen on the website.
+  - Not in the app yet: reposting, inviting collaborators and answering invites, sources, who may comment.
 - **Sample dentists** (the authors in Moments, Clips and Jobs) aren't on the server. Their profile and visits stay on the phone, tagged Demo; Edge offers only them, so a real dentist is never "booked" without hearing of it.
 - **Production hides sample data** (`Config.full` is false there). Booking and visits are real now but hidden with it: decide which to switch on for the first release.
 - **Changing a visit** needs the server's `PATCH /me/appointments/{id}` (backend branch `feat/app-payments`). Without it the app asks for the new time and then cancels the old visit, and Edit note stays off.

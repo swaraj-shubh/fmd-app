@@ -1,11 +1,16 @@
 // Phase 6: Explore, chats and FMD AI, in the app's own wording (docs/apis-phase6.md). On the real backend `UnionBackend`
 // turns posts, likes, comments, saves and follows into the server's feed; moments, clips, chats and FMD AI have no
 // backend yet and are answered on the phone. Not in production builds.
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/json.dart';
 import '../../../core/state.dart';
+
+/// A photo in a post: one the server has ([id]), or a new one on the phone ([path]).
+typedef PostPhoto = ({String? id, String? path, String alt});
 
 typedef FeedQuery = ({String tab, String q});
 
@@ -101,8 +106,15 @@ class ExploreRepository {
     _ref.invalidate(savedDentistsProvider);
   }
 
-  Future<void> comment(String post, String text) async {
-    await _post('/explore/posts/$post/comments', {'text': text});
+  /// [parent]: the comment this answers. [as]: the post's author, when that is you.
+  Future<void> comment(String post, String text, {String? parent, String? as}) async {
+    await _post('/explore/posts/$post/comments', {'text': text, 'parent': ?parent, 'as': ?as});
+    _ref.invalidate(commentsProvider(post));
+  }
+
+  /// [what]: `like`, or as the post's author `pinned` or `hidden`.
+  Future<void> markComment(String post, String comment, String what, bool on) async {
+    await _post('/explore/comments/$comment/$what', {'on': on});
     _ref.invalidate(commentsProvider(post));
   }
 
@@ -114,12 +126,14 @@ class ExploreRepository {
   /// For good: the server erases the photos and the text.
   Future<void> deletePost(String post) async {
     await _ref.read(apiProvider).delete<dynamic>('/explore/posts/$post');
-    _ref
-      ..invalidate(feedProvider)
-      ..invalidate(myPostsProvider)
-      ..invalidate(postsByProvider)
-      ..invalidate(creatorProvider);
+    _postsChanged();
   }
+
+  void _postsChanged() => _ref
+    ..invalidate(feedProvider)
+    ..invalidate(myPostsProvider)
+    ..invalidate(postsByProvider)
+    ..invalidate(creatorProvider);
 
   Future<List<J>> reportReasons() async =>
       objs(await _ref.read(apiProvider).get<List<dynamic>>('/explore/report-reasons'));
@@ -128,18 +142,36 @@ class ExploreRepository {
   Future<void> report(J what, String reason, String note) =>
       _post('/explore/reports', {...what, 'reason': reason, 'message': note});
 
-  /// True when it is live; false when FMD reviews it first.
-  Future<bool> publish({required String caption, required String path, required String filename}) async {
+  /// Who you can post as: `{id, name, ok, why}`, [why] when not.
+  Future<List<J>> actors() async => objs(await _ref.read(apiProvider).get<List<dynamic>>('/explore/actors'));
+
+  /// What would stop this wording (`level: block`) or send it to FMD first (`warn`), with a `message` each.
+  Future<List<J>> check(String text) async =>
+      objs(await _ref.read(apiProvider).post<List<dynamic>>('/explore/check', {'text': text}));
+
+  /// A new post, or changes to [post]. True when it is live; false when FMD reviews it first.
+  Future<bool> savePost({String? post, String? actor, required String caption, required List<PostPhoto> photos}) async {
+    final files = [for (final p in photos) ?p.path];
     final r = await _ref
         .read(apiProvider)
         .post<J>(
-          '/explore/posts',
-          FormData.fromMap({'caption': caption, 'file': MultipartFile.fromFileSync(path, filename: filename)}),
+          '/explore/posts${post == null ? '' : '/$post'}',
+          FormData()
+            ..fields.addAll([
+              MapEntry('caption', caption),
+              if (actor != null) MapEntry('as', actor),
+              MapEntry(
+                'photos',
+                jsonEncode([
+                  for (final p in photos)
+                    {'id': ?p.id, if (p.path != null) 'file': files.indexOf(p.path!), 'alt': p.alt.trim()},
+                ]),
+              ),
+            ])
+            ..files.addAll([for (final f in files) MapEntry('file', MultipartFile.fromFileSync(f))]),
         );
-    _ref
-      ..invalidate(feedProvider)
-      ..invalidate(myPostsProvider);
-    return r['status'] != 'in_review';
+    _postsChanged();
+    return r['status'] == 'published';
   }
 
   Future<String> openChat(String creator) async =>

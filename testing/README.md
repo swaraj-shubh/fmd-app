@@ -144,6 +144,12 @@ the backend has no such feature yet. Sample data never shows in a production bui
 - [x] Closed comments say why ([144](screenshots/144-comments-closed.jpg)). The sheet was too narrow at first: fixed · real
 - [x] A hashtag, searched on the server ([145](screenshots/145-hashtag-search.jpg)) · real · `/public/feed?tag=`
 - [x] As a dentist, delete your own post ([146](screenshots/146-own-post-menu.jpg), [147](screenshots/147-delete-post.jpg), [148](screenshots/148-post-deleted.jpg)) · real · `DELETE /content/posts/{id}`
+- [x] As a dentist, Me shows your clinic's posts and a refused one with FMD's note ([150](screenshots/150-refused-post.jpg), [151](screenshots/151-refused-menu.jpg)). Changed, its photos reordered and one described, then sent again: it goes live ([154](screenshots/154-resent.jpg)) · real · `/content/posts/{id}`
+- [x] A hint stops a phone number before you post ([153](screenshots/153-caption-hints.jpg)) · real
+- [x] Edit a live post's photo description · real · `PATCH /content/posts/{id}`
+- [x] Comments on your own post: answer as its author, like, pin ([156](screenshots/156-author-menu.jpg), [157](screenshots/157-comments-as-author.jpg)), hide ([158](screenshots/158-comment-hidden.jpg)) · real
+- [ ] Picking several photos from the gallery, "Post as" a clinic, and a patient liking and answering comments: covered by the automatic tests
+- [ ] The last three looks changes: "Not published" on a dark band on the tile, the shorter photo hint, the heart in line with the comment. The phone was in use, so 153 shows the older hint
 - [x] Moments and Clips open ([132](screenshots/132-clips.jpg)) · sample
 - [ ] A post waiting for FMD's review, on the phone: checked by `test/live/explore_test.dart` against the running server
 - [x] FMD AI ([82](screenshots/82-fmd-ai-union.jpg)), Jobs ([108](screenshots/108-jobs-dentist.jpg)), Edge ([102](screenshots/102-edge.jpg)), Chats ([103](screenshots/103-chats.jpg)): they open · sample
@@ -201,9 +207,9 @@ Razorpay's own checkout in the app.
 ## Automatic tests
 
 - `flutter analyze`: no issues. `dart format`: no changes.
-- Demo mode: 121 passed, 2 skipped (they only run in a production build, where they pass).
+- Demo mode: 132 passed, 2 skipped (they only run in a production build, where they pass).
 - `test/live/full_app_test.dart` books, moves, edits and cancels a visit, then pays for another and gets the refund, on the running backend: passed.
-- `test/live/explore_test.dart` reads, likes, keeps, follows, comments and posts on the running backend, then undoes it all: passed.
+- `test/live/explore_test.dart` reads, likes, keeps, follows, comments, replies, pins, hides, posts and edits on the running backend, then undoes it all: passed.
 - Backend (branch `feat/app-payments`): 429 passed, 4 skipped (they need a Typesense server).
 
 ## What the test left in the demo database

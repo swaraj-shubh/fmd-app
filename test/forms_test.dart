@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cookie_jar/cookie_jar.dart';
+import 'package:dio/dio.dart' show FormData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fmd_app/app/config.dart';
@@ -330,16 +331,39 @@ void main() {
       'likes': 0,
       'comment_count': 1,
       'mine': mine,
+      if (mine) ...{'status': 'published', 'text': 'Brush twice #care', 'author': 'actor'},
+      'photos': [
+        {'id': 'm1', 'alt': 'A brush'},
+      ],
       'comment_block': closed,
       'reposted_by': 'Smile Clinic',
     };
     Widget card(Map<String, dynamic> p) => Scaffold(body: SingleChildScrollView(child: PostCard(p)));
-    FakeAdapter server(List<Object?> sent) {
+    FakeAdapter server(List<Object?> sent, {bool mine = false}) {
       var said = [
-        {'id': 'k1', 'name': 'Rahul', 'text': 'Thank you', 'mine': true},
+        {'id': 'k1', 'name': 'Rahul', 'text': 'Thank you', 'mine': true, 'moderate': mine, 'likes': 3},
       ];
       return FakeAdapter({
-        '/explore/posts/p1/comments': (_) => (200, said, {}),
+        '/explore/posts/p1/comments': (o) {
+          if (o.method == 'POST') sent.add(o.data);
+          return (200, o.method == 'POST' ? null : said, {});
+        },
+        '/explore/comments/k1/pinned': (o) {
+          sent.add(o.data);
+          return (204, null, {});
+        },
+        '/explore/check': (_) => (
+          200,
+          [
+            {'level': 'warn', 'match': 'best', 'message': 'Say what you do, not that you are the best.'},
+          ],
+          {},
+        ),
+        '/explore/posts/p1': (o) {
+          final form = o.data as FormData;
+          sent.add({for (final f in form.fields) f.key: f.value});
+          return (200, {'status': 'in_review'}, {});
+        },
         '/explore/comments/k1': (_) {
           said = [];
           return (204, null, {});
@@ -398,6 +422,76 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('No comments yet.'), findsOneWidget);
       expect(find.text('View 1 comment'), findsNothing);
+    });
+
+    testWidgets('of your own: comments are answered as its author, and pinned', (t) async {
+      final sent = <Object?>[];
+      await pump(t, card(post(mine: true)), server(sent, mine: true), signedIn: true);
+      await tapText(t, 'View 1 comment');
+      await t.pumpAndSettle();
+      await tapText(t, 'Reply');
+      await t.pump();
+      expect(find.text('Replying to Rahul'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'You are welcome');
+      await t.tap(find.byTooltip('Post comment'));
+      await t.pumpAndSettle();
+      expect(find.text('Replying to Rahul'), findsNothing);
+      await t.tap(find.byTooltip('More about this comment'));
+      await t.pumpAndSettle();
+      await tapText(t, 'Pin to the top');
+      await t.pumpAndSettle();
+      expect(sent, [
+        {'text': 'You are welcome', 'parent': 'k1', 'as': 'actor'},
+        {'on': true},
+      ]);
+    });
+
+    testWidgets('of your own can be edited: the words, the descriptions, and a hint while typing', (t) async {
+      final sent = <Object?>[];
+      await pump(t, card(post(mine: true)), server(sent), signedIn: true);
+      expect(find.bySemanticsLabel('A brush'), findsOneWidget);
+      await t.tap(find.byTooltip('More'));
+      await t.pumpAndSettle();
+      await tapText(t, 'Edit post');
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Remove photo 1'), findsNothing); // the server keeps a live post's photos
+      await t.enterText(find.widgetWithText(TextField, 'Brush twice #care'), 'The best brush');
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pumpAndSettle();
+      expect(find.textContaining('FMD will check this first: "best"'), findsOneWidget);
+      await tapText(t, 'Save');
+      await t.pumpAndSettle();
+      expect(sent, [
+        {'caption': 'The best brush', 'photos': '[{"id":"m1","alt":"A brush"}]'},
+      ]);
+      expect(find.text('Edit post'), findsNothing);
+    });
+
+    testWidgets('FMD refused: the tile says so, the note shows, and it is sent again with the tick', (t) async {
+      final refused = {...post(mine: true), 'status': 'rejected', 'label': 'Not published', 'reason': 'Say why.'};
+      final sent = <Object?>[];
+      final other = {...post(mine: true), 'id': 'other', 'status': 'pending', 'label': 'Being checked'};
+      await pump(t, Scaffold(body: PostTiles([refused, other])), server(sent), signedIn: true);
+      expect(find.text('Not published'), findsOneWidget);
+      await t.tap(find.text('Not published'));
+      await t.pumpAndSettle();
+      expect(find.text("FMD's note: Say why."), findsOneWidget);
+      expect(find.byTooltip('Appreciate'), findsNothing); // nobody can see it yet
+      await t.tap(find.byTooltip('More'));
+      await t.pumpAndSettle();
+      await tapText(t, 'Edit and send again');
+      await t.pumpAndSettle();
+      await tapText(t, 'Publish');
+      await t.pumpAndSettle();
+      expect(find.text('Confirm that no patient can be identified.'), findsOneWidget);
+      await t.tap(find.byType(Checkbox));
+      await tapText(t, 'Publish');
+      await t.pumpAndSettle();
+      expect(sent, hasLength(1));
+      expect(find.byType(BottomSheet), findsNothing); // both sheets close
+      await t.tap(find.text('Being checked'));
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget); // and the next post opens at the first tap
     });
 
     testWidgets('with comments closed says why, with no box to type in', (t) async {

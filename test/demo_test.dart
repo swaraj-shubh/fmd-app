@@ -634,7 +634,7 @@ void main() {
     final photo = File('data/explore/toothbrush.webp')
         .copySync('${Directory.systemTemp.createTempSync('fmd').path}/p.jpg');
     await expectLater(
-      patient.read(exploreRepoProvider).publish(caption: 'hi', path: photo.path, filename: 'p.jpg'),
+      patient.read(exploreRepoProvider).savePost(caption: 'hi', photos: [(id: null, path: photo.path, alt: '')]),
       says('Complete your verification first: only verified dentists can post on FMD.'),
     );
     final repo = patient.read(exploreRepoProvider);
@@ -663,13 +663,46 @@ void main() {
     await signIn(dentist, '9000000002');
     await dentist
         .read(exploreRepoProvider)
-        .publish(caption: 'Brush gently #gumhealth', path: photo.path, filename: 'p.jpg');
+        .savePost(caption: 'Brush gently #gumhealth', photos: [(id: null, path: photo.path, alt: '')]);
     final after = objs((await dentist.read(apiProvider).get<J>('/explore/feed'))['posts']);
     expect((after.length, (after.first['creator'] as J)['name']), (27, 'Dr. Karthik Iyer'));
     // Your own post and comments can be deleted, other people's reported, once.
     final theirs = after.first['id'] as String;
     expect((after.first['mine'], after[1]['mine']), (true, false));
     await expectLater(repo.deletePost(theirs), says('Not found'));
+    // Its author changes it, and answers, pins and hides what people say under it.
+    final author = dentist.read(exploreRepoProvider);
+    Future<J> post() async =>
+        objs((await dentist.read(apiProvider).get<J>('/explore/feed', query: {'tab': 'mine'}))['posts'])
+            .firstWhere((p) => p['id'] == theirs);
+    await author.savePost(
+      post: theirs,
+      caption: 'Brush gently, twice a day',
+      photos: [(id: null, path: photo.path, alt: 'A new one'), (id: '0', path: null, alt: 'A brush')],
+    );
+    final edited = await post();
+    expect(edited['caption'], 'Brush gently, twice a day');
+    expect(objs(edited['photos']).map((p) => p['alt']), ['A new one', 'A brush']);
+    Future<List<J>> under(ProviderContainer c) async =>
+        objs(await c.read(apiProvider).get<List<dynamic>>('/explore/posts/$theirs/comments'));
+    await repo.comment(theirs, 'First');
+    await repo.comment(theirs, 'Second');
+    final [first, second] = await under(dentist);
+    await author.comment(theirs, 'Welcome', parent: first['id'] as String);
+    await author.markComment(theirs, second['id'] as String, 'pinned', true);
+    await author.markComment(theirs, first['id'] as String, 'like', true);
+    expect(
+      [for (final c in await under(patient)) (c['text'], c['reply'], c['pinned'], c['likes'], c['by_author'])],
+      [('Second', false, true, 0, false), ('First', false, false, 1, false), ('Welcome', true, false, 0, true)],
+    );
+    await expectLater(
+      repo.markComment(theirs, second['id'] as String, 'hidden', true),
+      says("Only the post's author can do this."),
+    );
+    await author.markComment(theirs, second['id'] as String, 'hidden', true);
+    expect((await under(visitor)).map((c) => c['text']), ['First', 'Welcome']);
+    await repo.deleteComment(theirs, first['id'] as String); // answered: a gap stays for the reply
+    expect((await under(visitor)).map((c) => c['text']), [null, 'Welcome']);
     await dentist.read(exploreRepoProvider).deletePost(theirs);
     expect(objs((await dentist.read(apiProvider).get<J>('/explore/feed'))['posts']), hasLength(26));
     Future<List<J>> comments() async =>
@@ -692,7 +725,7 @@ void main() {
     final newDentist = await newApp(backend: backend);
     await signIn(newDentist, '9000000004');
     await expectLater(
-      newDentist.read(exploreRepoProvider).publish(caption: 'x', path: photo.path, filename: 'p.jpg'),
+      newDentist.read(exploreRepoProvider).savePost(caption: 'x', photos: [(id: null, path: photo.path, alt: '')]),
       says('Complete your verification first: only verified dentists can post on FMD.'),
     );
 

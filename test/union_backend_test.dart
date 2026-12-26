@@ -427,7 +427,7 @@ void main() {
       'topics': ['root_canal'],
       'hashtags': ['molar'],
       'media': [
-        {'id': 'm$n', 'url': '/api/v1/public/media/m$n/large'},
+        {'id': 'm$n', 'url': '/api/v1/public/media/m$n/large', 'alt_text': 'A molar'},
       ],
       'like_count': 4,
       'comment_count': 2,
@@ -498,9 +498,12 @@ void main() {
               'body': 'Does it hurt?',
               'reply_count': 1,
               'author': {'name': 'Rahul T.'},
-              'viewer': {'can_delete': true},
+              'like_count': 2,
+              'pinned': true,
+              'status': 'visible',
+              'is_post_author': false,
+              'viewer': {'liked': true, 'can_delete': true, 'can_moderate': false},
             },
-            {'id': 'k2', 'body': null, 'reply_count': 0, 'author': null},
           ],
           'next_cursor': null,
         },
@@ -514,7 +517,11 @@ void main() {
             'body': 'You are numb throughout.',
             'reply_count': 0,
             'author': {'name': 'Dr asha'},
-            'viewer': {'can_delete': false},
+            'like_count': 0,
+            'pinned': false,
+            'status': 'hidden',
+            'is_post_author': true,
+            'viewer': {'liked': false, 'can_delete': false, 'can_moderate': false},
           },
         ],
         {},
@@ -526,7 +533,7 @@ void main() {
         ],
         {},
       ),
-      '/content/posts': (_) => (201, post(3, asha, '', status: 'draft'), {}),
+      '/content/posts': (_) => (201, {...post(3, asha, '', status: 'draft'), 'media': <J>[]}, {}),
       '/content/posts/${_id(3)}': (_) => (200, post(3, asha, '', status: 'draft'), {}),
       '/content/posts/${_id(3)}/media': (_) => (200, post(3, asha, '', status: 'draft'), {}),
       '/content/posts/${_id(3)}/submit': (_) => submit == 200
@@ -552,6 +559,9 @@ void main() {
           'chat': false,
         },
         'images': ['/api/v1/public/media/m1/large'],
+        'photos': [
+          {'id': 'm1', 'alt': 'A molar'},
+        ],
         'label': 'Root canal & fillings',
         'caption': 'Saving a tooth.',
         'tags': ['molar'],
@@ -591,8 +601,32 @@ void main() {
         'DELETE /content/actors/asha/follow', // followed already
       ]);
       expect(objs(await api.get<List<dynamic>>('/explore/posts/${_id(1)}/comments')), [
-        {'id': 'k1', 'name': 'Rahul T.', 'text': 'Does it hurt?', 'mine': true},
-        {'id': 'k3', 'name': 'Dr asha', 'text': 'You are numb throughout.', 'mine': false},
+        {
+          'id': 'k1',
+          'name': 'Rahul T.',
+          'text': 'Does it hurt?',
+          'reply': false,
+          'likes': 2,
+          'liked': true,
+          'pinned': true,
+          'hidden': false,
+          'by_author': false,
+          'mine': true,
+          'moderate': false,
+        },
+        {
+          'id': 'k3',
+          'name': 'Dr asha',
+          'text': 'You are numb throughout.',
+          'reply': true,
+          'likes': 0,
+          'liked': false,
+          'pinned': false,
+          'hidden': true,
+          'by_author': true,
+          'mine': false,
+          'moderate': false,
+        },
       ]);
     });
 
@@ -632,6 +666,7 @@ void main() {
     test('a new post is drafted, filled and submitted; a refused one leaves no draft', () async {
       FormData form() => FormData.fromMap({
         'caption': 'Why we use a rubber dam #rootcanal',
+        'photos': '[{"file": 0, "alt": "A dam"}]',
         'file': MultipartFile.fromBytes([1, 2, 3], filename: 'p.jpg'),
       });
       final (api, server, _) = _app(data, db, explore: feed());
@@ -645,6 +680,154 @@ void main() {
         throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('Prices'))),
       );
       expect(server2.calls.last, 'DELETE $draft');
+    });
+
+    test('editing: a live post sends only the words that changed; a refused one its photos too, in order', () async {
+      final sent = <List<Object?>>[];
+      final path = '/content/posts/${_id(3)}';
+      Future<Object?> edit(String status, String caption, List<J> photos) async {
+        sent.clear();
+        var media = [
+          for (final m in ['a', 'b']) {'id': m, 'url': '/x', 'alt_text': ''},
+        ];
+        (int, Object?, Map<String, List<String>>) answer(RequestOptions o, [String? now]) {
+          if (o.method != 'GET') sent.add(['${o.method} ${o.path.replaceFirst(path, '')}', _sent[o]]);
+          return (200, {...post(3, asha, 'Old words', status: now ?? status), 'media': media}, {});
+        }
+
+        final (api, _, _) = _app(
+          data,
+          db,
+          explore: {
+            ...feed(),
+            path: answer,
+            '$path/media/a': answer,
+            '$path/media/b': (o) {
+              media = media.where((m) => m['id'] != 'b').toList();
+              return answer(o);
+            },
+            '$path/media': (o) {
+              media = [
+                ...media,
+                {'id': 'c', 'url': '/x', 'alt_text': 'New'},
+              ];
+              return answer(o);
+            },
+            '$path/media-order': answer,
+            '$path/submit': (o) => answer(o, 'published'),
+          },
+        );
+        final form = FormData.fromMap({
+          'caption': caption,
+          'photos': jsonEncode(photos),
+          'file': MultipartFile.fromBytes([1], filename: 'c.jpg'),
+        });
+        return (await api.post<J>('/explore/posts/${_id(3)}', form))['status'];
+      }
+
+      final kept = [
+        {'id': 'a', 'alt': 'Front teeth'},
+        {'id': 'b', 'alt': ''},
+      ];
+      expect(await edit('published', 'Old words', kept), 'published');
+      expect(sent, [
+        [
+          'PATCH /media/a',
+          {'alt_text': 'Front teeth'},
+        ],
+      ]);
+      await edit('published', 'New words', [
+        {'id': 'a', 'alt': ''},
+        {'id': 'b', 'alt': ''},
+      ]);
+      expect(sent, [
+        [
+          'PATCH ',
+          {
+            'caption': 'New words',
+            'topics': ['root_canal'],
+          },
+        ],
+      ]);
+      expect(
+        await edit('rejected', 'Old words', [
+          {'file': 0, 'alt': 'New'},
+          {'id': 'a', 'alt': ''},
+        ]),
+        'published',
+      );
+      expect(sent.map((s) => s.first), ['DELETE /media/b', 'POST /media', 'PUT /media-order', 'POST /submit']);
+      expect(sent[2].last, {
+        'ids': ['c', 'a'],
+      });
+    });
+
+    test('you answer as the dentist on your own post; comments are liked, pinned and hidden', () async {
+      final bodies = <Object?>[];
+      final k = '/content/comments/${_id(5)}';
+      final (api, server, _) = _app(
+        data,
+        db,
+        explore: {
+          ...feed(),
+          '/content/posts/${_id(1)}/comments': (o) {
+            bodies.add(_sent[o]);
+            return (201, null, {});
+          },
+          for (final what in ['like', 'pinned', 'hidden']) '$k/$what': (_) => (204, null, {}),
+        },
+      );
+      final path = '/explore/posts/${_id(1)}/comments';
+      await api.post<dynamic>(path, {'text': 'Thanks'});
+      await api.post<dynamic>(path, {'text': 'Yes', 'parent': _id(5), 'as': 'actor-asha'});
+      await api.post<dynamic>(path, {'text': 'Yes', 'as': 'actor-clinic'}); // may not publish for it
+      expect(bodies, [
+        {'body': 'Thanks'},
+        {'body': 'Yes', 'parent_id': _id(5), 'as_actor': 'actor-asha'},
+        {'body': 'Yes'},
+      ]);
+      for (final (what, on) in [('like', true), ('pinned', true), ('hidden', false)]) {
+        await api.post<dynamic>('/explore/comments/${_id(5)}/$what', {'on': on});
+      }
+      expect(server.calls.reversed.take(3).toList().reversed, ['PUT $k/like', 'PUT $k/pinned', 'DELETE $k/hidden']);
+    });
+
+    test('your posts: the clinic\'s too, and those FMD refused, with why', () async {
+      final (api, _, _) = _app(
+        data,
+        db,
+        explore: {
+          ...feed(),
+          '/content/me/actors': (_) => (
+            200,
+            [
+              {'id': 'actor-asha', 'can_publish': true},
+              {'id': 'actor-clinic', 'can_publish': true},
+            ],
+            {},
+          ),
+          '/content/posts': (o) => (
+            200,
+            o.uri.queryParameters['as_actor'] == 'actor-clinic'
+                ? [
+                    {...post(4, asha, 'Best in town #a', status: 'rejected'), 'moderation_reason': 'Too much praise'}
+                      ..['viewer'] = {'liked': false, 'saved': false, 'can_manage': true},
+                    post(5, asha, 'Half written', status: 'draft'),
+                  ]
+                : [post(1, asha, 'Saving a tooth')],
+            {},
+          ),
+          '/public/media/m4/small': (_) => (200, 'x', {}),
+        },
+      );
+      final mine = objs((await api.get<J>('/explore/feed', query: {'tab': 'mine'}))['posts']);
+      expect(mine.map((p) => p['id']).toSet(), {_id(1), _id(4)});
+      final refused = mine.firstWhere((p) => p['id'] == _id(4));
+      expect(
+        (refused['label'], refused['reason'], refused['status'], refused['text']),
+        ('Not published', 'Too much praise', 'rejected', 'Best in town #a'),
+      );
+      expect(strs(refused['images']).single, startsWith('data:'));
     });
 
     test('sample creators, moments and clips stay on the phone', () async {

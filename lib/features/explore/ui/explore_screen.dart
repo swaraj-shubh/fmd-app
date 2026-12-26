@@ -1,21 +1,19 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/config.dart';
 import '../../../app/theme/tokens.dart';
-import '../../../core/api/api_error.dart';
 import '../../../core/format.dart';
 import '../../../core/models/json.dart';
 import '../../../core/state.dart';
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/ui.dart';
-import '../../../shells/gates.dart';
 import '../data/explore_repository.dart';
 import 'clips_view.dart';
+import 'composer.dart';
 import 'explore_widgets.dart';
 
 /// Explore as on the website's phone view: Home | Discover | Clips.
@@ -125,12 +123,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             ),
           ),
           const Spacer(),
-          if (signedIn && (me?.isDentist ?? false))
+          if (mayPost(me))
             RoundIconButton(
               'plus',
               label: 'New post',
               onTap: () {
-                if (requireVerified(context, me, 'post on Explore')) composePost(context);
+                composePost(context, ref);
               },
             ),
         ],
@@ -238,88 +236,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       ],
     ];
   }
-}
-
-/// Pick a photo, then write the caption (only verified dentists and clinic owners can post).
-Future<void> composePost(BuildContext context) async {
-  final photo = await ImagePicker().pickImage(
-    source: ImageSource.gallery,
-    maxWidth: 1600,
-    maxHeight: 1600,
-    imageQuality: 80,
-  );
-  if (photo == null || !context.mounted) return;
-  await showModalBottomSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => _Composer(path: photo.path, name: photo.name),
-  );
-}
-
-class _Composer extends ConsumerStatefulWidget {
-  const _Composer({required this.path, required this.name});
-  final String path, name;
-  @override
-  ConsumerState<_Composer> createState() => _ComposerState();
-}
-
-class _ComposerState extends ConsumerState<_Composer> {
-  final _caption = TextEditingController();
-  bool _consent = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _caption.dispose();
-    super.dispose();
-  }
-
-  Future<void> _publish() async {
-    if (_caption.text.trim().isEmpty) return setState(() => _error = 'Write a caption');
-    if (!_consent) return setState(() => _error = 'Confirm that no patient can be identified.');
-    try {
-      final live = await ref
-          .read(exploreRepoProvider)
-          .publish(caption: _caption.text.trim(), path: widget.path, filename: widget.name);
-      if (!mounted) return;
-      toast(context, live ? 'Your post is live.' : 'Sent to FMD for review. It shows in Explore once approved.');
-      Navigator.pop(context);
-    } catch (e) {
-      if (mounted) setState(() => _error = ApiError.from(e).message);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(T.pad, 0, T.pad, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('New post', style: T.cardTitle),
-          const Gap(12),
-          Field(
-            label: 'Caption',
-            controller: _caption,
-            maxLength: 600,
-            maxLines: 4,
-            hint: 'Use #tags so people can find it',
-          ),
-          Text('No prices, offers, contact details, before-and-after photos or patient reviews.', style: T.small),
-          CheckRow(
-            value: _consent,
-            onChanged: (v) => setState(() => _consent = v),
-            label: const Text('I may share this photo, and no patient can be identified in this post'),
-          ),
-          const Gap(8),
-          ErrorBox(_error),
-          Btn('Publish', busyLabel: 'Publishing…', onPressed: _publish),
-        ],
-      ),
-    ),
-  );
 }
 
 /// Moments from the last day, as a rail of rings: they pop in one after another, and an unseen one wears a gradient.

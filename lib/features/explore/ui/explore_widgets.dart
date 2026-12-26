@@ -16,6 +16,7 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/report_sheet.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/explore_repository.dart';
+import 'composer.dart';
 
 /// A picture on the server, or the demo's `asset:` and `data:` URLs.
 ImageProvider exploreImage(String url) => url.startsWith('asset:')
@@ -104,9 +105,11 @@ Future<void> _report(BuildContext context, WidgetRef ref, String title, J what) 
 
 /// One post, laid out as the website's: header with Book, pictures, actions, appreciations, caption, tags.
 class PostCard extends ConsumerStatefulWidget {
-  const PostCard(this.post, {super.key, this.onDeleted});
+  const PostCard(this.post, {super.key, this.onChanged});
   final J post;
-  final VoidCallback? onDeleted;
+
+  /// After an edit or a deletion: [post] is out of date.
+  final VoidCallback? onChanged;
   @override
   ConsumerState<PostCard> createState() => _PostCardState();
 }
@@ -143,7 +146,8 @@ class _PostCardState extends ConsumerState<PostCard> {
   /// The sheet's list also keeps the count here right, as comments come and go in it.
   Future<void> _openComments() async {
     final sub = ref.listenManual(commentsProvider(_id), (_, list) {
-      if (mounted && list.hasValue) setState(() => _comments = list.requireValue.length);
+      if (!mounted || !list.hasValue) return;
+      setState(() => _comments = list.requireValue.where((c) => c['text'] != null).length);
     });
     await showComments(context, widget.post);
     sub.close();
@@ -161,6 +165,8 @@ class _PostCardState extends ConsumerState<PostCard> {
         case 'message':
           final chat = await repo.openChat(_creator['id'] as String);
           if (mounted) context.push('/chat/$chat');
+        case 'edit':
+          if (await editPost(context, widget.post)) widget.onChanged?.call();
         case 'delete':
           final ok = await confirm(
             context,
@@ -173,7 +179,7 @@ class _PostCardState extends ConsumerState<PostCard> {
           await repo.deletePost(_id);
           if (!mounted) return;
           toast(context, 'Post deleted.');
-          widget.onDeleted?.call();
+          widget.onChanged?.call();
       }
     } catch (e) {
       if (mounted) toast(context, ApiError.from(e).message);
@@ -192,6 +198,13 @@ class _PostCardState extends ConsumerState<PostCard> {
     final name = _creator['name'] as String;
     final handle = _creator['handle'] as String;
     final mine = p['mine'] == true;
+    final status = p['status'] ?? 'published';
+    final photos = objs(p['photos']);
+    String about(int i) {
+      final alt = '${photos.elementAtOrNull(i)?['alt'] ?? ''}';
+      return alt.isEmpty ? 'Photo posted by $name' : alt;
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       clipBehavior: Clip.antiAlias,
@@ -269,7 +282,14 @@ class _PostCardState extends ConsumerState<PostCard> {
                   icon: const FmdIcon('more', size: 20),
                   onSelected: _menu,
                   itemBuilder: (_) => mine
-                      ? const [PopupMenuItem(value: 'delete', child: Text('Delete post'))]
+                      ? [
+                          if (status != 'hidden' && status != 'removed')
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text(status == 'rejected' ? 'Edit and send again' : 'Edit post'),
+                            ),
+                          const PopupMenuItem(value: 'delete', child: Text('Delete post')),
+                        ]
                       : [
                           PopupMenuItem(
                             value: 'follow',
@@ -298,8 +318,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                   child: PageView(
                     onPageChanged: (i) => setState(() => _page = i),
                     children: [
-                      for (final url in images)
-                        Image(image: exploreImage(url), fit: BoxFit.cover, semanticLabel: 'Photo posted by $name'),
+                      for (final (i, url) in images.indexed)
+                        Image(image: exploreImage(url), fit: BoxFit.cover, semanticLabel: about(i)),
                     ],
                   ),
                 ),
@@ -359,65 +379,73 @@ class _PostCardState extends ConsumerState<PostCard> {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: _liked ? 'Remove appreciation' : 'Appreciate',
-                  onPressed: _like,
-                  icon: Pop(
-                    on: _liked,
-                    child: FmdIcon('heart', size: 24, color: _liked ? T.error : T.fg),
-                  ),
-                ),
-                IconButton(tooltip: 'Comments', onPressed: _openComments, icon: const FmdIcon('chat', size: 23)),
-                IconButton(
-                  tooltip: 'Pass on',
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: '$name on FMD: ${p['caption']}'));
-                    toast(context, 'Copied. Paste it anywhere to pass it on.');
-                  },
-                  icon: const FmdIcon('forward', size: 23),
-                ),
-                TextButton.icon(
-                  onPressed: () {
-                    ref.read(aiDraftProvider.notifier).set('Tell me about ${strs(p['tags']).firstOrNull ?? 'this'}');
-                    context.go('/assistant');
-                  },
-                  style: TextButton.styleFrom(backgroundColor: T.soft, foregroundColor: T.accent),
-                  icon: const FmdIcon('spark', size: 14, color: T.accent),
-                  label: const Text('Ask FMD AI', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                ),
-                const Spacer(),
-                IconButton(
-                  tooltip: _kept ? 'Remove from kept' : 'Keep',
-                  onPressed: () => _toggle(() => ref.read(exploreRepoProvider).keep(_id, _kept), () => _kept = !_kept),
-                  icon: Pop(
-                    on: _kept,
-                    child: FmdIcon(_kept ? 'keep' : 'tooth', size: 23, color: _kept ? T.accent : T.fg),
-                  ),
-                ),
-              ],
+          if (p['reason'] != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+              child: Notice("FMD's note: ${p['reason']}", color: T.warning),
             ),
-          ),
+          if (status == 'published')
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: _liked ? 'Remove appreciation' : 'Appreciate',
+                    onPressed: _like,
+                    icon: Pop(
+                      on: _liked,
+                      child: FmdIcon('heart', size: 24, color: _liked ? T.error : T.fg),
+                    ),
+                  ),
+                  IconButton(tooltip: 'Comments', onPressed: _openComments, icon: const FmdIcon('chat', size: 23)),
+                  IconButton(
+                    tooltip: 'Pass on',
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: '$name on FMD: ${p['caption']}'));
+                      toast(context, 'Copied. Paste it anywhere to pass it on.');
+                    },
+                    icon: const FmdIcon('forward', size: 23),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      ref.read(aiDraftProvider.notifier).set('Tell me about ${strs(p['tags']).firstOrNull ?? 'this'}');
+                      context.go('/assistant');
+                    },
+                    style: TextButton.styleFrom(backgroundColor: T.soft, foregroundColor: T.accent),
+                    icon: const FmdIcon('spark', size: 14, color: T.accent),
+                    label: const Text('Ask FMD AI', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: _kept ? 'Remove from kept' : 'Keep',
+                    onPressed: () =>
+                        _toggle(() => ref.read(exploreRepoProvider).keep(_id, _kept), () => _kept = !_kept),
+                    icon: Pop(
+                      on: _kept,
+                      child: FmdIcon(_kept ? 'keep' : 'tooth', size: 23, color: _kept ? T.accent : T.fg),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            padding: EdgeInsets.fromLTRB(14, status == 'published' ? 0 : 14, 14, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
-                  transitionBuilder: (c, a) => FadeTransition(
-                    opacity: a,
-                    child: SlideTransition(
-                      position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a),
-                      child: c,
+                if (status == 'published')
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 240),
+                    transitionBuilder: (c, a) => FadeTransition(
+                      opacity: a,
+                      child: SlideTransition(
+                        position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a),
+                        child: c,
+                      ),
                     ),
+                    layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+                    child: Text('$_likes appreciation${_likes == 1 ? '' : 's'}', key: ValueKey(_likes), style: T.h3),
                   ),
-                  layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
-                  child: Text('$_likes appreciation${_likes == 1 ? '' : 's'}', key: ValueKey(_likes), style: T.h3),
-                ),
                 const Gap(5),
                 GestureDetector(
                   onTap: () => setState(() => _more = true),
@@ -484,28 +512,124 @@ class _CommentsState extends ConsumerState<_Comments> {
     super.dispose();
   }
 
-  Future<void> _send() async {
-    if (!requireSignIn(context, ref) || _c.text.trim().isEmpty) return;
+  J? _answering; // the comment being replied to
+
+  Future<void> _try(Future<void> Function(ExploreRepository repo) f) async {
     try {
-      await ref.read(exploreRepoProvider).comment(_id, _c.text.trim());
-      _c.clear();
-      setState(() => _error = null);
+      await f(ref.read(exploreRepoProvider));
+      if (mounted) setState(() => _error = null);
     } catch (e) {
       if (mounted) setState(() => _error = ApiError.from(e).message);
     }
   }
 
-  Future<void> _menu(String choice, String comment) async {
-    try {
-      if (choice == 'report') {
-        await _report(context, ref, 'Report this comment', {'comment_id': comment});
-      } else if (await confirm(context, title: 'Delete your comment?', ok: 'Delete', danger: true)) {
-        await ref.read(exploreRepoProvider).deleteComment(_id, comment);
+  Future<void> _send() async {
+    if (!requireSignIn(context, ref) || _c.text.trim().isEmpty) return;
+    await _try((repo) async {
+      await repo.comment(
+        _id,
+        _c.text.trim(),
+        parent: _answering?['id'] as String?,
+        as: widget.post['author'] as String?,
+      );
+      if (!mounted) return;
+      _c.clear();
+      _answering = null;
+    });
+  }
+
+  Future<void> _menu(String choice, J comment) {
+    final id = comment['id'] as String;
+    return _try((repo) async {
+      switch (choice) {
+        case 'report':
+          await _report(context, ref, 'Report this comment', {'comment_id': id});
+        case 'delete':
+          if (await confirm(context, title: 'Delete your comment?', ok: 'Delete', danger: true)) {
+            await repo.deleteComment(_id, id);
+          }
+        case 'pinned' || 'hidden':
+          await repo.markComment(_id, id, choice, comment[choice] != true);
       }
-      if (mounted) setState(() => _error = null);
-    } catch (e) {
-      if (mounted) setState(() => _error = ApiError.from(e).message);
+    });
+  }
+
+  Widget _comment(J c, {required bool open}) {
+    final deleted = c['text'] == null, liked = c['liked'] == true, likes = c['likes'] as int? ?? 0;
+    final name = c['name'] as String;
+    if (deleted) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Text('Comment deleted', style: T.bodyMuted),
+      );
     }
+    return Padding(
+      key: ValueKey(c['id']),
+      padding: EdgeInsets.only(left: c['reply'] == true ? 46 : 0, top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Monogram(name, size: c['reply'] == true ? 28 : 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(name, style: T.label),
+                    if (c['by_author'] == true) const Pill('Author'),
+                    if (c['pinned'] == true) const Pill('Pinned', color: T.ok),
+                    if (c['hidden'] == true) const Pill('Hidden from others', color: T.warning),
+                  ],
+                ),
+                Text(c['text'] as String, style: T.body),
+                Row(
+                  children: [
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      alignment: Alignment.centerLeft, // under the words
+                      tooltip: liked ? 'Unlike this comment' : 'Like this comment',
+                      onPressed: c['hidden'] == true
+                          ? null
+                          : () {
+                              if (!requireSignIn(context, ref)) return;
+                              _try((repo) => repo.markComment(_id, c['id'] as String, 'like', !liked));
+                            },
+                      icon: FmdIcon('heart', size: 16, color: liked ? T.error : T.muted),
+                    ),
+                    if (likes > 0) Text('$likes', style: T.small),
+                    if (open)
+                      TextButton(
+                        onPressed: () => setState(() => _answering = c),
+                        child: Text('Reply', style: T.small),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'More about this comment',
+            color: T.surface2,
+            icon: const FmdIcon('more', size: 18, color: T.muted),
+            onSelected: (v) => _menu(v, c),
+            itemBuilder: (_) => [
+              if (c['moderate'] == true && c['reply'] != true && c['hidden'] != true)
+                PopupMenuItem(value: 'pinned', child: Text(c['pinned'] == true ? 'Unpin' : 'Pin to the top')),
+              if (c['moderate'] == true && c['mine'] != true)
+                PopupMenuItem(value: 'hidden', child: Text(c['hidden'] == true ? 'Show again' : 'Hide from others')),
+              c['mine'] == true
+                  ? const PopupMenuItem(value: 'delete', child: Text('Delete'))
+                  : const PopupMenuItem(value: 'report', child: Text('Report')),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -529,32 +653,21 @@ class _CommentsState extends ConsumerState<_Comments> {
                       padding: const EdgeInsets.all(20),
                       child: Text('No comments yet.', style: T.bodyMuted),
                     )
-                  : ListView(
-                      shrinkWrap: true,
-                      children: [
-                        for (final c in all)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Monogram(c['name'] as String, size: 36),
-                            title: Text(c['name'] as String, style: T.label),
-                            subtitle: Text(c['text'] as String, style: T.body),
-                            trailing: PopupMenuButton<String>(
-                              tooltip: 'More about this comment',
-                              color: T.surface2,
-                              icon: const FmdIcon('more', size: 18, color: T.muted),
-                              onSelected: (v) => _menu(v, c['id'] as String),
-                              itemBuilder: (_) => [
-                                c['mine'] == true
-                                    ? const PopupMenuItem(value: 'delete', child: Text('Delete'))
-                                    : const PopupMenuItem(value: 'report', child: Text('Report')),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
+                  : ListView(shrinkWrap: true, children: [for (final c in all) _comment(c, open: closed == null)]),
             ),
           ),
           ErrorBox(_error),
+          if (_answering != null)
+            Row(
+              children: [
+                Expanded(child: Text('Replying to ${_answering!['name']}', style: T.small)),
+                IconButton(
+                  tooltip: 'Stop replying',
+                  onPressed: () => setState(() => _answering = null),
+                  icon: const FmdIcon('x', size: 16, color: T.muted),
+                ),
+              ],
+            ),
           if (closed != null)
             Container(
               width: double.infinity, // the sheet is as wide as what's in it
@@ -569,7 +682,10 @@ class _CommentsState extends ConsumerState<_Comments> {
                     controller: _c,
                     maxLength: 500,
                     onSubmitted: (_) => _send(),
-                    decoration: const InputDecoration(counterText: '', hintText: 'Add a comment'),
+                    decoration: InputDecoration(
+                      counterText: '',
+                      hintText: _answering == null ? 'Add a comment' : 'Write a reply',
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -601,7 +717,10 @@ class PostTiles extends StatelessWidget {
           dy: 14,
           child: Semantics(
             button: true,
-            label: 'Open post: ${p['caption']}',
+            label: [
+              'Open post: ${p['caption']}',
+              if ((p['status'] ?? 'published') != 'published') p['label'],
+            ].join('. '),
             excludeSemantics: true,
             child: InkWell(
               onTap: () => showModalBottomSheet<void>(
@@ -612,13 +731,28 @@ class PostTiles extends StatelessWidget {
                 showDragHandle: true,
                 builder: (sheet) => SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(T.pad, 0, T.pad, 24),
-                  child: PostCard(p, onDeleted: () => Navigator.pop(sheet)),
+                  child: PostCard(p, onChanged: () => Navigator.pop(sheet)),
                 ),
               ),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   Image(image: exploreImage(strs(p['images']).first), fit: BoxFit.cover, excludeFromSemantics: true),
+                  if ((p['status'] ?? 'published') != 'published')
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        color: const Color(0xCC000000),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+                        child: Text(
+                          p['label'] as String,
+                          textAlign: TextAlign.center,
+                          style: T.small.copyWith(color: T.warning, fontSize: 11, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
                   if (strs(p['images']).length > 1)
                     const Positioned(top: 6, right: 6, child: FmdIcon('grid', size: 16, color: Colors.white)),
                 ],
