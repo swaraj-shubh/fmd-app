@@ -150,6 +150,7 @@ the backend has no such feature yet. Sample data never shows in a production bui
 - [x] Comments on your own post: answer as its author, like, pin ([156](screenshots/156-author-menu.jpg), [157](screenshots/157-comments-as-author.jpg)), hide ([158](screenshots/158-comment-hidden.jpg)) · real
 - [ ] Picking several photos from the gallery, "Post as" a clinic, and a patient liking and answering comments: covered by the automatic tests
 - [ ] The last three looks changes: "Not published" on a dark band on the tile, the shorter photo hint, the heart in line with the comment. The phone was in use, so 153 shows the older hint
+- [ ] Reposting with a note, inviting a colleague, answering an invite and leaving a post, on the phone: covered by the automatic tests and the live run
 - [x] Moments and Clips open ([132](screenshots/132-clips.jpg)) · sample
 - [ ] A post waiting for FMD's review, on the phone: checked by `test/live/explore_test.dart` against the running server
 - [x] FMD AI ([82](screenshots/82-fmd-ai-union.jpg)), Jobs ([108](screenshots/108-jobs-dentist.jpg)), Edge ([102](screenshots/102-edge.jpg)), Chats ([103](screenshots/103-chats.jpg)): they open · sample
@@ -207,9 +208,9 @@ Razorpay's own checkout in the app.
 ## Automatic tests
 
 - `flutter analyze`: no issues. `dart format`: no changes.
-- Demo mode: 132 passed, 2 skipped (they only run in a production build, where they pass).
+- Demo mode: 137 passed, 2 skipped (they only run in a production build, where they pass).
 - `test/live/full_app_test.dart` books, moves, edits and cancels a visit, then pays for another and gets the refund, on the running backend: passed.
-- `test/live/explore_test.dart` reads, likes, keeps, follows, comments, replies, pins, hides, posts and edits on the running backend, then undoes it all: passed.
+- `test/live/explore_test.dart` reads, likes, keeps, follows, comments, replies, pins, hides, posts, edits, invites a colleague and reposts on the running backend, then undoes it all: passed.
 - Backend (branch `feat/app-payments`): 429 passed, 4 skipped (they need a Typesense server).
 
 ## What the test left in the demo database

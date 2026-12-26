@@ -19,6 +19,7 @@ import '../../explore/ui/composer.dart';
 import '../../explore/ui/explore_screen.dart' show MomentViewer;
 import '../../explore/ui/clips_view.dart' show openReels;
 import '../../explore/ui/explore_widgets.dart';
+import '../../explore/ui/together.dart';
 import '../../verification/ui/verification_banner.dart';
 import '../data/account_repository.dart';
 
@@ -107,6 +108,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
     final clinic = me.workspaces.firstOrNull?.clinicName;
     final canPost = Config.full && mayPost(me);
     final mine = Config.full ? ref.watch(myPostsProvider('mine')).value : null;
+    final posts = mine?.where((p) => p['reposted_by'] == null).length; // reposts show, but aren't your posts
     final savedPosts = Config.full ? ref.watch(myPostsProvider('saved')).value : null;
     final following = Config.full ? ref.watch(followingProvider).value : null;
     final savedDentists = Config.full ? ref.watch(savedDentistsProvider).value : null;
@@ -129,6 +131,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
         await ref.read(sessionProvider.notifier).reload();
         ref
           ..invalidate(myPostsProvider)
+          ..invalidate(collabInvitesProvider)
           ..invalidate(followingProvider)
           ..invalidate(savedDentistsProvider);
       },
@@ -156,11 +159,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
         ],
         stats: Config.full
             ? [
-                Stat(
-                  mine?.length ?? '–',
-                  mine?.length == 1 ? 'post' : 'posts',
-                  onTap: () => setState(() => _tab = 'posts'),
-                ),
+                Stat(posts ?? '–', posts == 1 ? 'post' : 'posts', onTap: () => setState(() => _tab = 'posts')),
                 Stat(following?.length ?? '–', 'following', onTap: () => setState(() => _tab = 'about')),
                 Stat(savedPosts?.length ?? '–', 'saved', onTap: () => setState(() => _tab = 'saved')),
                 Stat(
@@ -206,6 +205,7 @@ class _MeProfileScreenState extends ConsumerState<MeProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const VerificationBanner(),
+          if (canPost && _tab == 'posts') const InvitesCard(),
           switch (_tab) {
             'posts' => _grid(
               mine,

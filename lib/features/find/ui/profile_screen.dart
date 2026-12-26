@@ -286,7 +286,7 @@ class _PostsPanelState extends ConsumerState<_PostsPanel> {
   Widget build(BuildContext context) {
     final posts = ref.watch(postsByProvider(widget.id));
     final reels = ref.watch(clipsProvider(widget.id));
-    final n = posts.value?.length ?? 0;
+    final n = posts.value?.where((p) => p['reposted_by'] == null).length ?? 0; // reposts show, but aren't counted
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

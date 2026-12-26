@@ -17,6 +17,7 @@ import '../../../core/widgets/report_sheet.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/explore_repository.dart';
 import 'composer.dart';
+import 'together.dart';
 
 /// A picture on the server, or the demo's `asset:` and `data:` URLs.
 ImageProvider exploreImage(String url) => url.startsWith('asset:')
@@ -167,6 +168,21 @@ class _PostCardState extends ConsumerState<PostCard> {
           if (mounted) context.push('/chat/$chat');
         case 'edit':
           if (await editPost(context, widget.post)) widget.onChanged?.call();
+        case 'repost':
+          if (await showRepost(context, widget.post)) widget.onChanged?.call();
+        case 'leave':
+          final ok = await confirm(
+            context,
+            title: 'Leave this post?',
+            body: 'It comes off your profile and your name comes off it. This can\'t be undone.',
+            ok: 'Leave',
+            danger: true,
+          );
+          if (!ok) return;
+          await repo.collab(_id, widget.post['collab'] as String, 'leave');
+          if (!mounted) return;
+          toast(context, 'You left the post.');
+          widget.onChanged?.call();
         case 'delete':
           final ok = await confirm(
             context,
@@ -200,6 +216,13 @@ class _PostCardState extends ConsumerState<PostCard> {
     final mine = p['mine'] == true;
     final status = p['status'] ?? 'published';
     final photos = objs(p['photos']);
+    final partners = strs(p['with']);
+    final repostAs = objs(p['repost_as']);
+    final reposts = p['reposts'] as int? ?? 0;
+    final repost = [
+      if (repostAs.isNotEmpty)
+        PopupMenuItem(value: 'repost', child: Text(repostAs.every((a) => a['on'] == true) ? 'Undo repost' : 'Repost')),
+    ];
     String about(int i) {
       final alt = '${photos.elementAtOrNull(i)?['alt'] ?? ''}';
       return alt.isEmpty ? 'Photo posted by $name' : alt;
@@ -264,6 +287,13 @@ class _PostCardState extends ConsumerState<PostCard> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        if (partners.isNotEmpty)
+                          Text(
+                            'With ${partners.join(', ')}',
+                            style: T.small,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                       ],
                     ),
                   ),
@@ -283,6 +313,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                   onSelected: _menu,
                   itemBuilder: (_) => mine
                       ? [
+                          ...repost,
                           if (status != 'hidden' && status != 'removed')
                             PopupMenuItem(
                               value: 'edit',
@@ -291,6 +322,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                           const PopupMenuItem(value: 'delete', child: Text('Delete post')),
                         ]
                       : [
+                          ...repost,
+                          if (p['collab'] != null) const PopupMenuItem(value: 'leave', child: Text('Leave this post')),
                           PopupMenuItem(
                             value: 'follow',
                             child: Text(_creator['following'] == true ? 'Unfollow' : 'Follow'),
@@ -444,7 +477,14 @@ class _PostCardState extends ConsumerState<PostCard> {
                       ),
                     ),
                     layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
-                    child: Text('$_likes appreciation${_likes == 1 ? '' : 's'}', key: ValueKey(_likes), style: T.h3),
+                    child: Text(
+                      [
+                        '$_likes appreciation${_likes == 1 ? '' : 's'}',
+                        if (reposts > 0) '$reposts repost${reposts == 1 ? '' : 's'}',
+                      ].join(' · '),
+                      key: ValueKey(_likes),
+                      style: T.h3,
+                    ),
                   ),
                 const Gap(5),
                 GestureDetector(
@@ -530,7 +570,7 @@ class _CommentsState extends ConsumerState<_Comments> {
         _id,
         _c.text.trim(),
         parent: _answering?['id'] as String?,
-        as: widget.post['author'] as String?,
+        as: (widget.post['author'] ?? widget.post['collab']) as String?,
       );
       if (!mounted) return;
       _c.clear();
@@ -720,6 +760,7 @@ class PostTiles extends StatelessWidget {
             label: [
               'Open post: ${p['caption']}',
               if ((p['status'] ?? 'published') != 'published') p['label'],
+              if (p['reposted_by'] != null) 'Reposted by ${p['reposted_by']}',
             ].join('. '),
             excludeSemantics: true,
             child: InkWell(
@@ -753,6 +794,8 @@ class PostTiles extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (p['reposted_by'] != null)
+                    const Positioned(top: 6, left: 6, child: FmdIcon('refresh', size: 16, color: Colors.white)),
                   if (strs(p['images']).length > 1)
                     const Positioned(top: 6, right: 6, child: FmdIcon('grid', size: 16, color: Colors.white)),
                 ],

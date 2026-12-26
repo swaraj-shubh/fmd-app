@@ -9,6 +9,7 @@ import '../../../core/api/api_error.dart';
 import '../../../core/format.dart';
 import '../../../core/widgets/scaffolds.dart';
 import '../../../core/widgets/ui.dart';
+import '../../explore/data/explore_repository.dart';
 import '../data/notifications_repository.dart';
 
 const _icons = {
@@ -78,6 +79,12 @@ class NotificationsScreen extends ConsumerWidget {
     if (!context.mounted || n.link == null || !Config.full) return;
     // Clinic desk work is in the FMD Clinic OS app.
     if (n.link!.startsWith('/clinic')) return showGetApp(context, SisterApp.clinicOs);
+    // The Me tab stays open in the background: an invite or FMD's answer is newer than what it shows.
+    if (n.link == '/account') {
+      ref
+        ..invalidate(collabInvitesProvider)
+        ..invalidate(myPostsProvider);
+    }
     // Detail screens stack on top; tabs are switched to.
     if (n.link!.startsWith('/record/') || n.link!.startsWith('/edge/')) {
       context.push(n.link!);

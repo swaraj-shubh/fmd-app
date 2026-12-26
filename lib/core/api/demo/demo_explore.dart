@@ -40,6 +40,27 @@ extension DemoExplore on DemoBackend {
   List<dynamic> _listFor(String table, String key) =>
       (((_social[table] ??= <String, dynamic>{}) as J)[key] ??= <dynamic>[]) as List<dynamic>;
 
+  /// Post → its reposts: `{as, note}`.
+  List<J> _reposts(String post) => objs(_listFor('reposts', post));
+
+  /// Post → who was asked to join it, and their answer. Dr. Thomas has asked Dr. Karthik, so there is one to answer.
+  J _partners(String post) =>
+      ((_social['collabs'] ??= <String, dynamic>{
+                'n5': <String, dynamic>{'demo-dentist': 'invited'},
+              })
+              as J)[post] ??=
+          <String, dynamic>{};
+
+  /// What a profile shows: their posts, those they joined, and their reposts, for the ids [who] accepts.
+  List<J> _shownBy(bool Function(String id) who) => [
+    for (final p in _allPosts())
+      if (who(p['creator_id'] as String) ||
+          _partners(p['id'] as String).entries.any((e) => e.value == 'accepted' && who(e.key)))
+        p
+      else if (_reposts(p['id'] as String).where((r) => who(r['as'] as String)).firstOrNull case final r?)
+        {...p, 'reposted_by': _creator(r['as'] as String)['name'], if (r['note'] != '') 'repost_note': r['note']},
+  ];
+
   String _ago(num hours) => DateTime.now().toUtc().subtract(Duration(minutes: (hours * 60).round())).toIso8601String();
 
   J _creator(String id, [J? me]) {
@@ -69,6 +90,12 @@ extension DemoExplore on DemoBackend {
     final id = p['id'] as String;
     final uid = me?['id'] as String?;
     final liked = uid != null && _listFor('liked', id).contains(uid);
+    final partners = _partners(id);
+    final joined = [
+      for (final e in partners.entries)
+        if (e.value == 'accepted') e.key,
+    ];
+    final reposts = _reposts(id);
     return {
       'id': id,
       'creator': _creator(p['creator_id'] as String, me),
@@ -86,7 +113,24 @@ extension DemoExplore on DemoBackend {
           {'id': '$i', 'alt': (p['alts'] as List?)?.elementAtOrNull(i) ?? ''},
       ],
       'mine': uid != null && p['creator_id'] == uid,
-      if (uid != null && p['creator_id'] == uid) ...{'status': 'published', 'text': p['caption'], 'author': uid},
+      if (uid != null && p['creator_id'] == uid) ...{
+        'status': 'published',
+        'text': p['caption'],
+        'author': uid,
+        'invites': [
+          for (final e in partners.entries)
+            {'handle': _creator(e.key)['handle'], 'name': _creator(e.key)['name'], 'status': e.value},
+        ],
+      },
+      if (joined.isNotEmpty) 'with': [for (final a in joined) _creator(a)['name']],
+      if (reposts.isNotEmpty) 'reposts': reposts.length,
+      if (me != null && _canPost(me) && p['creator_id'] != uid && !joined.contains(uid))
+        'repost_as': [
+          {'id': uid, 'name': me['full_name'], 'on': reposts.any((r) => r['as'] == uid)},
+        ],
+      if (joined.contains(uid)) 'collab': uid,
+      'reposted_by': ?p['reposted_by'],
+      'repost_note': ?p['repost_note'],
     };
   }
 
@@ -108,12 +152,12 @@ extension DemoExplore on DemoBackend {
       final by = q['by'] ?? '';
       if (by.isNotEmpty) {
         // One dentist's (or account's) posts, for their profile.
-        posts = posts.where((p) => p['creator_id'] == by || _creator(p['creator_id'] as String)['book'] == by).toList();
+        posts = _shownBy((id) => id == by || _creator(id)['book'] == by);
       }
       if (q['tab'] == 'saved' || q['tab'] == 'mine') {
         final u = me ?? _unauth('Not authenticated');
         if (q['tab'] == 'mine') {
-          posts = posts.where((p) => p['creator_id'] == u['id']).toList();
+          posts = _shownBy((id) => id == u['id']);
         } else {
           final kept = _listFor('kept', u['id'] as String);
           posts = posts.where((p) => kept.contains(p['id'])).toList();
@@ -210,6 +254,18 @@ extension DemoExplore on DemoBackend {
             },
       ]);
     }
+    if (m == 'GET' && what == 'invites') {
+      return _Res(200, [
+        if (me != null && _canPost(me))
+          for (final p in _allPosts())
+            if (_partners(p['id'] as String)[me['id']] == 'invited')
+              {
+                'post': _postRead(p, me),
+                'as': {'id': me['id'], 'name': me['full_name']},
+                'by': _creator(p['creator_id'] as String)['name'],
+              },
+      ]);
+    }
     if (m == 'GET' && what == 'actors') {
       final dentist = me?['dentist_profile'] != null;
       return _Res(200, [
@@ -277,6 +333,24 @@ extension DemoExplore on DemoBackend {
       if (!_allPosts().any((p) => p['id'] == seg[1])) _notFound('Post not found');
       if (seg[2] == 'like') return toggle('liked', seg[1], uid);
       if (seg[2] == 'keep') return toggle('kept', uid, seg[1]);
+      if (seg[2] == 'repost') {
+        if (!_canPost(user)) _forbid('You can repost once your profile is verified and public.');
+        final list = _listFor('reposts', seg[1])..removeWhere((r) => (r as J)['as'] == uid);
+        if (b['on'] == true) list.add(<String, dynamic>{'as': uid, 'note': '${b['note'] ?? ''}'.trim()});
+        return _Res(204);
+      }
+      if (seg[2] == 'collab') {
+        final asked = _partners(seg[1]);
+        if (asked[uid] != (b['answer'] == 'leave' ? 'accepted' : 'invited')) {
+          _notFound("This invitation isn't available.");
+        }
+        asked[uid] = switch (b['answer']) {
+          'accept' => 'accepted',
+          'decline' => 'declined',
+          _ => 'removed',
+        };
+        return _Res(204);
+      }
       if (seg[2] == 'comments') {
         final text = '${b['text'] ?? ''}'.trim();
         if (text.isEmpty || text.length > 500) _invalid('Write a comment of up to 500 characters');
@@ -325,6 +399,15 @@ extension DemoExplore on DemoBackend {
       final photos = objs(jsonDecode(fields['photos'] ?? '[]'));
       if (photos.isEmpty || photos.length > 10) _invalid('Add 1 to 10 photos');
       if (form.files.any((f) => f.value.length > _maxRecordBytes)) _bad('A photo is over 5 MB. Try a smaller one.');
+      final invited = <String, dynamic>{};
+      for (final h in (fields['with'] ?? '').split(',').where((h) => h.isNotEmpty)) {
+        final who = [for (final c in objs(data.explore['creators'])) c['id'] as String]
+            .where((id) => _creator(id)['handle'] == h)
+            .firstOrNull;
+        if (who == null) _invalid('No dentist or clinic called @$h on FMD.');
+        if (who == uid) _invalid("You can't invite yourself.");
+        invited[who] = 'invited';
+      }
       final said = <String, dynamic>{
         'images': [
           for (final p in photos)
@@ -339,9 +422,11 @@ extension DemoExplore on DemoBackend {
       if (old != null) {
         old.addAll(said);
       } else {
+        final id = _id('post');
+        _partners(id).addAll(invited);
         (_social['posts'] as List).add(<String, dynamic>{
           ...said,
-          'id': _id('post'),
+          'id': id,
           'creator_id': uid,
           'likes': 0,
           'comments': <dynamic>[],
