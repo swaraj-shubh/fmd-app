@@ -8,6 +8,7 @@ import '../../core/api/api_error.dart';
 import '../../core/models/json.dart';
 import '../../core/state.dart';
 import '../../core/widgets/scaffolds.dart';
+import '../../core/widgets/report_sheet.dart';
 import '../../core/widgets/ui.dart';
 import '../../core/widgets/motion.dart';
 import 'job_widgets.dart';
@@ -63,12 +64,12 @@ class _Job extends ConsumerWidget {
     builder: (_) => _ApplySheet(j),
   );
 
-  void _report(BuildContext context) => showModalBottomSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => _ReportSheet('${j['id']}'),
+  void _report(BuildContext context, WidgetRef ref) => showReportSheet(
+    context,
+    title: 'Report this job',
+    reasons: [for (final e in jobReports.entries) (code: e.key, label: e.value, hint: '')],
+    onSend: (reason, note) => ref.read(jobsRepoProvider).report('${j['id']}', reason, note),
+    thanks: "FMD's team will review this job.",
   );
 
   Future<void> _keep(WidgetRef ref) async {
@@ -295,7 +296,7 @@ class _Job extends ConsumerWidget {
                             ),
                           ),
                           GestureDetector(
-                            onTap: () => _report(context),
+                            onTap: () => _report(context, ref),
                             child: Padding(
                               padding: const EdgeInsets.all(8),
                               child: Text('Report this job', style: T.label.copyWith(color: T.muted, fontSize: 12.5)),
@@ -917,94 +918,4 @@ class _ApplySheetState extends ConsumerState<_ApplySheet> {
       ),
     );
   }
-}
-
-class _ReportSheet extends ConsumerStatefulWidget {
-  const _ReportSheet(this.id);
-  final String id;
-  @override
-  ConsumerState<_ReportSheet> createState() => _ReportSheetState();
-}
-
-class _ReportSheetState extends ConsumerState<_ReportSheet> {
-  final _note = TextEditingController();
-  String _reason = '';
-  String? _error;
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(T.pad, 0, T.pad, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Report this job', style: T.cardTitle),
-          const Gap(4),
-          Text("What's wrong with it?", style: T.bodyMuted),
-          const Gap(8),
-          for (final e in jobReports.entries)
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => setState(() => _reason = e.key),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: _reason == e.key ? T.accent : T.muted, width: 1.6),
-                      ),
-                      alignment: Alignment.center,
-                      child: _reason == e.key
-                          ? Container(
-                              width: 10,
-                              height: 10,
-                              decoration: const BoxDecoration(color: T.accent, shape: BoxShape.circle),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(e.value, style: T.body.copyWith(fontSize: 14.5))),
-                  ],
-                ),
-              ),
-            ),
-          const Gap(8),
-          Field(
-            label: _reason == 'other' ? "Tell us what's wrong" : 'Anything to add?',
-            optional: _reason != 'other',
-            controller: _note,
-            maxLength: 500,
-            maxLines: 3,
-          ),
-          ErrorBox(_error),
-          Btn(
-            'Send report',
-            busyLabel: 'Sending…',
-            onPressed: () async {
-              setState(() => _error = null);
-              try {
-                await ref.read(jobsRepoProvider).report(widget.id, _reason, _note.text.trim());
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  toast(context, "Thanks, FMD's team will review this job.");
-                }
-              } catch (e) {
-                if (mounted) setState(() => _error = ApiError.from(e).message);
-              }
-            },
-          ),
-        ],
-      ),
-    ),
-  );
 }

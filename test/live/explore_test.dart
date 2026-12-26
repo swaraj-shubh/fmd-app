@@ -1,0 +1,154 @@
+// Explore on a real backend: what the screens call, through UnionBackend, as the demo patient and the demo dentist of
+// server/scripts/seed_demo.py. Leaves nothing behind. Needs CONTENT_ENABLED=true and a few posts.
+// Run: FMD_API_BASE and FMD_DEMO_PASSWORD (PASSWORD in that script) as dart-defines, tag `live`.
+@Tags(['live'])
+library;
+
+import 'dart:io';
+
+import 'package:cookie_jar/cookie_jar.dart';
+import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fmd_app/app/config.dart';
+import 'package:fmd_app/core/api/api_client.dart';
+import 'package:fmd_app/core/api/api_error.dart';
+import 'package:fmd_app/core/api/demo/demo_backend.dart';
+import 'package:fmd_app/core/api/demo/demo_data.dart';
+import 'package:fmd_app/core/models/json.dart';
+import 'package:fmd_app/core/state.dart';
+import 'package:fmd_app/features/auth/data/auth_repository.dart';
+import 'package:fmd_app/features/explore/data/explore_repository.dart';
+
+const _base = String.fromEnvironment('FMD_API_BASE');
+const _password = String.fromEnvironment('FMD_DEMO_PASSWORD');
+
+void main() {
+  final skip = _password.isEmpty ? 'needs FMD_DEMO_PASSWORD' : null;
+
+  Future<ProviderContainer> app([String? phone]) async {
+    final data = await DemoData.load((p) => File(p).readAsString());
+    final demo = DemoBackend(data, await DemoDb.open(data), latency: Duration.zero);
+    final c = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        apiProvider.overrideWithValue(
+          ApiClient(
+            baseUrl: _base,
+            jar: CookieJar(),
+            userAgent: 'FMD/test',
+            adapter: UnionBackend(IOHttpClientAdapter(), demo),
+          ),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    if (phone != null) {
+      await c.read(authRepoProvider).loginWithPassword(phone, _password);
+      await c.read(sessionProvider.notifier).reload();
+    }
+    return c;
+  }
+
+  Future<List<J>> feed(ProviderContainer c, {String tab = 'foryou', String q = '', String by = ''}) async =>
+      objs((await c.read(apiProvider).get<J>('/explore/feed', query: {'tab': tab, 'q': q, 'by': by}))['posts']);
+  Future<J> one(ProviderContainer c, String id) async => (await feed(c)).firstWhere((p) => p['id'] == id);
+
+  test('a visitor reads, a patient likes, keeps, follows and comments', skip: skip, () async {
+    final visitor = await app();
+    final all = await feed(visitor);
+    expect(all.length, greaterThan(20)); // more than one page
+    expect(
+      (await Dio().get<List<int>>(
+        Config.absolute(strs(all.first['images']).first),
+        options: Options(responseType: ResponseType.bytes),
+      )).data,
+      isNotEmpty,
+    );
+    await expectLater(
+      visitor.read(exploreRepoProvider).like(all.first['id'] as String, true),
+      throwsA(isA<ApiError>().having((e) => e.status, 'status', 401)),
+    );
+    final topics = objs(await visitor.read(apiProvider).get<List<dynamic>>('/explore/topics'));
+    expect(topics, hasLength(15));
+    expect(topics.every((t) => t['line'] != ''), isTrue);
+    expect(await feed(visitor, q: 'gums'), isNotEmpty);
+    expect(await feed(visitor, q: 'flossing'), isNotEmpty);
+
+    final c = await app('+919000000104');
+    final repo = c.read(exploreRepoProvider);
+    final p = (await feed(c))
+        .firstWhere((p) => p['liked'] == false && p['kept'] == false && (p['creator'] as J)['following'] == false);
+    final id = p['id'] as String, creator = p['creator'] as J, by = creator['id'] as String;
+
+    await repo.like(id, true);
+    await repo.like(id, true); // twice is still once
+    await repo.keep(id, true);
+    await repo.follow(by);
+    var now = await one(c, id);
+    expect((now['likes'], now['liked'], now['kept']), ((p['likes'] as int) + 1, true, true));
+    expect((now['creator'] as J)['following'], isTrue);
+    expect((await feed(c, tab: 'saved')).map((x) => x['id']), contains(id));
+    expect((await feed(c, tab: 'following')).map((x) => x['id']), contains(id));
+    expect((await feed(c, by: by)).map((x) => x['id']), contains(id));
+    final profile = await c.read(apiProvider).get<J>('/explore/creators/$by');
+    expect((profile['following'], profile['posts'] as int > 0), (true, true));
+    expect(objs(await c.read(apiProvider).get<List<dynamic>>('/me/following')).map((x) => x['id']), contains(by));
+
+    await repo.comment(id, 'App check');
+    final said = objs(await c.read(apiProvider).get<List<dynamic>>('/explore/posts/$id/comments'));
+    final mine = said.lastWhere((x) => x['mine'] == true);
+    expect((mine['name'], mine['text']), ('Rahul G.', 'App check'));
+    await expectLater(repo.comment(id, 'Call me on 9000000104'), throwsA(isA<ApiError>()));
+
+    await repo.deleteComment(id, mine['id'] as String);
+    final left = objs(await c.read(apiProvider).get<List<dynamic>>('/explore/posts/$id/comments'));
+    expect(left, hasLength(said.length - 1));
+    expect(await repo.reportReasons(), hasLength(9));
+    // Refused by the server, so nothing is left behind for FMD to look at.
+    await expectLater(repo.report({'post_id': id}, 'nonsense', ''), throwsA(isA<ApiError>()));
+    await repo.like(id, false);
+    await repo.keep(id, false);
+    await repo.follow(by);
+    now = await one(c, id);
+    expect((now['likes'], now['liked'], now['kept']), (p['likes'], false, false));
+    expect((now['creator'] as J)['following'], isFalse);
+  });
+
+  test('a verified dentist posts; prices are refused and patients cannot post', skip: skip, () async {
+    const photo = 'data/explore/toothbrush.webp';
+    Future<bool> publish(ProviderContainer c, String caption) =>
+        c.read(exploreRepoProvider).publish(caption: caption, path: photo, filename: 'p.webp');
+
+    final c = await app('+919000000101');
+    final before = await feed(c, tab: 'mine');
+    await expectLater(
+      publish(c, 'Cleaning for ₹500'),
+      throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('Prices'))),
+    );
+    expect(await feed(c, tab: 'mine'), hasLength(before.length));
+
+    // "best in" is a word FMD looks at first: the post waits, and only its author sees it.
+    final made = <String>[];
+    for (final (caption, live) in [('App check #gums', true), ('App check, best in town', false)]) {
+      expect(await publish(c, caption), live);
+      final p = (await feed(c, tab: 'mine')).first;
+      made.add(p['id'] as String);
+      expect(p['mine'], isTrue);
+      expect(p['comment_block'], live ? null : 'Comments open once the post is published.');
+      expect(p['label'], live ? 'Gum care' : 'Waiting for FMD review');
+      expect(strs(p['images']).single, startsWith(live ? '/api/v1/public/media/' : 'data:image/webp;base64,'));
+      expect((await feed(c)).any((x) => x['id'] == p['id']), live);
+    }
+    for (final id in made) {
+      await c.read(exploreRepoProvider).deletePost(id);
+    }
+    expect(await feed(c, tab: 'mine'), hasLength(before.length));
+
+    await expectLater(
+      publish(await app('+919000000104'), 'hi'),
+      throwsA(isA<ApiError>().having((e) => e.status, 'status', 403)),
+    );
+  });
+}

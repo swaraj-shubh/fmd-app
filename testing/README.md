@@ -132,10 +132,23 @@ the backend has no such feature yet. Sample data never shows in a production bui
 - [x] Cancel a paid visit 14 hours ahead: half comes back, with a notification ([117](screenshots/117-cancel-half-refund.jpg), [118](screenshots/118-visit-refunded.jpg)) · real, test mode · `POST /me/appointments/{id}/cancel`
 - [x] Notifications ([104](screenshots/104-notifications.jpg)) · real; their on/off settings are sample
 - [x] Records ([101](screenshots/101-records.jpg)) · clinic files real, own uploads and sharing sample
-- [x] Explore ([82](screenshots/82-explore-union.jpg), [107](screenshots/107-explore-dentist.jpg)) and booking a dentist from it, tagged Demo ([96](screenshots/96-explore-sample-dentist.jpg)) · sample
+- [x] Explore ([82](screenshots/82-explore-union.jpg), [107](screenshots/107-explore-dentist.jpg)) and booking a dentist from it, tagged Demo ([96](screenshots/96-explore-sample-dentist.jpg)) · sample (before Explore was connected)
+- [x] Explore on the real feed ([119](screenshots/119-explore-real-feed.jpg)); like, keep and follow survive a refresh ([121](screenshots/121-after-refresh.jpg)), and the Following tab ([122](screenshots/122-following.jpg)) · real · `/public/feed`, `/content/*`
+- [x] Comments, and one with a phone number refused ([124](screenshots/124-comment-added.jpg)) · real · `/content/posts/{id}/comments`
+- [x] Discover: topics ([125](screenshots/125-discover-topics.jpg)), one topic ([126](screenshots/126-topic-gums.jpg)), a word ([127](screenshots/127-search-flossing.jpg)) · real
+- [x] A dentist's posts on their profile ([128](screenshots/128-profile-real-posts.jpg)), and the kept post under Me ([131](screenshots/131-me-saved.jpg)) · real
+- [x] As a dentist: a price is refused ([133](screenshots/133-post-refused.jpg)), a tip goes live ([134](screenshots/134-post-published.jpg)) and shows on the profile ([135](screenshots/135-me-own-posts.jpg)) · real
+- [x] Report a post: the menu ([136](screenshots/136-post-menu.jpg)), the reasons ([137](screenshots/137-report-post.jpg)), a note for "Something else" ([138](screenshots/138-report-needs-note.jpg)), sent ([140](screenshots/140-report-sent.jpg)) · real · `POST /content/reports`
+- [x] A repost names who reposted it ([139](screenshots/139-reposted-by.jpg)) · real
+- [x] Delete your own comment ([142](screenshots/142-own-comment-menu.jpg), [143](screenshots/143-delete-comment.jpg)); the count follows · real · `DELETE /content/comments/{id}`
+- [x] Closed comments say why ([144](screenshots/144-comments-closed.jpg)). The sheet was too narrow at first: fixed · real
+- [x] A hashtag, searched on the server ([145](screenshots/145-hashtag-search.jpg)) · real · `/public/feed?tag=`
+- [x] As a dentist, delete your own post ([146](screenshots/146-own-post-menu.jpg), [147](screenshots/147-delete-post.jpg), [148](screenshots/148-post-deleted.jpg)) · real · `DELETE /content/posts/{id}`
+- [x] Moments and Clips open ([132](screenshots/132-clips.jpg)) · sample
+- [ ] A post waiting for FMD's review, on the phone: checked by `test/live/explore_test.dart` against the running server
 - [x] FMD AI ([82](screenshots/82-fmd-ai-union.jpg)), Jobs ([108](screenshots/108-jobs-dentist.jpg)), Edge ([102](screenshots/102-edge.jpg)), Chats ([103](screenshots/103-chats.jpg)): they open · sample
 - [x] Me with posts, saved and cover ([99](screenshots/99-me-patient.jpg), [109](screenshots/109-me-dentist.jpg)) · account real, the rest sample
-- [ ] Visit request to a dentist with no clinic (`POST /providers/{id}/visit-requests`): checked by an automatic test and against the server, not on the phone
+- [x] Ask a dentist with no clinic for a visit ([129](screenshots/129-book-no-clinic.jpg), [130](screenshots/130-visit-request-sent.jpg)) · real · `POST /providers/{id}/visit-requests`
 - [ ] "City or area" and "Available today" in Find, on the phone (area is covered by the automatic run)
 - [ ] A clinic's X-ray file, on the phone
 - [ ] Netbanking, wallet and EMI on a real bill, on the phone (UPI and card were tested; EMI needs a bill of ₹3,000 or more)
@@ -152,6 +165,9 @@ the backend has no such feature yet. Sample data never shows in a production bui
 | 6 | Step 1 of verification didn't show a new number waiting for FMD | It does | Phone |
 | 7 | The app kept asking for notifications while an account waited to be deleted (always refused) | It doesn't ask | Code only |
 | 8 | A dentist without a specialty was labelled "Dentist" twice | Once | Code only |
+| 9 | "Saved" under Me stayed at the old number after keeping a post, until a pull to refresh | It changes at once | Phone, test |
+| 10 | An empty "Pick a time / Continue" bar under the visit request form | Gone when there is no time to pick | Phone, test |
+| 11 | "G(" on the circle for "Gum (flap) surgery" | "GF" | Phone |
 
 **Explained:** the first tap after opening the app can seem ignored. The mascot's opening animation takes about 3 seconds, and a tap
 anywhere skips it. That is by design.
@@ -161,6 +177,7 @@ anywhere skips it. That is by design.
 - **Fixed on `feat/app-payments`: a confirmed visit said it "has moved".** When a clinic confirms a request, the in-app notification reads "Your visit at … has
   moved", while the SMS for the same event says it's confirmed. The confirm step sends `appointment.updated`
   (`app/services/schedule_service.py:1667`), and that event always uses the "moved" text (`app/services/events.py:155-157`).
+- **An oral surgeon's posts say "MDS (Oral)".** `_specialty_short` (`app/services/content_service.py`) cuts "Oral & Maxillofacial Surgery" at the "&".
 - **The app needs an allowed `Origin`.** The local server accepts the app's changes; the hosted ones will refuse them until this is
   settled.
 
@@ -175,7 +192,7 @@ anywhere skips it. That is by design.
 - [ ] The hosted staging server
 - [ ] iPhone
 
-**The backend has no API for these, so they are sample data on the phone:** Explore, Jobs, FMD AI, Edge, membership, chats, following,
+**The backend has no API for these, so they are sample data on the phone:** Explore's Moments and Clips, Jobs, FMD AI, Edge, membership, chats,
 saved dentists, cover photo, own record uploads and sharing, and notification settings. SaveIN EMI and membership payment have no backend either.
 
 **Payments were tested in test mode only.** No real money moved, and Razorpay itself was not contacted: that needs FMD's partner keys and
@@ -184,8 +201,9 @@ Razorpay's own checkout in the app.
 ## Automatic tests
 
 - `flutter analyze`: no issues. `dart format`: no changes.
-- Demo mode: 116 passed, 2 skipped (they only run in a production build, where they pass).
+- Demo mode: 121 passed, 2 skipped (they only run in a production build, where they pass).
 - `test/live/full_app_test.dart` books, moves, edits and cancels a visit, then pays for another and gets the refund, on the running backend: passed.
+- `test/live/explore_test.dart` reads, likes, keeps, follows, comments and posts on the running backend, then undoes it all: passed.
 - Backend (branch `feat/app-payments`): 429 passed, 4 skipped (they need a Typesense server).
 
 ## What the test left in the demo database
@@ -194,6 +212,8 @@ Razorpay's own checkout in the app.
 - **Priya:** a filled-in profile and one unsent verification draft. Her registration is back to the original.
 - **FMD Demo Dental Clinic:** a test payment account, and one consultation fee of ₹300 instead of ₹300 to ₹500 (a range can't be paid
   online).
+- **Explore:** 20 of the app's sample posts under the test dentists and the demo clinic, with 18 readers who comment (backend branch
+  `feat/content-seed`, `scripts/seed_content.py`; `--remove` takes them out). Six were left out because the feed's rules don't allow them.
 - **Kavya Demo** (+91 90000 00190): a new test dentist, waiting for review.
 - Passwords are back to the demo one. To start clean, reset the local database and run the seed script again.
 

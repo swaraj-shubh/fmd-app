@@ -638,7 +638,7 @@ void main() {
       says('Complete your verification first: only verified dentists can post on FMD.'),
     );
     final repo = patient.read(exploreRepoProvider);
-    await repo.like('post1');
+    await repo.like('post1', true);
     await repo.comment('post1', 'Great result');
     await repo.follow('c-perio');
     final following = await patient.read(apiProvider).get<J>('/explore/feed', query: {'tab': 'following'});
@@ -666,6 +666,29 @@ void main() {
         .publish(caption: 'Brush gently #gumhealth', path: photo.path, filename: 'p.jpg');
     final after = objs((await dentist.read(apiProvider).get<J>('/explore/feed'))['posts']);
     expect((after.length, (after.first['creator'] as J)['name']), (27, 'Dr. Karthik Iyer'));
+    // Your own post and comments can be deleted, other people's reported, once.
+    final theirs = after.first['id'] as String;
+    expect((after.first['mine'], after[1]['mine']), (true, false));
+    await expectLater(repo.deletePost(theirs), says('Not found'));
+    await dentist.read(exploreRepoProvider).deletePost(theirs);
+    expect(objs((await dentist.read(apiProvider).get<J>('/explore/feed'))['posts']), hasLength(26));
+    Future<List<J>> comments() async =>
+        objs(await patient.read(apiProvider).get<List<dynamic>>('/explore/posts/post1/comments'));
+    final said = await comments();
+    expect((said.last['text'], said.last['mine'], said.first['mine']), ('Great result', true, false));
+    await expectLater(
+      dentist.read(exploreRepoProvider).deleteComment('post1', said.last['id'] as String),
+      says('Not found'),
+    );
+    await repo.deleteComment('post1', said.last['id'] as String);
+    expect(await comments(), hasLength(said.length - 1));
+    expect(await repo.reportReasons(), hasLength(9));
+    await repo.report({'post_id': 'post1'}, 'spam', '');
+    await expectLater(
+      repo.report({'post_id': 'post1'}, 'spam', ''),
+      says("You've already reported this. FMD will look at it."),
+    );
+
     final newDentist = await newApp(backend: backend);
     await signIn(newDentist, '9000000004');
     await expectLater(
@@ -860,9 +883,12 @@ void main() {
     expect(orthoPosts, isNotEmpty);
     expect(orthoPosts.every((p) => (p['creator'] as J)['book'] == 'FMD-D-14747285'), isTrue);
 
-    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), isEmpty);
-    await repo.keep(orthoPosts.first['id'] as String);
-    expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'saved'}))['posts']), hasLength(1));
+    // The Me tab stays open in the background: keeping a post elsewhere must reach its count.
+    final saved = myPostsProvider('saved');
+    addTearDown(c.listen(saved, (_, _) {}).close);
+    expect(await c.read(saved.future), isEmpty);
+    await repo.keep(orthoPosts.first['id'] as String, true);
+    expect(await c.read(saved.future), hasLength(1));
     expect(objs((await api.get<J>('/explore/feed', query: {'tab': 'mine'}))['posts']), isEmpty);
 
     // The profile follows by the creator id the server gives for that dentist.

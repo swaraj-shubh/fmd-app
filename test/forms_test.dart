@@ -20,9 +20,11 @@ import 'package:fmd_app/features/account/ui/keep_account_screen.dart';
 import 'package:fmd_app/features/account/ui/security_widgets.dart';
 import 'package:fmd_app/features/auth/ui/auth_screens.dart';
 import 'package:fmd_app/features/auth/ui/code_screen.dart';
+import 'package:fmd_app/features/booking/ui/book_screen.dart';
 import 'package:fmd_app/features/booking/ui/visit_request_form.dart';
 import 'package:fmd_app/features/dentist_profile/ui/my_profile_screen.dart';
 import 'package:fmd_app/features/dentist_profile/ui/registration_form.dart';
+import 'package:fmd_app/features/explore/ui/explore_widgets.dart';
 import 'package:fmd_app/features/find/ui/dentist_sheet.dart';
 import 'package:fmd_app/features/find/ui/profile_screen.dart';
 import 'package:fmd_app/features/verification/ui/upload_slot.dart';
@@ -299,8 +301,115 @@ void main() {
     expect(api.calls.where((c) => c.startsWith('POST')), hasLength(2));
   });
 
+  testWidgets('with no times to pick, the booking page has no Continue bar', (t) async {
+    await pump(
+      t,
+      const BookScreen('FMD-D-12345678'),
+      FakeAdapter({
+        '/providers/FMD-D-12345678': (_) => (200, {'public_id': 'FMD-D-12345678', 'name': 'Asha Test'}, {}),
+        '/providers/FMD-D-12345678/slots': (_) => (200, {'days': <Object>[]}, {}),
+        '/providers/FMD-D-12345678/venues': (_) => (200, <Object>[], {}),
+        '/me/visit-requests': (_) => (200, <Object>[], {}),
+      }),
+    );
+    expect(find.text('Book an appointment'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
+  });
+
   // A production build hides what the backend doesn't serve yet. Run with --dart-define-from-file=env/production.json
   // to include this one and the next.
+  group('a post', () {
+    Map<String, dynamic> post({bool mine = false, String? closed}) => {
+      'id': 'p1',
+      'creator': {'id': 'c', 'handle': 'asha', 'name': 'Dr Asha', 'line': 'BDS', 'book': null, 'following': false},
+      'images': ['asset:data/explore/toothbrush.webp'],
+      'label': null,
+      'caption': 'Brush twice',
+      'tags': <String>[],
+      'at': '2026-12-25T10:00:00Z',
+      'likes': 0,
+      'comment_count': 1,
+      'mine': mine,
+      'comment_block': closed,
+      'reposted_by': 'Smile Clinic',
+    };
+    Widget card(Map<String, dynamic> p) => Scaffold(body: SingleChildScrollView(child: PostCard(p)));
+    FakeAdapter server(List<Object?> sent) {
+      var said = [
+        {'id': 'k1', 'name': 'Rahul', 'text': 'Thank you', 'mine': true},
+      ];
+      return FakeAdapter({
+        '/explore/posts/p1/comments': (_) => (200, said, {}),
+        '/explore/comments/k1': (_) {
+          said = [];
+          return (204, null, {});
+        },
+        '/explore/report-reasons': (_) => (
+          200,
+          [
+            {'code': 'spam', 'label': 'Spam', 'hint': 'Fake content.'},
+          ],
+          {},
+        ),
+        '/explore/reports': (o) {
+          sent.add(o.data);
+          return (204, null, {});
+        },
+      });
+    }
+
+    testWidgets('by someone else can be reported, with a reason', (t) async {
+      final sent = <Object?>[];
+      await pump(t, card(post()), server(sent), signedIn: true);
+      expect(find.text('Reposted by Smile Clinic'), findsOneWidget);
+      await t.tap(find.byTooltip('More'));
+      await t.pumpAndSettle();
+      expect(find.text('Delete post'), findsNothing);
+      await t.tap(find.text('Report'));
+      await t.pumpAndSettle();
+      await tapText(t, 'Send report');
+      await t.pumpAndSettle();
+      expect(find.text("Choose what's wrong."), findsOneWidget);
+      await tapText(t, 'Spam');
+      await tapText(t, 'Send report');
+      await t.pumpAndSettle();
+      expect(sent, [
+        {'post_id': 'p1', 'reason': 'spam', 'message': ''},
+      ]);
+      expect(find.text('Thanks for telling us'), findsOneWidget);
+    });
+
+    testWidgets('of your own can be deleted, not reported', (t) async {
+      await pump(t, card(post(mine: true)), server([]), signedIn: true);
+      await t.tap(find.byTooltip('More'));
+      await t.pumpAndSettle();
+      expect((find.text('Delete post').evaluate().length, find.text('Report').evaluate().length), (1, 0));
+    });
+
+    testWidgets('your comment can be deleted, and the count follows', (t) async {
+      await pump(t, card(post()), server([]), signedIn: true);
+      await tapText(t, 'View 1 comment');
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('More about this comment'));
+      await t.pumpAndSettle();
+      await tapText(t, 'Delete');
+      await t.pumpAndSettle();
+      await tapText(t, 'Delete');
+      await t.pumpAndSettle();
+      expect(find.text('No comments yet.'), findsOneWidget);
+      expect(find.text('View 1 comment'), findsNothing);
+    });
+
+    testWidgets('with comments closed says why, with no box to type in', (t) async {
+      await pump(t, card(post(closed: 'Comments are off for this post.')), server([]), signedIn: true);
+      await tapText(t, 'View 1 comment');
+      await t.pumpAndSettle();
+      expect(find.text('Comments are off for this post.'), findsOneWidget);
+      expect(t.getSize(find.byType(BottomSheet)).width, t.view.physicalSize.width / t.view.devicePixelRatio);
+      expect(find.byType(TextField), findsNothing);
+    });
+  });
+
   testWidgets('the dentist preview offers no Book button in production', skip: Config.full, (t) async {
     final card = ProviderCard.fromJson({'public_id': 'FMD-D-12345678', 'name': 'Asha Test'});
     await pump(

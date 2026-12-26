@@ -1,5 +1,6 @@
-// Phase 6: Explore, chats and FMD AI. The backend has NO such API yet; these are the proposed endpoints
-// (docs/apis-phase6.md), answered only by the demo backend and shown in demo builds only.
+// Phase 6: Explore, chats and FMD AI, in the app's own wording (docs/apis-phase6.md). On the real backend `UnionBackend`
+// turns posts, likes, comments, saves and follows into the server's feed; moments, clips, chats and FMD AI have no
+// backend yet and are answered on the phone. Not in production builds.
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -71,8 +72,13 @@ class ExploreRepository {
 
   Future<void> _post(String path, [Object? body]) => _ref.read(apiProvider).post<dynamic>(path, body);
 
-  Future<void> like(String post) => _post('/explore/posts/$post/like');
-  Future<void> keep(String post) => _post('/explore/posts/$post/keep');
+  /// [on]: liked (or kept) from now on; the server is told which, so a double tap can't turn into the opposite.
+  Future<void> like(String post, bool on) => _post('/explore/posts/$post/like', {'on': on});
+  Future<void> keep(String post, bool on) async {
+    await _post('/explore/posts/$post/keep', {'on': on});
+    _ref.invalidate(myPostsProvider); // the Me tab stays open behind this one
+  }
+
   Future<void> likeClip(String clip) => _post('/explore/clips/$clip/like');
   Future<void> seen(String creator) => _post('/explore/moments/$creator/seen');
 
@@ -100,12 +106,40 @@ class ExploreRepository {
     _ref.invalidate(commentsProvider(post));
   }
 
-  Future<void> publish({required String caption, required String path, required String filename}) async {
-    await _post(
-      '/explore/posts',
-      FormData.fromMap({'caption': caption, 'file': MultipartFile.fromFileSync(path, filename: filename)}),
-    );
-    _ref.invalidate(feedProvider);
+  Future<void> deleteComment(String post, String comment) async {
+    await _ref.read(apiProvider).delete<dynamic>('/explore/comments/$comment');
+    _ref.invalidate(commentsProvider(post));
+  }
+
+  /// For good: the server erases the photos and the text.
+  Future<void> deletePost(String post) async {
+    await _ref.read(apiProvider).delete<dynamic>('/explore/posts/$post');
+    _ref
+      ..invalidate(feedProvider)
+      ..invalidate(myPostsProvider)
+      ..invalidate(postsByProvider)
+      ..invalidate(creatorProvider);
+  }
+
+  Future<List<J>> reportReasons() async =>
+      objs(await _ref.read(apiProvider).get<List<dynamic>>('/explore/report-reasons'));
+
+  /// [what]: `{'post_id': …}` or `{'comment_id': …}`.
+  Future<void> report(J what, String reason, String note) =>
+      _post('/explore/reports', {...what, 'reason': reason, 'message': note});
+
+  /// True when it is live; false when FMD reviews it first.
+  Future<bool> publish({required String caption, required String path, required String filename}) async {
+    final r = await _ref
+        .read(apiProvider)
+        .post<J>(
+          '/explore/posts',
+          FormData.fromMap({'caption': caption, 'file': MultipartFile.fromFileSync(path, filename: filename)}),
+        );
+    _ref
+      ..invalidate(feedProvider)
+      ..invalidate(myPostsProvider);
+    return r['status'] != 'in_review';
   }
 
   Future<String> openChat(String creator) async =>

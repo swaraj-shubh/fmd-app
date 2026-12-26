@@ -27,6 +27,7 @@ part 'demo_records.dart';
 part 'demo_tools.dart';
 part 'demo_venues.dart';
 part 'union_backend.dart';
+part 'union_explore.dart';
 
 /// The demo's answer: status, JSON body (or raw bytes), cookies to set.
 class _Res {

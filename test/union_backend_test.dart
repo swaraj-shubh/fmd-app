@@ -34,6 +34,8 @@ J _asked(String id, String startsAt, String status, String? note, {bool newer = 
   'can_cancel': status == 'requested',
 };
 
+typedef Routes = Map<String, (int, Object?, Map<String, List<String>>) Function(RequestOptions)>;
+
 /// A server holding this person's visits; [asks] are the booking requests it was sent.
 (ApiClient, FakeAdapter, List<J>) _app(
   DemoData data,
@@ -44,11 +46,15 @@ J _asked(String id, String startsAt, String status, String? note, {bool newer = 
   bool payOnline = false,
   String payKey = 'rzp_test_log',
   List<J>? confirms,
+  Routes explore = const {},
 }) {
   final asks = <J>[];
   final visits = <J>[];
   late final FakeAdapter server;
   server = FakeAdapter({
+    '/public/content/topics': (_) => (404, err('not_found', 'Not found'), {}), // the feed is off, unless [explore]
+    '/content/me/following': (_) => (404, err('not_found', 'Not found'), {}),
+    ...explore,
     '/auth/me': (_) => signedIn
         ? (200, {'id': 'u1', 'full_name': 'Rahul Test', 'phone': null, 'email': null, 'workspaces': <J>[]}, {})
         : (401, err('unauthorized', 'Please log in.'), {}),
@@ -180,7 +186,10 @@ class _Bodies implements HttpClientAdapter {
   final HttpClientAdapter inner;
   @override
   Future<ResponseBody> fetch(RequestOptions o, Stream<Uint8List>? body, Future<void>? cancel) async {
-    if (body != null) _sent[o] = jsonDecode(await utf8.decodeStream(body)) as J;
+    if (body != null) {
+      final text = await utf8.decodeStream(body);
+      _sent[o] = text.startsWith('{') ? jsonDecode(text) as J : {'raw': text};
+    }
     return inner.fetch(o, null, cancel);
   }
 
@@ -365,7 +374,7 @@ void main() {
     for (final p in ['/me/chats', '/me/edge', '/me/membership', '/jobs/home', '/assistant/conversations']) {
       await api.get<Object?>(p);
     }
-    expect(server.calls.toSet(), {'GET /auth/me'});
+    expect(server.calls.toSet(), {'GET /public/content/topics', 'GET /auth/me'}); // asks only whether the feed is on
   });
 
   test("a sample dentist's profile, times and visit stay on the phone, listed beside the real visits", () async {
@@ -396,5 +405,256 @@ void main() {
     for (final p in ['/me/appointments', '/me/chats']) {
       await expectLater(api.get<Object?>(p), throwsA(isA<ApiError>().having((e) => e.status, 'status', 401)));
     }
+  });
+
+  group('Explore on the real feed', () {
+    J actor(String handle, String kind, String link) => {
+      'id': 'actor-$handle',
+      'kind': kind,
+      'handle': handle,
+      'name': 'Dr $handle',
+      'subtitle': 'BDS',
+      'avatar_url': null,
+      'profile_link': link,
+      'followers_count': 3,
+    };
+    final asha = actor('asha', 'dentist', '/dentists/$_dentist');
+    J post(int n, J author, String caption, {String status = 'published'}) => {
+      'id': _id(n),
+      'status': status,
+      'author': author,
+      'caption': caption,
+      'topics': ['root_canal'],
+      'hashtags': ['molar'],
+      'media': [
+        {'id': 'm$n', 'url': '/api/v1/public/media/m$n/large'},
+      ],
+      'like_count': 4,
+      'comment_count': 2,
+      'published_at': '2026-12-25T10:00:00Z',
+      // The second author has closed comments.
+      'viewer': {
+        'liked': true,
+        'saved': false,
+        'can_manage': false,
+        'can_comment': n != 2,
+        'comment_block': n == 2 ? 'Comments are off for this post.' : null,
+      },
+    };
+    final posts = [
+      post(1, asha, 'Saving a tooth. #molar'),
+      post(2, actor('clinic', 'clinic', '/clinics/${_id(7)}'), 'Our new chair'),
+    ];
+    Routes feed({List<RequestOptions>? seen, int submit = 200}) => {
+      '/public/content/topics': (_) => (
+        200,
+        [
+          {'code': 'root_canal', 'label': 'Root canal & fillings'},
+        ],
+        {},
+      ),
+      '/public/feed': (o) {
+        seen?.add(o);
+        final tag = o.uri.queryParameters['tag'];
+        if (tag != null) {
+          // Older than what the app reads of the feed.
+          return (
+            200,
+            {
+              'items': [
+                if (tag == 'braces') {'post': post(4, asha, 'Rubber bands')},
+              ],
+              'next_cursor': null,
+            },
+            {},
+          );
+        }
+        // Two pages; the clinic's repost brings the first post back on the second.
+        final second = o.uri.queryParameters['cursor'] == 'next';
+        final by = second ? null : {'reposted_by': actor('clinic', 'clinic', '/clinics/${_id(7)}')};
+        return (
+          200,
+          {
+            'items': [
+              {'post': posts[second ? 1 : 0], ...?by, 'repost_note': second ? '' : 'Worth a read'},
+              if (second) {'post': posts[0], 'repost_note': ''},
+            ],
+            'next_cursor': second ? null : 'next',
+          },
+          {},
+        );
+      },
+      '/content/me/following': (_) => (200, [asha], {}),
+      '/public/dentists/$_dentist/feed-profile': (_) => (200, {...asha, 'post_count': 1, 'following': true}, {}),
+      '/content/actors/asha/follow': (_) => (200, 2, {}),
+      '/content/posts/${_id(1)}/like': (_) => (200, 5, {}),
+      '/content/posts/${_id(1)}/save': (_) => (204, null, {}),
+      '/public/posts/${_id(1)}/comments': (_) => (
+        200,
+        {
+          'items': [
+            {
+              'id': 'k1',
+              'body': 'Does it hurt?',
+              'reply_count': 1,
+              'author': {'name': 'Rahul T.'},
+              'viewer': {'can_delete': true},
+            },
+            {'id': 'k2', 'body': null, 'reply_count': 0, 'author': null},
+          ],
+          'next_cursor': null,
+        },
+        {},
+      ),
+      '/public/comments/k1/replies': (_) => (
+        200,
+        [
+          {
+            'id': 'k3',
+            'body': 'You are numb throughout.',
+            'reply_count': 0,
+            'author': {'name': 'Dr asha'},
+            'viewer': {'can_delete': false},
+          },
+        ],
+        {},
+      ),
+      '/content/me/actors': (_) => (
+        200,
+        [
+          {'id': 'actor-asha', 'kind': 'dentist', 'can_publish': true, 'blocked_reason': null},
+        ],
+        {},
+      ),
+      '/content/posts': (_) => (201, post(3, asha, '', status: 'draft'), {}),
+      '/content/posts/${_id(3)}': (_) => (200, post(3, asha, '', status: 'draft'), {}),
+      '/content/posts/${_id(3)}/media': (_) => (200, post(3, asha, '', status: 'draft'), {}),
+      '/content/posts/${_id(3)}/submit': (_) => submit == 200
+          ? (200, post(3, asha, '', status: 'in_review'), {})
+          : (submit, err('content_blocked', 'Prices and discounts can\'t go in posts.'), {}),
+    };
+
+    test('posts read as the screens expect, from every page, by topic and by words', () async {
+      final seen = <RequestOptions>[];
+      final (api, _, _) = _app(data, db, explore: feed(seen: seen));
+      final all = objs((await api.get<J>('/explore/feed', query: {'tab': 'foryou', 'q': ''}))['posts']);
+      expect(all.map((p) => p['id']), [_id(1), _id(2)]);
+      expect(all.first, {
+        'id': _id(1),
+        'creator': {
+          'id': _dentist,
+          'handle': 'asha',
+          'name': 'Dr asha',
+          'line': 'BDS',
+          'book': _dentist,
+          'photo': null,
+          'following': true,
+          'chat': false,
+        },
+        'images': ['/api/v1/public/media/m1/large'],
+        'label': 'Root canal & fillings',
+        'caption': 'Saving a tooth.',
+        'tags': ['molar'],
+        'at': '2026-12-25T10:00:00Z',
+        'likes': 4,
+        'liked': true,
+        'kept': false,
+        'comment_count': 2,
+        'mine': false,
+        'reposted_by': 'Dr clinic',
+        'repost_note': 'Worth a read',
+      });
+      expect(all.last['comment_block'], 'Comments are off for this post.');
+      final clinic = all.last['creator'] as J;
+      expect((clinic['book'], clinic['following']), (null, false));
+
+      final topic = objs(await api.get<List<dynamic>>('/explore/topics')).single;
+      expect(topic['tag'], 'rootcanal');
+      seen.clear();
+      await api.get<J>('/explore/feed', query: {'tab': 'foryou', 'q': 'rootcanal'});
+      expect(seen.first.uri.queryParameters['topic'], 'root_canal');
+      final words = await api.get<J>('/explore/feed', query: {'tab': 'foryou', 'q': 'chair'});
+      expect(objs(words['posts']).map((p) => p['id']), [_id(2)]);
+      final tagged = await api.get<J>('/explore/feed', query: {'tab': 'foryou', 'q': '#Braces'});
+      expect(objs(tagged['posts']).map((p) => p['id']), [_id(4)]);
+    });
+
+    test('likes, saves, follows and comments go to the server as what they now are', () async {
+      final (api, server, _) = _app(data, db, explore: feed());
+      await api.post<dynamic>('/explore/posts/${_id(1)}/like', {'on': true});
+      await api.post<dynamic>('/explore/posts/${_id(1)}/keep', {'on': false});
+      await api.post<dynamic>('/explore/creators/$_dentist/follow');
+      expect(server.calls, [
+        'PUT /content/posts/${_id(1)}/like',
+        'DELETE /content/posts/${_id(1)}/save',
+        'GET /public/dentists/$_dentist/feed-profile',
+        'DELETE /content/actors/asha/follow', // followed already
+      ]);
+      expect(objs(await api.get<List<dynamic>>('/explore/posts/${_id(1)}/comments')), [
+        {'id': 'k1', 'name': 'Rahul T.', 'text': 'Does it hurt?', 'mine': true},
+        {'id': 'k3', 'name': 'Dr asha', 'text': 'You are numb throughout.', 'mine': false},
+      ]);
+    });
+
+    test('reports and deletions go to the server; those of sample posts stay on the phone', () async {
+      final sent = <Object?>[];
+      final (api, server, _) = _app(
+        data,
+        db,
+        explore: {
+          ...feed(),
+          '/public/content/report-reasons': (_) => (
+            200,
+            [
+              {'code': 'spam', 'label': 'Spam', 'hint': 'Fake.'},
+            ],
+            {},
+          ),
+          '/content/reports': (o) {
+            sent.add(_sent[o]);
+            return (204, null, {});
+          },
+          '/content/posts/${_id(1)}': (_) => (204, null, {}),
+          '/content/comments/${_id(5)}': (_) => (204, null, {}),
+        },
+      );
+      expect(objs(await api.get<List<dynamic>>('/explore/report-reasons')).single['code'], 'spam');
+      final report = {'post_id': _id(1), 'reason': 'spam', 'message': ''};
+      await api.post<dynamic>('/explore/reports', report);
+      expect(sent, [report]);
+      await api.delete<dynamic>('/explore/posts/${_id(1)}');
+      await api.delete<dynamic>('/explore/comments/${_id(5)}');
+      expect(server.calls.skip(2), ['DELETE /content/posts/${_id(1)}', 'DELETE /content/comments/${_id(5)}']);
+      await api.post<dynamic>('/explore/reports', {'post_id': 'post1', 'reason': 'spam', 'message': ''});
+      expect(sent, hasLength(1));
+    });
+
+    test('a new post is drafted, filled and submitted; a refused one leaves no draft', () async {
+      FormData form() => FormData.fromMap({
+        'caption': 'Why we use a rubber dam #rootcanal',
+        'file': MultipartFile.fromBytes([1, 2, 3], filename: 'p.jpg'),
+      });
+      final (api, server, _) = _app(data, db, explore: feed());
+      expect((await api.post<J>('/explore/posts', form()))['status'], 'in_review');
+      final draft = '/content/posts/${_id(3)}';
+      expect(server.calls.where((c) => c.contains(draft)), ['PATCH $draft', 'POST $draft/media', 'POST $draft/submit']);
+
+      final (refused, server2, _) = _app(data, db, explore: feed(submit: 422));
+      await expectLater(
+        refused.post<J>('/explore/posts', form()),
+        throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('Prices'))),
+      );
+      expect(server2.calls.last, 'DELETE $draft');
+    });
+
+    test('sample creators, moments and clips stay on the phone', () async {
+      final (api, server, _) = _app(data, db, explore: feed());
+      expect(await api.get<List<dynamic>>('/explore/moments'), isNotEmpty);
+      expect(await api.get<List<dynamic>>('/explore/clips'), isNotEmpty);
+      await api.post<dynamic>('/explore/creators/c-gums/follow');
+      expect(server.calls.toSet(), {'GET /auth/me'});
+      final following = objs(await api.get<List<dynamic>>('/me/following'));
+      expect(following.map((c) => c['id']), [_dentist, 'c-gums']);
+    });
   });
 }
