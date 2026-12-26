@@ -138,6 +138,12 @@ the backend has no such feature yet. Sample data never shows in a production bui
 - [x] Discover: topics ([125](screenshots/125-discover-topics.jpg)), one topic ([126](screenshots/126-topic-gums.jpg)), a word ([127](screenshots/127-search-flossing.jpg)) · real
 - [x] A dentist's posts on their profile ([128](screenshots/128-profile-real-posts.jpg)), and the kept post under Me ([131](screenshots/131-me-saved.jpg)) · real
 - [x] As a dentist: a price is refused ([133](screenshots/133-post-refused.jpg)), a tip goes live ([134](screenshots/134-post-published.jpg)) and shows on the profile ([135](screenshots/135-me-own-posts.jpg)) · real
+- [x] Report a post: the menu ([136](screenshots/136-post-menu.jpg)), the reasons ([137](screenshots/137-report-post.jpg)), a note for "Something else" ([138](screenshots/138-report-needs-note.jpg)), sent ([140](screenshots/140-report-sent.jpg)) · real · `POST /content/reports`
+- [x] A repost names who reposted it ([139](screenshots/139-reposted-by.jpg)) · real
+- [x] Delete your own comment ([142](screenshots/142-own-comment-menu.jpg), [143](screenshots/143-delete-comment.jpg)); the count follows · real · `DELETE /content/comments/{id}`
+- [x] Closed comments say why ([144](screenshots/144-comments-closed.jpg)). The sheet was too narrow at first: fixed · real
+- [x] A hashtag, searched on the server ([145](screenshots/145-hashtag-search.jpg)) · real · `/public/feed?tag=`
+- [x] As a dentist, delete your own post ([146](screenshots/146-own-post-menu.jpg), [147](screenshots/147-delete-post.jpg), [148](screenshots/148-post-deleted.jpg)) · real · `DELETE /content/posts/{id}`
 - [x] Moments and Clips open ([132](screenshots/132-clips.jpg)) · sample
 - [ ] A post waiting for FMD's review, on the phone: checked by `test/live/explore_test.dart` against the running server
 - [x] FMD AI ([82](screenshots/82-fmd-ai-union.jpg)), Jobs ([108](screenshots/108-jobs-dentist.jpg)), Edge ([102](screenshots/102-edge.jpg)), Chats ([103](screenshots/103-chats.jpg)): they open · sample

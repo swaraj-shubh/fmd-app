@@ -405,6 +405,7 @@ void main() {
       await tapText(t, 'View 1 comment');
       await t.pumpAndSettle();
       expect(find.text('Comments are off for this post.'), findsOneWidget);
+      expect(t.getSize(find.byType(BottomSheet)).width, t.view.physicalSize.width / t.view.devicePixelRatio);
       expect(find.byType(TextField), findsNothing);
     });
   });

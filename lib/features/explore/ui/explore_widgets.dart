@@ -556,7 +556,8 @@ class _CommentsState extends ConsumerState<_Comments> {
           ),
           ErrorBox(_error),
           if (closed != null)
-            Padding(
+            Container(
+              width: double.infinity, // the sheet is as wide as what's in it
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(closed, style: T.bodyMuted),
             )
