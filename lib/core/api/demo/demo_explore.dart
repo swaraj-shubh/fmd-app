@@ -81,7 +81,12 @@ extension DemoExplore on DemoBackend {
       'liked': liked,
       'kept': uid != null && _listFor('kept', uid).contains(id),
       'comment_count': objs(p['comments']).length + _listFor('comments', id).length,
+      'photos': [
+        for (final (i, _) in strs(p['images']).indexed)
+          {'id': '$i', 'alt': (p['alts'] as List?)?.elementAtOrNull(i) ?? ''},
+      ],
       'mine': uid != null && p['creator_id'] == uid,
+      if (uid != null && p['creator_id'] == uid) ...{'status': 'published', 'text': p['caption'], 'author': uid},
     };
   }
 
@@ -180,13 +185,40 @@ extension DemoExplore on DemoBackend {
     if (what == 'posts' && seg.length == 3 && seg[2] == 'comments' && m == 'GET') {
       final p = _allPosts().where((p) => p['id'] == seg[1]).firstOrNull;
       if (p == null) _notFound('Post not found');
-      return _Res(200, [
+      final uid = me?['id'];
+      final author = uid != null && p['creator_id'] == uid;
+      final all = [
         for (final (i, c) in [...objs(p['comments']), ...objs(_listFor('comments', seg[1]))].indexed)
+          {...c, 'id': c['id'] ?? '${seg[1]}-comment$i'},
+      ].where((c) => c['hidden'] != true || author || (uid != null && c['user_id'] == uid)).toList();
+      final top = all.where((c) => c['parent'] == null);
+      return _Res(200, [
+        for (final t in [...top.where((c) => c['pinned'] == true), ...top.where((c) => c['pinned'] != true)])
+          for (final c in [t, ...all.where((c) => c['parent'] == t['id'])])
+            {
+              'id': c['id'],
+              'name': c['name'],
+              'text': c['text'],
+              'reply': c != t,
+              'likes': _listFor('liked', c['id'] as String).length,
+              'liked': _listFor('liked', c['id'] as String).contains(uid),
+              'pinned': c['pinned'] == true,
+              'hidden': c['hidden'] == true,
+              'by_author': c['user_id'] == p['creator_id'],
+              'mine': uid != null && c['user_id'] == uid && c['text'] != null,
+              'moderate': author,
+            },
+      ]);
+    }
+    if (m == 'GET' && what == 'actors') {
+      final dentist = me?['dentist_profile'] != null;
+      return _Res(200, [
+        if (dentist)
           {
-            'id': c['id'] ?? '${seg[1]}-comment$i',
-            'name': c['name'],
-            'text': c['text'],
-            'mine': me != null && c['user_id'] == me['id'],
+            'id': me!['id'],
+            'name': me['full_name'],
+            'ok': _canPost(me),
+            'why': _canPost(me) ? null : 'Your registration must be verified by FMD before you can post.',
           },
       ]);
     }
@@ -226,6 +258,11 @@ extension DemoExplore on DemoBackend {
           ? (_social['comments'] as J).values.cast<List<dynamic>>()
           : const <List<dynamic>>[];
       for (final l in lists) {
+        final answered = objs(l).where((x) => x['id'] == seg[1] && x['user_id'] == uid).firstOrNull;
+        if (answered != null && l.any((x) => (x as J)['parent'] == seg[1])) {
+          answered['text'] = null; // stays for the replies under it
+          return _Res(204);
+        }
         final n = l.length;
         l.removeWhere((x) => x['id'] == seg[1] && (x['creator_id'] ?? x['user_id']) == uid);
         if (l.length < n) return _Res(204);
@@ -243,33 +280,76 @@ extension DemoExplore on DemoBackend {
       if (seg[2] == 'comments') {
         final text = '${b['text'] ?? ''}'.trim();
         if (text.isEmpty || text.length > 500) _invalid('Write a comment of up to 500 characters');
-        _listFor(
-          'comments',
-          seg[1],
-        ).add(<String, dynamic>{'id': _id('comment'), 'user_id': uid, 'name': user['full_name'], 'text': text});
+        final list = _listFor('comments', seg[1]);
+        final parent = objs(list).where((c) => c['id'] == b['parent']).firstOrNull;
+        list.add(<String, dynamic>{
+          'id': _id('comment'),
+          'parent': ?(parent?['parent'] ?? b['parent']), // one level of replies
+          'user_id': uid,
+          'name': user['full_name'],
+          'text': text,
+        });
         return _Res(201, {'ok': true});
       }
     }
-    if (m == 'POST' && what == 'posts' && seg.length == 1) {
+    if (m == 'POST' && what == 'comments' && seg.length == 3) {
+      if (seg[2] == 'like') return toggle('liked', seg[1], uid);
+      for (final MapEntry(key: post, value: list) in (_social['comments'] as J).entries) {
+        final c = objs(list).where((c) => c['id'] == seg[1]).firstOrNull;
+        if (c == null) continue;
+        if (_allPosts().firstWhere((p) => p['id'] == post)['creator_id'] != uid) {
+          _forbid("Only the post's author can do this.");
+        }
+        if (seg[2] == 'pinned' && b['on'] == true) {
+          for (final x in objs(list)) {
+            x['pinned'] = false; // one at a time
+          }
+        }
+        c[seg[2]] = b['on'] == true;
+        if (c['hidden'] == true) c['pinned'] = false;
+        return _Res(204);
+      }
+      _notFound('Not found');
+    }
+    if (m == 'POST' && what == 'check') return _Res(200, const <J>[]);
+    if (m == 'POST' && what == 'posts' && seg.length <= 2) {
       if (!_canPost(user)) _forbid('Complete your verification first: only verified dentists can post on FMD.');
+      final old = seg.length == 1
+          ? null
+          : objs(_social['posts']).where((p) => p['id'] == seg[1] && p['creator_id'] == uid).firstOrNull ??
+                _notFound('Not found');
       final form = o.data as FormData;
-      final caption = ({for (final f in form.fields) f.key: f.value}['caption'] ?? '').trim();
-      if (caption.isEmpty || caption.length > 600) _invalid('Write a caption of up to 600 characters');
-      final file = form.files.firstOrNull?.value;
-      if (file == null) _invalid('Add a photo');
-      if (file.length > _maxRecordBytes) _bad('That photo is over 5 MB. Try a smaller one.');
-      (_social['posts'] as List).add(<String, dynamic>{
-        'id': _id('post'),
-        'creator_id': uid,
-        'images': ['data:image/jpeg;base64,${base64Encode(await _readAll(file))}'],
+      final fields = {for (final f in form.fields) f.key: f.value};
+      final caption = (fields['caption'] ?? '').trim();
+      if (caption.isEmpty || caption.length > 2200) _invalid('Write a caption of up to 2200 characters');
+      final photos = objs(jsonDecode(fields['photos'] ?? '[]'));
+      if (photos.isEmpty || photos.length > 10) _invalid('Add 1 to 10 photos');
+      if (form.files.any((f) => f.value.length > _maxRecordBytes)) _bad('A photo is over 5 MB. Try a smaller one.');
+      final said = <String, dynamic>{
+        'images': [
+          for (final p in photos)
+            p['id'] != null
+                ? strs(old!['images'])[int.parse(p['id'] as String)]
+                : 'data:image/jpeg;base64,${base64Encode(await _readAll(form.files[p['file'] as int].value))}',
+        ],
+        'alts': [for (final p in photos) p['alt']],
         'caption': caption,
         'tags': [for (final t in RegExp(r'#(\w+)').allMatches(caption)) t[1]!.toLowerCase()],
-        'likes': 0,
-        'comments': <dynamic>[],
-        'at': _now(),
-        'label': null,
-      });
-      return _Res(201, {'ok': true});
+      };
+      if (old != null) {
+        old.addAll(said);
+      } else {
+        (_social['posts'] as List).add(<String, dynamic>{
+          ...said,
+          'id': _id('post'),
+          'creator_id': uid,
+          'likes': 0,
+          'comments': <dynamic>[],
+          'at': _now(),
+          'label': null,
+        });
+      }
+      return _Res(old == null ? 201 : 200, {'status': 'published'});
     }
     _notFound('Not Found');
   }

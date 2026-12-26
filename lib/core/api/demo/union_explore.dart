@@ -42,12 +42,38 @@ extension UnionExplore on UnionBackend {
           ]),
         );
       case ('POST', ['explore', 'posts']):
-        return _orPhone(() async => _json(await _publish(o), 201));
+        return _orPhone(() async => _json(await _savePost(o, null), 201));
+      case ('POST', ['explore', 'posts', final id]) when UnionBackend._uuid.hasMatch(id):
+        return _json(await _savePost(o, id));
+      case ('GET', ['explore', 'actors']):
+        return _orPhone(
+          () async => _json([
+            for (final a in objs(await _call(o, 'GET', '/content/me/actors')))
+              {'id': a['id'], 'name': a['name'], 'ok': a['can_publish'], 'why': a['blocked_reason']},
+          ]),
+        );
+      case ('POST', ['explore', 'check']):
+        return _orPhone(() async => _json(await _call(o, 'POST', '/content/check', body: b)));
       case ('GET', ['explore', 'posts', final id, 'comments']) when UnionBackend._uuid.hasMatch(id):
         return _json(await _comments(o, id));
       case ('POST', ['explore', 'posts', final id, 'comments']) when UnionBackend._uuid.hasMatch(id):
-        await _call(o, 'POST', '/content/posts/$id/comments', body: {'body': b['text']});
+        // On your own post you answer as its author (the dentist or the clinic), if you may publish for them.
+        final as = b['as'] == null
+            ? null
+            : objs(await _call(o, 'GET', '/content/me/actors'))
+                  .where((a) => a['id'] == b['as'] && a['can_publish'] == true)
+                  .firstOrNull;
+        await _call(
+          o,
+          'POST',
+          '/content/posts/$id/comments',
+          body: {'body': b['text'], 'parent_id': ?b['parent'], 'as_actor': ?as?['id']},
+        );
         return _json({'ok': true}, 201);
+      case ('POST', ['explore', 'comments', final id, final what && ('like' || 'pinned' || 'hidden')])
+          when UnionBackend._uuid.hasMatch(id):
+        await _call(o, b['on'] == true ? 'PUT' : 'DELETE', '/content/comments/$id/$what');
+        return _json(null, 204);
       case ('POST', ['explore', 'posts', final id, final what && ('like' || 'keep')])
           when UnionBackend._uuid.hasMatch(id):
         await _call(o, b['on'] == true ? 'PUT' : 'DELETE', '/content/posts/$id/${what == 'like' ? 'like' : 'save'}');
@@ -193,20 +219,21 @@ extension UnionExplore on UnionBackend {
     return posts.values.toList();
   }
 
-  /// The signed-in dentist on the feed, or null.
-  Future<J?> _myActor(RequestOptions o) async =>
-      objs(await _call(o, 'GET', '/content/me/actors')).where((a) => a['kind'] == 'dentist').firstOrNull;
-
-  /// Your posts, with those FMD is still reviewing. Their pictures aren't public yet, so they come along as data.
+  /// Your posts and your clinics', newest first, with those FMD is reviewing or has refused. Only the live ones'
+  /// pictures are public, so the others' come along as data.
   Future<List<J>> _myPosts(RequestOptions o) async {
-    final me = await _myActor(o);
-    if (me == null) return const [];
-    final posts = objs(await _call(o, 'GET', '/content/posts', query: {'as_actor': me['id']}));
+    final actors = objs(await _call(o, 'GET', '/content/me/actors'));
+    final all = await Future.wait([
+      for (final a in actors) _call(o, 'GET', '/content/posts', query: {'as_actor': a['id']}).then(objs),
+    ]);
+    String when(J p) => '${p['published_at'] ?? p['submitted_at']}';
+    final posts = all.expand((l) => l).where((p) => p['status'] != 'draft' && objs(p['media']).isNotEmpty).toList()
+      ..sort((a, b) => when(b).compareTo(when(a)));
     return [
       for (final p in posts)
         if (p['status'] == 'published')
           p
-        else if (p['status'] == 'in_review')
+        else
           {
             ...p,
             'media': [
@@ -224,6 +251,13 @@ extension UnionExplore on UnionBackend {
 
   static final _endTags = RegExp(r'(\s*#\w+)+\s*$', unicode: true);
 
+  static const _statusLabels = {
+    'in_review': 'Waiting for FMD review',
+    'rejected': 'Not published',
+    'hidden': 'Taken down by FMD',
+    'removed': 'Taken down by FMD',
+  };
+
   J _postOf(J p, J topics, bool following, {required bool signedIn}) {
     final codes = strs(p['topics']);
     final tags = strs(p['hashtags']);
@@ -232,7 +266,10 @@ extension UnionExplore on UnionBackend {
       'id': p['id'],
       'creator': _creatorOf(p['author'] as J, following),
       'images': [for (final x in objs(p['media'])) x['url']],
-      'label': p['status'] == 'in_review' ? 'Waiting for FMD review' : topics[codes.firstOrNull],
+      'photos': [
+        for (final x in objs(p['media'])) {'id': x['id'], 'alt': x['alt_text']},
+      ],
+      'label': _statusLabels[p['status']] ?? topics[codes.firstOrNull],
       'caption': (p['caption'] as String).replaceFirst(_endTags, ''), // the tags have a line of their own
       'tags': tags.isNotEmpty ? tags : codes.map(_tagOf).toList(),
       'at': p['published_at'] ?? p['submitted_at'],
@@ -241,6 +278,12 @@ extension UnionExplore on UnionBackend {
       'kept': viewer['saved'],
       'comment_count': p['comment_count'],
       'mine': viewer['can_manage'] == true,
+      if (viewer['can_manage'] == true) ...{
+        'status': p['status'],
+        'text': p['caption'],
+        'author': (p['author'] as J)['id'],
+        'reason': ?p['moderation_reason'],
+      },
       // Why comments are closed. Signed out it is only "Sign in to comment.": the box asks for that itself.
       if (signedIn && viewer['can_comment'] == false) 'comment_block': viewer['comment_block'],
       'reposted_by': ?p['reposted_by'],
@@ -260,51 +303,101 @@ extension UnionExplore on UnionBackend {
     return [
       for (final (i, c) in top.indexed)
         for (final x in [c, ...replies[i]])
-          if (x['body'] != null)
-            {
-              'id': x['id'],
-              'name': (x['author'] as J?)?['name'] ?? 'FMD member',
-              'text': x['body'],
-              'mine': (x['viewer'] as J)['can_delete'] == true,
-            },
+          {
+            'id': x['id'],
+            'name': (x['author'] as J?)?['name'] ?? 'FMD member',
+            'text': x['body'], // null: deleted, and kept for the replies under it
+            'reply': x != c,
+            'likes': x['like_count'],
+            'liked': (x['viewer'] as J)['liked'],
+            'pinned': x['pinned'],
+            'hidden': x['status'] == 'hidden',
+            'by_author': x['is_post_author'],
+            'mine': (x['viewer'] as J)['can_delete'],
+            'moderate': (x['viewer'] as J)['can_moderate'],
+          },
     ];
   }
 
-  /// Draft, caption, photo, submit. The server checks the wording and may send the post to FMD first; a refused one
-  /// leaves no draft behind.
-  Future<J> _publish(RequestOptions o) async {
+  /// A new post ([id] null), or changes to one. The form has `caption`, `photos` (JSON, in order: a kept one's `id` or a
+  /// new one's `file` number, and its `alt`) and the new files. Once a post is submitted the server lets only the words
+  /// change; a draft or a refused post is submitted here. The server checks the wording and may send it to FMD first.
+  Future<J> _savePost(RequestOptions o, String? id) async {
     final form = o.data as FormData;
-    final caption = ({for (final f in form.fields) f.key: f.value}['caption'] ?? '').trim();
-    final me = await _myActor(o);
-    if (me == null || me['can_publish'] != true) {
-      _forbid('${me?['blocked_reason'] ?? 'Only verified dentists can post on FMD.'}');
+    final fields = {for (final f in form.fields) f.key: f.value};
+    final caption = (fields['caption'] ?? '').trim();
+    final photos = objs(jsonDecode(fields['photos'] ?? '[]'));
+    if (photos.isEmpty) _invalid('Add a photo');
+    String? actor;
+    if (id == null) {
+      final all = objs(await _call(o, 'GET', '/content/me/actors'));
+      final me =
+          all.where((a) => a['id'] == fields['as']).firstOrNull ??
+          all.where((a) => a['can_publish'] == true).firstOrNull ??
+          all.firstOrNull;
+      if (me?['can_publish'] != true) {
+        _forbid('${me?['blocked_reason'] ?? 'Only verified dentists and clinics can post on FMD.'}');
+      }
+      actor = me!['id'] as String;
     }
-    final file = form.files.firstOrNull?.value;
-    if (file == null) _invalid('Add a photo');
-    final topics = await _topics(o);
-    final tags = {for (final t in RegExp(r'#(\w+)', unicode: true).allMatches(caption)) t[1]!.toLowerCase()};
-    final path =
-        '/content/posts/${(await _call(o, 'POST', '/content/posts', body: {'as_actor': me['id']}) as J)['id']}';
+    final post =
+        (id == null
+                ? await _call(o, 'POST', '/content/posts', body: {'as_actor': actor})
+                : await _call(o, 'GET', '/content/posts/$id'))
+            as J;
+    final path = '/content/posts/${post['id']}';
+    final open = const ['draft', 'rejected'].contains(post['status']);
+    final had = {for (final m in objs(post['media'])) m['id'] as String: m['alt_text']};
+    var now = post;
     try {
-      await _call(
-        o,
-        'PATCH',
-        path,
-        body: {
-          'caption': caption,
-          'topics': [
-            for (final c in topics.keys)
-              if (tags.contains(_tagOf(c))) c,
-          ].take(3).toList(),
-        },
-      );
-      await _call(o, 'POST', '$path/media', form: FormData.fromMap({'file': file.clone()}));
-      final post = await _call(o, 'POST', '$path/submit', body: {'no_patient_attested': true}) as J;
-      return {'status': post['status']};
+      // Sending the same words again would have FMD check a live post again.
+      if (caption != post['caption']) {
+        final topics = await _topics(o);
+        final tags = {for (final t in RegExp(r'#(\w+)', unicode: true).allMatches(caption)) t[1]!.toLowerCase()};
+        now = await _call(
+          o,
+          'PATCH',
+          path,
+          body: {
+            'caption': caption,
+            'topics': {
+              ...strs(post['topics']),
+              for (final c in topics.keys)
+                if (tags.contains(_tagOf(c))) c,
+            }.take(3).toList(),
+          },
+        ) as J;
+      }
+      if (open) {
+        final kept = {for (final p in photos) p['id']};
+        for (final m in had.keys) {
+          if (!kept.contains(m)) await _call(o, 'DELETE', '$path/media/$m');
+        }
+        final order = had.keys.where(kept.contains).toList();
+        for (final p in photos) {
+          if (p['id'] != null) continue;
+          final file = form.files[p['file'] as int].value.clone();
+          final sent =
+              await _call(o, 'POST', '$path/media', form: FormData.fromMap({'file': file, 'alt_text': p['alt']})) as J;
+          p['id'] = objs(sent['media']).map((m) => m['id'] as String).firstWhere((m) => !order.contains(m));
+          order.add(p['id'] as String);
+        }
+        final want = [for (final p in photos) p['id'] as String];
+        if (want.join() != order.join()) await _call(o, 'PUT', '$path/media-order', body: {'ids': want});
+      }
+      for (final p in photos) {
+        if (had.containsKey(p['id']) && had[p['id']] != p['alt']) {
+          now = await _call(o, 'PATCH', '$path/media/${p['id']}', body: {'alt_text': p['alt']}) as J;
+        }
+      }
+      if (open) now = await _call(o, 'POST', '$path/submit', body: {'no_patient_attested': true}) as J;
+      return {'status': now['status']};
     } catch (_) {
-      try {
-        await _call(o, 'DELETE', path);
-      } catch (_) {} // the first problem is the one to show
+      if (id == null) {
+        try {
+          await _call(o, 'DELETE', path); // a refused new post leaves no draft behind
+        } catch (_) {} // the first problem is the one to show
+      }
       rethrow;
     }
   }

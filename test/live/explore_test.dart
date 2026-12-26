@@ -106,6 +106,16 @@ void main() {
     final left = objs(await c.read(apiProvider).get<List<dynamic>>('/explore/posts/$id/comments'));
     expect(left, hasLength(said.length - 1));
     expect(await repo.reportReasons(), hasLength(9));
+    if (said.length > 1) {
+      final other = said.firstWhere((x) => x['mine'] != true);
+      Future<J> read() async =>
+          objs(await c.read(apiProvider).get<List<dynamic>>('/explore/posts/$id/comments'))
+              .firstWhere((x) => x['id'] == other['id']);
+      await repo.markComment(id, other['id'] as String, 'like', true);
+      expect((await read())['likes'], (other['likes'] as int) + 1);
+      await repo.markComment(id, other['id'] as String, 'like', false);
+      expect((await read())['likes'], other['likes']);
+    }
     // Refused by the server, so nothing is left behind for FMD to look at.
     await expectLater(repo.report({'post_id': id}, 'nonsense', ''), throwsA(isA<ApiError>()));
     await repo.like(id, false);
@@ -119,7 +129,7 @@ void main() {
   test('a verified dentist posts; prices are refused and patients cannot post', skip: skip, () async {
     const photo = 'data/explore/toothbrush.webp';
     Future<bool> publish(ProviderContainer c, String caption) =>
-        c.read(exploreRepoProvider).publish(caption: caption, path: photo, filename: 'p.webp');
+        c.read(exploreRepoProvider).savePost(caption: caption, photos: [(id: null, path: photo, alt: '')]);
 
     final c = await app('+919000000101');
     final before = await feed(c, tab: 'mine');
@@ -150,5 +160,65 @@ void main() {
       publish(await app('+919000000104'), 'hi'),
       throwsA(isA<ApiError>().having((e) => e.status, 'status', 403)),
     );
+  });
+
+  test('two photos, edited; the author answers, pins and hides; the clinic posts too', skip: skip, () async {
+    const a = 'data/explore/toothbrush.webp', b = 'data/explore/smile-1.webp';
+    final c = await app('+919000000101');
+    final repo = c.read(exploreRepoProvider);
+    final patient = await app('+919000000104');
+    final actors = (await repo.actors()).where((x) => x['ok'] == true).toList();
+    expect(actors, hasLength(2)); // the dentist and the clinic
+    expect((await repo.check('Cleaning for ₹500')).first['level'], 'block');
+    expect(await repo.check('Brush twice a day'), isEmpty);
+
+    final made = <String>[];
+    try {
+      expect(
+        await repo.savePost(
+          actor: actors.first['id'] as String,
+          caption: 'App check two #gums',
+          photos: [(id: null, path: a, alt: 'A brush'), (id: null, path: b, alt: '')],
+        ),
+        isTrue,
+      );
+      var p = (await feed(c, tab: 'mine')).first;
+      final id = p['id'] as String;
+      made.add(id);
+      expect(objs(p['photos']).map((x) => x['alt']), ['A brush', '']);
+      final photos = [for (final x in objs(p['photos'])) (id: x['id'] as String, path: null, alt: '${x['alt']}!')];
+      expect(await repo.savePost(post: id, caption: 'App check, edited #gums', photos: photos), isTrue);
+      p = await one(patient, id);
+      expect((p['caption'], p['label'], p['mine']), ('App check, edited', 'Gum care', false));
+      expect(objs(p['photos']).map((x) => x['alt']), ['A brush!', '!']);
+
+      Future<List<J>> under(ProviderContainer who) async =>
+          objs(await who.read(apiProvider).get<List<dynamic>>('/explore/posts/$id/comments'));
+      await patient.read(exploreRepoProvider).comment(id, 'One');
+      await patient.read(exploreRepoProvider).comment(id, 'Two');
+      final [one_, two] = await under(c);
+      await repo.comment(id, 'Answer', parent: one_['id'] as String, as: actors.first['id'] as String);
+      await repo.markComment(id, two['id'] as String, 'pinned', true);
+      expect(
+        [for (final x in await under(patient)) (x['text'], x['reply'], x['pinned'], x['by_author'])],
+        [('Two', false, true, false), ('One', false, false, false), ('Answer', true, false, true)],
+      );
+      await repo.markComment(id, two['id'] as String, 'hidden', true);
+      expect((await under(await app())).map((x) => x['text']), ['One', 'Answer']);
+
+      // The clinic's first posts may wait for FMD: either way they are among yours.
+      await repo.savePost(
+        actor: actors.last['id'] as String,
+        caption: 'App check clinic',
+        photos: [(id: null, path: a, alt: '')],
+      );
+      final clinics = (await feed(c, tab: 'mine')).first;
+      made.add(clinics['id'] as String);
+      expect((clinics['text'], (clinics['creator'] as J)['name']), ('App check clinic', actors.last['name']));
+    } finally {
+      for (final id in made) {
+        await repo.deletePost(id);
+      }
+    }
   });
 }
