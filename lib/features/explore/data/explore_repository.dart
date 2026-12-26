@@ -52,6 +52,12 @@ final myPostsProvider = FutureProvider.autoDispose.family<List<J>, String>((ref,
   return objs((await ref.read(apiProvider).get<J>('/explore/feed', query: {'tab': tab}))['posts']);
 });
 
+/// Posts someone wants you (or your clinic) on: `{post, as: {id, name}, by}`.
+final collabInvitesProvider = FutureProvider.autoDispose<List<J>>((ref) {
+  ref.watch(sessionProvider.select((s) => s.value?.id));
+  return _list(ref, '/explore/invites');
+});
+
 /// A creator's counts and whether you follow them (the id is the creator's or the dentist's FMD id).
 final creatorProvider = FutureProvider.autoDispose.family<J, String>((ref, id) {
   ref.watch(sessionProvider.select((s) => s.value?.id));
@@ -129,6 +135,19 @@ class ExploreRepository {
     _postsChanged();
   }
 
+  /// Put [post] on the profile of [as] (you or your clinic) with a [note], or take it off again.
+  Future<void> repost(String post, String as, bool on, [String note = '']) async {
+    await _post('/explore/posts/$post/repost', {'as': as, 'on': on, 'note': note});
+    _postsChanged();
+  }
+
+  /// [answer]: `accept` or `decline` an invite, or `leave` later.
+  Future<void> collab(String post, String as, String answer) async {
+    await _post('/explore/posts/$post/collab', {'as': as, 'answer': answer});
+    _ref.invalidate(collabInvitesProvider);
+    _postsChanged();
+  }
+
   void _postsChanged() => _ref
     ..invalidate(feedProvider)
     ..invalidate(myPostsProvider)
@@ -150,7 +169,14 @@ class ExploreRepository {
       objs(await _ref.read(apiProvider).post<List<dynamic>>('/explore/check', {'text': text}));
 
   /// A new post, or changes to [post]. True when it is live; false when FMD reviews it first.
-  Future<bool> savePost({String? post, String? actor, required String caption, required List<PostPhoto> photos}) async {
+  /// [collaborators]: the @names to invite, all of them; null leaves them as they are.
+  Future<bool> savePost({
+    String? post,
+    String? actor,
+    required String caption,
+    required List<PostPhoto> photos,
+    Iterable<String>? collaborators,
+  }) async {
     final files = [for (final p in photos) ?p.path];
     final r = await _ref
         .read(apiProvider)
@@ -160,6 +186,7 @@ class ExploreRepository {
             ..fields.addAll([
               MapEntry('caption', caption),
               if (actor != null) MapEntry('as', actor),
+              if (collaborators != null) MapEntry('with', collaborators.join(',')),
               MapEntry(
                 'photos',
                 jsonEncode([

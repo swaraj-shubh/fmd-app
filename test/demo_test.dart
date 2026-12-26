@@ -703,6 +703,40 @@ void main() {
     expect((await under(visitor)).map((c) => c['text']), ['First', 'Welcome']);
     await repo.deleteComment(theirs, first['id'] as String); // answered: a gap stays for the reply
     expect((await under(visitor)).map((c) => c['text']), [null, 'Welcome']);
+    // Reposting, and answering Dr. Thomas's invite: both show on the dentist's profile, until undone.
+    Future<J> named(ProviderContainer c, String id, [Map<String, String> q = const {}]) async =>
+        objs((await c.read(apiProvider).get<J>('/explore/feed', query: q))['posts']).firstWhere((p) => p['id'] == id);
+    const profile = {'by': 'FMD-D-41002171'};
+    await expectLater(
+      repo.repost('post1', 'x', true),
+      says('You can repost once your profile is verified and public.'),
+    );
+    expect((await named(patient, 'post1')).containsKey('repost_as'), isFalse);
+    await author.repost('post1', 'demo-dentist', true, 'Worth a read');
+    final reposted = await named(visitor, 'post1', profile);
+    expect((reposted['reposted_by'], reposted['repost_note']), ('Dr. Karthik Iyer', 'Worth a read'));
+    expect(objs((await named(dentist, 'post1'))['repost_as']).single['on'], isTrue);
+    await author.repost('post1', 'demo-dentist', false);
+    await expectLater(named(visitor, 'post1', profile), throwsStateError);
+
+    Future<List<J>> invites(ProviderContainer c) async =>
+        objs(await c.read(apiProvider).get<List<dynamic>>('/explore/invites'));
+    expect(await invites(patient), isEmpty);
+    final invite = (await invites(dentist)).single;
+    expect((invite['by'], (invite['post'] as J)['id']), ('Dr. Thomas Varghese', 'n5'));
+    await author.collab('n5', 'demo-dentist', 'accept');
+    expect(await invites(dentist), isEmpty);
+    expect((await named(visitor, 'n5', profile))['with'], ['Dr. Karthik Iyer']);
+    await author.collab('n5', 'demo-dentist', 'leave');
+    await expectLater(named(visitor, 'n5', profile), throwsStateError);
+    Future<void> together(String name) =>
+        author.savePost(caption: 'Together', photos: [(id: null, path: photo.path, alt: '')], collaborators: [name]);
+    await expectLater(together('nobody'), says('No dentist or clinic called @nobody on FMD.'));
+    await together('dr.ritu');
+    final asked = objs((await dentist.read(apiProvider).get<J>('/explore/feed'))['posts']).first;
+    expect((objs(asked['invites']).single['status'], asked.containsKey('with')), ('invited', false));
+    await author.deletePost(asked['id'] as String);
+
     await dentist.read(exploreRepoProvider).deletePost(theirs);
     expect(objs((await dentist.read(apiProvider).get<J>('/explore/feed'))['posts']), hasLength(26));
     Future<List<J>> comments() async =>

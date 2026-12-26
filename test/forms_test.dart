@@ -26,6 +26,7 @@ import 'package:fmd_app/features/booking/ui/visit_request_form.dart';
 import 'package:fmd_app/features/dentist_profile/ui/my_profile_screen.dart';
 import 'package:fmd_app/features/dentist_profile/ui/registration_form.dart';
 import 'package:fmd_app/features/explore/ui/explore_widgets.dart';
+import 'package:fmd_app/features/explore/ui/together.dart';
 import 'package:fmd_app/features/find/ui/dentist_sheet.dart';
 import 'package:fmd_app/features/find/ui/profile_screen.dart';
 import 'package:fmd_app/features/verification/ui/upload_slot.dart';
@@ -492,6 +493,73 @@ void main() {
       await t.tap(find.text('Being checked'));
       await t.pumpAndSettle();
       expect(find.byType(BottomSheet), findsOneWidget); // and the next post opens at the first tap
+    });
+
+    testWidgets('reposted with a note, as the one you choose; the server\'s refusal shows', (t) async {
+      final sent = <Object?>[];
+      final api = server(sent);
+      api.routes['/explore/posts/p1/repost'] = (o) {
+        sent.add(o.data);
+        return sent.length == 1 ? (422, err('content_blocked', 'No prices.'), {}) : (204, null, {});
+      };
+      final shared = {
+        ...post(),
+        'with': ['Dr Ravi'],
+        'reposts': 2,
+        'repost_as': [
+          {'id': 'me', 'name': 'Dr Priya', 'on': true},
+          {'id': 'clinic', 'name': 'Smile Clinic', 'on': false},
+        ],
+      };
+      await pump(t, card(shared), api, signedIn: true);
+      expect(find.text('With Dr Ravi'), findsOneWidget);
+      expect(find.text('0 appreciations · 2 reposts'), findsOneWidget);
+      await t.tap(find.byTooltip('More'));
+      await t.pumpAndSettle();
+      await tapText(t, 'Repost');
+      await t.pumpAndSettle();
+      expect(find.text('Undo repost as Dr Priya'), findsOneWidget);
+      await t.enterText(find.byType(TextField), ' Worth a read ');
+      await tapText(t, 'Repost as Smile Clinic');
+      await t.pumpAndSettle();
+      expect(find.text('No prices.'), findsOneWidget);
+      await tapText(t, 'Repost as Smile Clinic');
+      await t.pumpAndSettle();
+      expect(sent.last, {'as': 'clinic', 'on': true, 'note': 'Worth a read'});
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('an invite is read, then accepted; the card goes away', (t) async {
+      final sent = <Object?>[];
+      final api = server(sent);
+      api.routes['/explore/invites'] = (_) => (
+        200,
+        [
+          if (sent.isEmpty)
+            {
+              'post': post(),
+              'as': {'id': 'me', 'name': 'Dr Priya'},
+              'by': 'Karthik Iyer',
+            },
+        ],
+        {},
+      );
+      api.routes['/explore/posts/p1/collab'] = (o) {
+        sent.add(o.data);
+        return (204, null, {});
+      };
+      await pump(t, const Scaffold(body: InvitesCard()), api, signedIn: true);
+      await tapText(t, '1 invite to a post');
+      await t.pumpAndSettle();
+      expect(find.text('Karthik Iyer invited Dr Priya'), findsOneWidget);
+      expect(find.byType(PostCard), findsOneWidget);
+      await tapText(t, 'Accept');
+      await t.pumpAndSettle();
+      expect(sent, [
+        {'as': 'me', 'answer': 'accept'},
+      ]);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('1 invite to a post'), findsNothing);
     });
 
     testWidgets('with comments closed says why, with no box to type in', (t) async {

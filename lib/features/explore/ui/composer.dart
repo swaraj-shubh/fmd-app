@@ -16,6 +16,7 @@ import '../data/explore_repository.dart';
 import 'explore_widgets.dart';
 
 const _maxPhotos = 10; // the server's
+const _answers = {'invited': 'asked', 'removed': 'left'};
 
 /// Whether to offer New post: dentists, and owners of a clinic (the server says who may publish).
 bool mayPost(Me? me) => me != null && (me.isDentist || me.workspaces.any((w) => w.role == 'owner'));
@@ -89,6 +90,13 @@ class _ComposerState extends ConsumerState<_Composer> {
             _Photo(id: p['id'] as String, url: strs(_post['images'])[i], alt: '${p['alt'] ?? ''}'),
         ];
   final _removed = <_Photo>[];
+  late final _invites = objs(_post?['invites']);
+  late final _with = TextEditingController(
+    text: [
+      for (final i in _invites)
+        if (const ['invited', 'accepted'].contains(i['status'])) '@${i['handle']}',
+    ].join(', '),
+  );
   late String? _actor = widget.actors.firstOrNull?['id'] as String?;
 
   /// Once a post is submitted the server keeps its photos as they are.
@@ -102,6 +110,7 @@ class _ComposerState extends ConsumerState<_Composer> {
   void dispose() {
     _typing?.cancel();
     _caption.dispose();
+    _with.dispose();
     for (final p in [..._photos, ..._removed]) {
       p.alt.dispose();
     }
@@ -134,6 +143,11 @@ class _ComposerState extends ConsumerState<_Composer> {
     final caption = _caption.text.trim();
     if (_photos.isEmpty) return setState(() => _error = 'Add a photo');
     if (caption.isEmpty) return setState(() => _error = 'Write a caption');
+    final names = {
+      for (final h in _with.text.toLowerCase().split(RegExp(r'[\s,]+')))
+        if (h.replaceAll('@', '').isNotEmpty) h.replaceAll('@', ''),
+    };
+    if (!_submitted && names.length > 5) return setState(() => _error = 'Invite up to 5 dentists or clinics');
     if (!_submitted && !_consent) return setState(() => _error = 'Confirm that no patient can be identified.');
     setState(() => _error = null);
     try {
@@ -144,6 +158,7 @@ class _ComposerState extends ConsumerState<_Composer> {
             actor: _actor,
             caption: caption,
             photos: [for (final p in _photos) (id: p.id, path: p.path, alt: p.alt.text)],
+            collaborators: _submitted ? null : names,
           );
       if (!mounted) return;
       toast(
@@ -243,6 +258,25 @@ class _ComposerState extends ConsumerState<_Composer> {
               icon: 'alert',
             ),
           Text('No prices, offers, contact details, before-and-after photos or patient reviews.', style: T.small),
+          const Gap(14),
+          if (!_submitted)
+            Field(
+              label: 'Collaborators',
+              optional: true,
+              controller: _with,
+              hint: '@smile-studio, @dr-vikram-mehta',
+              help:
+                  'Up to 5 dentists or clinics, by the @name on their posts. If they accept, the post shows on their '
+                  'profile too.',
+            )
+          else if (_invites.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                'Collaborators: ${[for (final i in _invites) '${i['name']} (${_answers[i['status']] ?? i['status']})'].join(', ')}',
+                style: T.small,
+              ),
+            ),
           if (!_submitted)
             CheckRow(
               value: _consent,

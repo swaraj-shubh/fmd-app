@@ -366,7 +366,14 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
   - The Me tab shows your clinics' posts next to your own, and those FMD refused or took down, with FMD's note. A refused one can be
     changed and sent again. Website drafts aren't shown.
   - Topics still come from #tags; editing never removes a topic chosen on the website.
-  - Not in the app yet: reposting, inviting collaborators and answering invites, sources, who may comment.
+  - Repost (in the "..." menu, for verified dentists and clinics): with an optional note, as yourself or your clinic, and undone from the
+    same place. It isn't offered on a post already on that profile, or when the author turned reposts off.
+  - Collaborators: up to 5 @names when writing a post, until it is submitted (the server fixes them then). An unknown name stops the post
+    with the server's message. Those who accept are named under the author ("With ...").
+  - An invite waits on the Me tab, where its notification leads: read the post, then accept or decline. "Leave this post" is in its menu
+    later. You comment on a post you joined as the dentist or clinic.
+  - Posts you joined and your reposts show on your profile and on Me, marked, but reposts aren't in the "posts" count.
+  - Not in the app yet: sources, who may comment, turning reposts off, "Made with AI". They keep the server's defaults.
 - **Sample dentists** (the authors in Moments, Clips and Jobs) aren't on the server. Their profile and visits stay on the phone, tagged Demo; Edge offers only them, so a real dentist is never "booked" without hearing of it.
 - **Production hides sample data** (`Config.full` is false there). Booking and visits are real now but hidden with it: decide which to switch on for the first release.
 - **Changing a visit** needs the server's `PATCH /me/appointments/{id}` (backend branch `feat/app-payments`). Without it the app asks for the new time and then cancels the old visit, and Edit note stays off.

@@ -74,6 +74,34 @@ extension UnionExplore on UnionBackend {
           when UnionBackend._uuid.hasMatch(id):
         await _call(o, b['on'] == true ? 'PUT' : 'DELETE', '/content/comments/$id/$what');
         return _json(null, 204);
+      case ('POST', ['explore', 'posts', final id, 'repost']) when UnionBackend._uuid.hasMatch(id):
+        b['on'] == true
+            ? await _call(o, 'POST', '/content/posts/$id/reposts', body: {'as_actor': b['as'], 'note': b['note'] ?? ''})
+            : await _call(o, 'DELETE', '/content/posts/$id/reposts/${b['as']}');
+        return _json(null, 204);
+      case ('GET', ['explore', 'invites']):
+        return _orPhone(() async {
+          final invites = objs(await _call(o, 'GET', '/content/collab-invites'));
+          if (invites.isEmpty) return _json(const <J>[]);
+          final (topics, following) = await (_topics(o), _followed(o)).wait;
+          return _json([
+            for (final i in invites)
+              {
+                'post': _postOf(
+                  await _withPictures(o, i['post'] as J),
+                  topics,
+                  following.contains(((i['post'] as J)['author'] as J)['id']),
+                  signedIn: true,
+                ),
+                'as': {'id': (i['as_actor'] as J)['id'], 'name': (i['as_actor'] as J)['name']},
+                'by': i['invited_by'],
+              },
+          ]);
+        });
+      case ('POST', ['explore', 'posts', final id, 'collab']) when UnionBackend._uuid.hasMatch(id):
+        final path = '/content/posts/$id/collaborators/${b['as']}';
+        await (b['answer'] == 'leave' ? _call(o, 'DELETE', path) : _call(o, 'POST', '$path/${b['answer']}'));
+        return _json(null, 204);
       case ('POST', ['explore', 'posts', final id, final what && ('like' || 'keep')])
           when UnionBackend._uuid.hasMatch(id):
         await _call(o, b['on'] == true ? 'PUT' : 'DELETE', '/content/posts/$id/${what == 'like' ? 'like' : 'save'}');
@@ -172,7 +200,7 @@ extension UnionExplore on UnionBackend {
     var posts = <J>[];
     if (by.isNotEmpty) {
       final a = await _feedProfile(o, by);
-      if (a != null) posts = await _postsAt(o, '/public/actors/${a['handle']}/posts');
+      if (a != null) posts = await _shownBy(o, a['handle'] as String);
     } else if (q['tab'] == 'mine') {
       posts = await _myPosts(o);
     } else {
@@ -195,12 +223,13 @@ extension UnionExplore on UnionBackend {
             p['id']: p,
       }.values.toList();
     }
-    final following = !signedIn || posts.isEmpty
-        ? const <Object?>{}
-        : {for (final a in objs(await _call(o, 'GET', '/content/me/following'))) a['id']};
+    final (following, actors) = !signedIn || posts.isEmpty
+        ? (const <Object?>{}, const <J>[])
+        : await (_followed(o), _call(o, 'GET', '/content/me/actors').then(objs)).wait;
     return {
       'posts': [
-        for (final p in posts) _postOf(p, topics, following.contains((p['author'] as J)['id']), signedIn: signedIn),
+        for (final p in posts)
+          _postOf(p, topics, following.contains((p['author'] as J)['id']), signedIn: signedIn, actors: actors),
       ],
       'can_post': ((await _me(o))?['dentist_profile'] as J?)?['verification_status'] == 'verified',
     };
@@ -213,35 +242,68 @@ extension UnionExplore on UnionBackend {
       final p = i['post'] as J;
       posts.putIfAbsent(
         p['id'],
-        () => {...p, 'reposted_by': (i['reposted_by'] as J?)?['name'], 'repost_note': i['repost_note']},
+        () => {
+          ...p,
+          'reposted_by': (i['reposted_by'] as J?)?['name'],
+          'repost_note': i['repost_note'],
+          'shown_at': i['at'],
+        },
       );
     }
     return posts.values.toList();
   }
 
-  /// Your posts and your clinics', newest first, with those FMD is reviewing or has refused. Only the live ones'
-  /// pictures are public, so the others' come along as data.
+  Future<Set<Object?>> _followed(RequestOptions o) async => {
+    for (final a in objs(await _call(o, 'GET', '/content/me/following'))) a['id'],
+  };
+
+  static String _when(J p) => '${p['shown_at'] ?? p['published_at'] ?? p['submitted_at']}';
+
+  /// What a dentist's or clinic's profile shows: their posts, those they collaborated on, and their reposts.
+  Future<List<J>> _shownBy(RequestOptions o, String handle) async {
+    final path = '/public/actors/$handle/posts';
+    final lists = await Future.wait([
+      _postsAt(o, path),
+      _postsAt(o, path, {'tab': 'reposts'}),
+    ]);
+    return lists.expand((l) => l).toList()..sort((a, b) => _when(b).compareTo(_when(a)));
+  }
+
+  /// Your posts and your clinics', newest first, with those FMD is reviewing or has refused, and what else is on your
+  /// profiles: posts you collaborated on and reposts.
   Future<List<J>> _myPosts(RequestOptions o) async {
     final actors = objs(await _call(o, 'GET', '/content/me/actors'));
+    Future<List<J>> shown(J actor) async {
+      try {
+        return await _shownBy(o, actor['handle'] as String);
+      } on _Answered catch (e) {
+        if (e.status == 404) return const []; // not public yet
+        rethrow;
+      }
+    }
+
     final all = await Future.wait([
       for (final a in actors) _call(o, 'GET', '/content/posts', query: {'as_actor': a['id']}).then(objs),
+      for (final a in actors)
+        if (a['can_publish'] == true) shown(a),
     ]);
-    String when(J p) => '${p['published_at'] ?? p['submitted_at']}';
-    final posts = all.expand((l) => l).where((p) => p['status'] != 'draft' && objs(p['media']).isNotEmpty).toList()
-      ..sort((a, b) => when(b).compareTo(when(a)));
-    return [
-      for (final p in posts)
-        if (p['status'] == 'published')
-          p
-        else
-          {
-            ...p,
-            'media': [
-              for (final x in objs(p['media'])) {...x, 'url': await _inline(o, x['id'] as String)},
-            ],
-          },
-    ];
+    final posts = <Object?, J>{};
+    for (final p in all.expand((l) => l)) {
+      if (p['status'] != 'draft' && objs(p['media']).isNotEmpty) posts.putIfAbsent(p['id'], () => p);
+    }
+    final sorted = posts.values.toList()..sort((a, b) => _when(b).compareTo(_when(a)));
+    return [for (final p in sorted) await _withPictures(o, p)];
   }
+
+  /// Only live posts' pictures are public, so the others' come along as data.
+  Future<J> _withPictures(RequestOptions o, J p) async => p['status'] == 'published'
+      ? p
+      : {
+          ...p,
+          'media': [
+            for (final x in objs(p['media'])) {...x, 'url': await _inline(o, x['id'] as String)},
+          ],
+        };
 
   Future<String> _inline(RequestOptions o, String media) async {
     final r = await _send(o, 'GET', '/public/media/$media/small');
@@ -258,10 +320,24 @@ extension UnionExplore on UnionBackend {
     'removed': 'Taken down by FMD',
   };
 
-  J _postOf(J p, J topics, bool following, {required bool signedIn}) {
+  /// [actors]: who you can post as.
+  J _postOf(J p, J topics, bool following, {required bool signedIn, List<J> actors = const []}) {
     final codes = strs(p['topics']);
     final tags = strs(p['hashtags']);
     final viewer = p['viewer'] as J;
+    final mine = [
+      for (final a in actors)
+        if (a['can_publish'] == true) a,
+    ];
+    final partners = objs(p['collaborators']);
+    final on = {(p['author'] as J)['id'], for (final c in partners) c['id']};
+    final reposted = strs(viewer['reposted_as']);
+    final repostAs = [
+      for (final a in mine)
+        if (reposted.contains(a['id']) || (p['reposts_allowed'] == true && !on.contains(a['id'])))
+          {'id': a['id'], 'name': a['name'], 'on': reposted.contains(a['id'])},
+    ];
+    final partner = mine.where((a) => partners.any((c) => c['id'] == a['id'])).firstOrNull;
     return {
       'id': p['id'],
       'creator': _creatorOf(p['author'] as J, following),
@@ -272,14 +348,24 @@ extension UnionExplore on UnionBackend {
       'label': _statusLabels[p['status']] ?? topics[codes.firstOrNull],
       'caption': (p['caption'] as String).replaceFirst(_endTags, ''), // the tags have a line of their own
       'tags': tags.isNotEmpty ? tags : codes.map(_tagOf).toList(),
-      'at': p['published_at'] ?? p['submitted_at'],
+      // An invite to a post FMD is still reviewing comes without a date.
+      'at': p['published_at'] ?? p['submitted_at'] ?? DateTime.now().toUtc().toIso8601String(),
       'likes': p['like_count'],
       'liked': viewer['liked'],
       'kept': viewer['saved'],
       'comment_count': p['comment_count'],
       'mine': viewer['can_manage'] == true,
+      if (partners.isNotEmpty) 'with': [for (final c in partners) c['name']],
+      if ((p['repost_count'] ?? 0) != 0) 'reposts': p['repost_count'],
+      if (repostAs.isNotEmpty && p['status'] == 'published') 'repost_as': repostAs,
+      'collab': ?partner?['id'],
+      if (viewer['can_manage'] == true || p['status'] != 'published') 'status': p['status'],
       if (viewer['can_manage'] == true) ...{
-        'status': p['status'],
+        if (p['invites'] != null)
+          'invites': [
+            for (final i in objs(p['invites']))
+              {'handle': (i['actor'] as J)['handle'], 'name': (i['actor'] as J)['name'], 'status': i['status']},
+          ],
         'text': p['caption'],
         'author': (p['author'] as J)['id'],
         'reason': ?p['moderation_reason'],
@@ -320,7 +406,7 @@ extension UnionExplore on UnionBackend {
   }
 
   /// A new post ([id] null), or changes to one. The form has `caption`, `photos` (JSON, in order: a kept one's `id` or a
-  /// new one's `file` number, and its `alt`) and the new files. Once a post is submitted the server lets only the words
+  /// new one's `file` number, and its `alt`), `with` (the handles to invite, by comma) and the new files. Once a post is submitted the server lets only the words
   /// change; a draft or a refused post is submitted here. The server checks the wording and may send it to FMD first.
   Future<J> _savePost(RequestOptions o, String? id) async {
     final form = o.data as FormData;
@@ -350,23 +436,34 @@ extension UnionExplore on UnionBackend {
     final had = {for (final m in objs(post['media'])) m['id'] as String: m['alt_text']};
     var now = post;
     try {
+      final change = <String, Object?>{};
       // Sending the same words again would have FMD check a live post again.
       if (caption != post['caption']) {
         final topics = await _topics(o);
         final tags = {for (final t in RegExp(r'#(\w+)', unicode: true).allMatches(caption)) t[1]!.toLowerCase()};
-        now = await _call(
-          o,
-          'PATCH',
-          path,
-          body: {
-            'caption': caption,
-            'topics': {
-              ...strs(post['topics']),
-              for (final c in topics.keys)
-                if (tags.contains(_tagOf(c))) c,
-            }.take(3).toList(),
-          },
-        ) as J;
+        change['caption'] = caption;
+        change['topics'] = {
+          ...strs(post['topics']),
+          for (final c in topics.keys)
+            if (tags.contains(_tagOf(c))) c,
+        }.take(3).toList();
+      }
+      if (open && fields['with'] != null) {
+        final want = fields['with']!.split(',').where((h) => h.isNotEmpty).toSet();
+        final asked = {
+          for (final i in objs(post['invites']))
+            if (const ['invited', 'accepted'].contains(i['status'])) (i['actor'] as J)['handle'],
+        };
+        if (want.length != asked.length || !asked.containsAll(want)) change['collaborators'] = want.toList();
+      }
+      if (change.isNotEmpty) {
+        try {
+          now = await _call(o, 'PATCH', path, body: change) as J;
+        } on _Answered catch (e) {
+          // Nobody has that @name. As a 404 it would read as "the feed is off", and the post would stay on the phone.
+          if (e.status == 404) _invalid('${((e.body as J)['error'] as J)['message']}');
+          rethrow;
+        }
       }
       if (open) {
         final kept = {for (final p in photos) p['id']};

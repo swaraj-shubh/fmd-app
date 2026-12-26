@@ -221,4 +221,55 @@ void main() {
       }
     }
   });
+
+  test('a colleague is invited, joins and leaves; then reposts, with a note', skip: skip, () async {
+    final author = await app('+919000000101');
+    final colleague = await app('+919000000102');
+    final patient = await app('+919000000104');
+    final repo = author.read(exploreRepoProvider), theirs = colleague.read(exploreRepoProvider);
+    final me = objs(await colleague.read(apiProvider).get<List<dynamic>>('/content/me/actors'))
+        .firstWhere((a) => a['kind'] == 'dentist');
+    final as = me['id'] as String, name = me['name'] as String;
+    final profile = colleague.read(sessionProvider).value!.dentistProfile!.publicId;
+    Future<bool> save(String who) => repo.savePost(
+      caption: 'App check together #gums',
+      photos: [(id: null, path: 'data/explore/toothbrush.webp', alt: '')],
+      collaborators: [who],
+    );
+    Future<J?> onProfile(String id) async => (await feed(patient, by: profile)).where((p) => p['id'] == id).firstOrNull;
+
+    await expectLater(
+      save('no-such-name'),
+      throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('@no-such-name'))),
+    );
+    expect(await save(me['handle'] as String), isTrue);
+    final mine = (await feed(author, tab: 'mine')).first;
+    final id = mine['id'] as String;
+    try {
+      expect((mine['text'], objs(mine['invites']).single['status']), ('App check together #gums', 'invited'));
+      final invite = objs(await colleague.read(apiProvider).get<List<dynamic>>('/explore/invites'))
+          .singleWhere((i) => (i['post'] as J)['id'] == id);
+      expect((invite['as'] as J)['id'], as);
+      expect(await onProfile(id), isNull);
+
+      await theirs.collab(id, as, 'accept');
+      expect((await onProfile(id))!['with'], [name]);
+      final joined = (await feed(colleague, tab: 'mine')).firstWhere((p) => p['id'] == id);
+      expect((joined['collab'], joined['mine'], joined.containsKey('repost_as')), (as, false, false));
+      await theirs.collab(id, as, 'leave');
+      expect(await onProfile(id), isNull);
+
+      expect((await one(patient, id)).containsKey('repost_as'), isFalse); // patients don't repost
+      expect(objs((await one(author, id))['repost_as']).map((a) => a['id']), isNot(contains((mine['author']))));
+      await expectLater(theirs.repost(id, as, true, 'Only ₹500'), throwsA(isA<ApiError>()));
+      await theirs.repost(id, as, true, 'Worth a read');
+      final reposted = (await onProfile(id))!;
+      expect((reposted['reposted_by'], reposted['repost_note'], reposted['reposts']), (name, 'Worth a read', 1));
+      expect(objs((await one(colleague, id))['repost_as']).firstWhere((a) => a['id'] == as)['on'], isTrue);
+      await theirs.repost(id, as, false);
+      expect(await onProfile(id), isNull);
+    } finally {
+      await repo.deletePost(id);
+    }
+  });
 }

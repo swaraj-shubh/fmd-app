@@ -801,9 +801,27 @@ void main() {
           '/content/me/actors': (_) => (
             200,
             [
-              {'id': 'actor-asha', 'can_publish': true},
-              {'id': 'actor-clinic', 'can_publish': true},
+              {'id': 'actor-asha', 'handle': 'asha', 'can_publish': true},
+              {'id': 'actor-clinic', 'handle': 'smile', 'can_publish': true},
             ],
+            {},
+          ),
+          '/public/actors/asha/posts': (_) => (404, err('not_found', 'Not found'), {}), // not public yet
+          '/public/actors/smile/posts': (o) => (
+            200,
+            {
+              'items': [
+                if (o.uri.queryParameters['tab'] == 'reposts')
+                  for (final n in [1, 2])
+                    {
+                      'post': post(n, asha, 'Saving a tooth'),
+                      'reposted_by': {'name': 'Smile Clinic'},
+                      'repost_note': '',
+                      'at': '2026-12-26T10:00:00Z',
+                    },
+              ],
+              'next_cursor': null,
+            },
             {},
           ),
           '/content/posts': (o) => (
@@ -821,13 +839,155 @@ void main() {
         },
       );
       final mine = objs((await api.get<J>('/explore/feed', query: {'tab': 'mine'}))['posts']);
-      expect(mine.map((p) => p['id']).toSet(), {_id(1), _id(4)});
+      // The clinic reposted the dentist's own post too (it stays theirs) and one by someone else.
+      expect(mine.map((p) => (p['id'], p['reposted_by'])).toSet(), {
+        (_id(1), null),
+        (_id(4), null),
+        (_id(2), 'Smile Clinic'),
+      });
       final refused = mine.firstWhere((p) => p['id'] == _id(4));
       expect(
         (refused['label'], refused['reason'], refused['status'], refused['text']),
         ('Not published', 'Too much praise', 'rejected', 'Best in town #a'),
       );
       expect(strs(refused['images']).single, startsWith('data:'));
+    });
+
+    test('reposting: only as someone who may publish and isn\'t on the post; done and undone on the server', () async {
+      final bodies = <Object?>[];
+      final clinic = {'id': 'actor-clinic', 'name': 'Smile Clinic'};
+      final shared = {
+        ...post(1, asha, 'Saving a tooth'),
+        'reposts_allowed': true,
+        'repost_count': 1,
+        'collaborators': [
+          {...actor('clinic', 'clinic', '/clinics/${_id(7)}'), 'name': 'Smile Clinic', 'id': 'actor-clinic'},
+        ],
+        'viewer': {
+          ...post(1, asha, '')['viewer'] as J,
+          'reposted_as': ['actor-asha'],
+        },
+      };
+      final (api, server, _) = _app(
+        data,
+        db,
+        explore: {
+          ...feed(),
+          '/public/feed': (_) => (
+            200,
+            {
+              'items': [
+                {'post': shared},
+                {
+                  'post': {...post(2, asha, 'No reposts'), 'reposts_allowed': false},
+                },
+              ],
+              'next_cursor': null,
+            },
+            {},
+          ),
+          '/content/me/actors': (_) => (
+            200,
+            [
+              {'id': 'actor-asha', 'name': 'Dr asha', 'can_publish': true},
+              {...clinic, 'can_publish': true},
+              {'id': 'actor-new', 'name': 'New Clinic', 'can_publish': false},
+            ],
+            {},
+          ),
+          '/content/posts/${_id(1)}/reposts': (o) {
+            bodies.add(_sent[o]);
+            return (201, null, {});
+          },
+          '/content/posts/${_id(1)}/reposts/actor-asha': (_) => (204, null, {}),
+          '/content/posts/${_id(1)}/collaborators/actor-clinic': (_) => (204, null, {}),
+        },
+      );
+      final [p, closed] = objs((await api.get<J>('/explore/feed', query: {'tab': 'foryou'}))['posts']);
+      expect(p['with'], ['Smile Clinic']);
+      expect((p['reposts'], p['collab']), (1, 'actor-clinic'));
+      expect(p['repost_as'], [
+        {'id': 'actor-asha', 'name': 'Dr asha', 'on': true},
+      ]);
+      expect(closed.containsKey('repost_as'), isFalse);
+
+      final path = '/explore/posts/${_id(1)}';
+      await api.post<dynamic>('$path/repost', {'as': 'actor-asha', 'on': true, 'note': 'Worth a read'});
+      await api.post<dynamic>('$path/repost', {'as': 'actor-asha', 'on': false});
+      await api.post<dynamic>('$path/collab', {'as': 'actor-clinic', 'answer': 'leave'});
+      expect(bodies, [
+        {'as_actor': 'actor-asha', 'note': 'Worth a read'},
+      ]);
+      expect(server.calls.reversed.take(2).toList().reversed, [
+        'DELETE /content/posts/${_id(1)}/reposts/actor-asha',
+        'DELETE /content/posts/${_id(1)}/collaborators/actor-clinic',
+      ]);
+    });
+
+    test('invites: read before FMD approves the post, then answered', () async {
+      final path = '/content/posts/${_id(4)}/collaborators/actor-asha/accept';
+      final (api, server, _) = _app(
+        data,
+        db,
+        explore: {
+          ...feed(),
+          '/content/collab-invites': (_) => (
+            200,
+            [
+              {
+                'post': {...post(4, actor('clinic', 'clinic', '/clinics/${_id(7)}'), 'Hi', status: 'in_review')}
+                  ..['published_at'] = null,
+                'as_actor': {'id': 'actor-asha', 'name': 'Dr asha'},
+                'invited_by': 'Karthik Iyer',
+              },
+            ],
+            {},
+          ),
+          '/public/media/m4/small': (_) => (200, 'x', {}),
+          path: (_) => (200, null, {}),
+        },
+      );
+      final i = objs(await api.get<List<dynamic>>('/explore/invites')).single;
+      final p = i['post'] as J;
+      expect(i['by'], 'Karthik Iyer');
+      expect(i['as'], {'id': 'actor-asha', 'name': 'Dr asha'});
+      expect((p['label'], p['status'], p['mine']), ('Waiting for FMD review', 'in_review', false));
+      expect(DateTime.tryParse(p['at'] as String), isNotNull);
+      expect(strs(p['images']).single, startsWith('data:')); // its pictures aren't public yet
+      await api.post<dynamic>('/explore/posts/${_id(4)}/collab', {'as': 'actor-asha', 'answer': 'accept'});
+      expect(server.calls.last, 'POST $path');
+    });
+
+    test('inviting: the names go with the draft; an unknown one is said, and nothing is posted on the phone', () async {
+      FormData form(String names) => FormData.fromMap({
+        'caption': 'Together',
+        'with': names,
+        'photos': '[{"file": 0, "alt": ""}]',
+        'file': MultipartFile.fromBytes([1], filename: 'p.jpg'),
+      });
+      final bodies = <Object?>[];
+      final draft = '/content/posts/${_id(3)}';
+      final (api, server, _) = _app(
+        data,
+        db,
+        explore: {
+          ...feed(),
+          draft: (o) {
+            if (o.method == 'DELETE') return (204, null, {});
+            bodies.add(_sent[o]);
+            return '${_sent[o]}'.contains('nobody')
+                ? (404, err('not_found', 'No dentist or clinic called @nobody on FMD.'), {})
+                : (200, post(3, asha, '', status: 'draft'), {});
+          },
+        },
+      );
+      await api.post<J>('/explore/posts', form('smile,dr-b'));
+      expect((bodies.single as J)['collaborators'], ['smile', 'dr-b']);
+      await expectLater(
+        api.post<J>('/explore/posts', form('nobody')),
+        throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('@nobody'))),
+      );
+      expect(server.calls.last, 'DELETE $draft');
     });
 
     test('sample creators, moments and clips stay on the phone', () async {

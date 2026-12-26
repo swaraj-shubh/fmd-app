@@ -148,8 +148,13 @@ the backend has no such feature yet. Sample data never shows in a production bui
 - [x] A hint stops a phone number before you post ([153](screenshots/153-caption-hints.jpg)) · real
 - [x] Edit a live post's photo description · real · `PATCH /content/posts/{id}`
 - [x] Comments on your own post: answer as its author, like, pin ([156](screenshots/156-author-menu.jpg), [157](screenshots/157-comments-as-author.jpg)), hide ([158](screenshots/158-comment-hidden.jpg)) · real
-- [ ] Picking several photos from the gallery, "Post as" a clinic, and a patient liking and answering comments: covered by the automatic tests
-- [ ] The last three looks changes: "Not published" on a dark band on the tile, the shorter photo hint, the heart in line with the comment. The phone was in use, so 153 shows the older hint
+- [x] The refused post's tile ([149](screenshots/149-me-refused.jpg)) and form ([152](screenshots/152-edit-refused.jpg)). Sent again; the next post opened at the first tap · real
+- [x] Two photos picked from the gallery ([159](screenshots/159-new-post-two-photos.jpg)), posted as the clinic · real
+- [x] A patient likes and answers the dentist's comment ([170](screenshots/170-patient-replies.jpg)); there is no Repost in their menu · real
+- [x] Inviting a colleague: an unknown @name is refused and nothing is posted ([160](screenshots/160-unknown-name.jpg)); one who accepts is named ([171](screenshots/171-with-colleague.jpg)) · real · `PATCH /content/posts/{id}`
+- [x] An invite's notification ([168](screenshots/168-notifications.jpg)) opens Me with the new invite. Read it ([161](screenshots/161-invites.jpg)), decline one, accept one ([162](screenshots/162-invite-accepted.jpg)) · real · `/content/collab-invites`
+- [x] Leave a post you joined ([163](screenshots/163-joined-post-menu.jpg), [165](screenshots/165-leave-post.jpg)) · real
+- [x] Repost as the clinic: a price in the note is refused ([164](screenshots/164-repost-refused.jpg)); then it shows on Me ([166](screenshots/166-me-repost.jpg), [167](screenshots/167-reposted-card.jpg)), on a dentist's profile ([172](screenshots/172-dentist-profile-reposts.jpg)) and under Following ([173](screenshots/173-following-repost.jpg)). Undoing it: automatic and live tests only · real · `/content/posts/{id}/reposts`
 - [x] Moments and Clips open ([132](screenshots/132-clips.jpg)) · sample
 - [ ] A post waiting for FMD's review, on the phone: checked by `test/live/explore_test.dart` against the running server
 - [x] FMD AI ([82](screenshots/82-fmd-ai-union.jpg)), Jobs ([108](screenshots/108-jobs-dentist.jpg)), Edge ([102](screenshots/102-edge.jpg)), Chats ([103](screenshots/103-chats.jpg)): they open · sample
@@ -207,9 +212,9 @@ Razorpay's own checkout in the app.
 ## Automatic tests
 
 - `flutter analyze`: no issues. `dart format`: no changes.
-- Demo mode: 132 passed, 2 skipped (they only run in a production build, where they pass).
+- Demo mode: 137 passed, 2 skipped (they only run in a production build, where they pass).
 - `test/live/full_app_test.dart` books, moves, edits and cancels a visit, then pays for another and gets the refund, on the running backend: passed.
-- `test/live/explore_test.dart` reads, likes, keeps, follows, comments, replies, pins, hides, posts and edits on the running backend, then undoes it all: passed.
+- `test/live/explore_test.dart` reads, likes, keeps, follows, comments, replies, pins, hides, posts, edits, invites a colleague and reposts on the running backend, then undoes it all: passed.
 - Backend (branch `feat/app-payments`): 429 passed, 4 skipped (they need a Typesense server).
 
 ## What the test left in the demo database
