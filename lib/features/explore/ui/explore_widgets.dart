@@ -13,6 +13,7 @@ import '../../../core/format.dart';
 import '../../../core/models/json.dart';
 import '../../../core/state.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/report_sheet.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/explore_repository.dart';
 
@@ -84,10 +85,28 @@ bool requireSignIn(BuildContext context, WidgetRef ref) {
   return false;
 }
 
+/// Report a post or a comment ([what], as [ExploreRepository.report] takes it) to FMD.
+Future<void> _report(BuildContext context, WidgetRef ref, String title, J what) async {
+  if (!requireSignIn(context, ref)) return;
+  final repo = ref.read(exploreRepoProvider);
+  final reasons = await repo.reportReasons();
+  if (!context.mounted) return;
+  await showReportSheet(
+    context,
+    title: title,
+    reasons: [
+      for (final r in reasons) (code: r['code'] as String, label: r['label'] as String, hint: r['hint'] as String),
+    ],
+    onSend: (reason, note) => repo.report(what, reason, note),
+    thanks: 'FMD will look at it. Who reported it stays private.',
+  );
+}
+
 /// One post, laid out as the website's: header with Book, pictures, actions, appreciations, caption, tags.
 class PostCard extends ConsumerStatefulWidget {
-  const PostCard(this.post, {super.key});
+  const PostCard(this.post, {super.key, this.onDeleted});
   final J post;
+  final VoidCallback? onDeleted;
   @override
   ConsumerState<PostCard> createState() => _PostCardState();
 }
@@ -96,6 +115,7 @@ class _PostCardState extends ConsumerState<PostCard> {
   late bool _liked = widget.post['liked'] == true;
   late bool _kept = widget.post['kept'] == true;
   late int _likes = widget.post['likes'] as int;
+  late int _comments = widget.post['comment_count'] as int;
   int _page = 0;
   int _burst = 0;
   bool _more = false;
@@ -120,6 +140,46 @@ class _PostCardState extends ConsumerState<PostCard> {
     if (book != null) context.push('/dentists/$book');
   }
 
+  /// The sheet's list also keeps the count here right, as comments come and go in it.
+  Future<void> _openComments() async {
+    final sub = ref.listenManual(commentsProvider(_id), (_, list) {
+      if (mounted && list.hasValue) setState(() => _comments = list.requireValue.length);
+    });
+    await showComments(context, widget.post);
+    sub.close();
+  }
+
+  Future<void> _menu(String choice) async {
+    final repo = ref.read(exploreRepoProvider);
+    if (!requireSignIn(context, ref)) return;
+    try {
+      switch (choice) {
+        case 'report':
+          await _report(context, ref, 'Report this post', {'post_id': _id});
+        case 'follow':
+          await repo.follow(_creator['id'] as String);
+        case 'message':
+          final chat = await repo.openChat(_creator['id'] as String);
+          if (mounted) context.push('/chat/$chat');
+        case 'delete':
+          final ok = await confirm(
+            context,
+            title: 'Delete this post?',
+            body: 'Its photos, likes and comments go too. This can\'t be undone.',
+            ok: 'Delete',
+            danger: true,
+          );
+          if (!ok) return;
+          await repo.deletePost(_id);
+          if (!mounted) return;
+          toast(context, 'Post deleted.');
+          widget.onDeleted?.call();
+      }
+    } catch (e) {
+      if (mounted) toast(context, ApiError.from(e).message);
+    }
+  }
+
   void _like() => _toggle(() => ref.read(exploreRepoProvider).like(_id, _liked), () {
     _liked = !_liked;
     _likes += _liked ? 1 : -1;
@@ -131,7 +191,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     final images = strs(p['images']);
     final name = _creator['name'] as String;
     final handle = _creator['handle'] as String;
-    final comments = p['comment_count'] as int;
+    final mine = p['mine'] == true;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       clipBehavior: Clip.antiAlias,
@@ -143,6 +203,25 @@ class _PostCardState extends ConsumerState<PostCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (p['reposted_by'] != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const FmdIcon('refresh', size: 14, color: T.muted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      ['Reposted by ${p['reposted_by']}', ?p['repost_note']].join(' · '),
+                      style: T.small,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
             child: Row(
@@ -188,22 +267,18 @@ class _PostCardState extends ConsumerState<PostCard> {
                   tooltip: 'More',
                   color: T.surface2,
                   icon: const FmdIcon('more', size: 20),
-                  onSelected: (v) async {
-                    if (v == 'follow') {
-                      if (requireSignIn(context, ref)) {
-                        await ref.read(exploreRepoProvider).follow(_creator['id'] as String);
-                      }
-                    } else if (v == 'message') {
-                      if (!requireSignIn(context, ref)) return;
-                      final chat = await ref.read(exploreRepoProvider).openChat(_creator['id'] as String);
-                      if (context.mounted) context.push('/chat/$chat');
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'follow', child: Text(_creator['following'] == true ? 'Unfollow' : 'Follow')),
-                    if (_creator['book'] != null && _creator['chat'] != false)
-                      const PopupMenuItem(value: 'message', child: Text('Message')),
-                  ],
+                  onSelected: _menu,
+                  itemBuilder: (_) => mine
+                      ? const [PopupMenuItem(value: 'delete', child: Text('Delete post'))]
+                      : [
+                          PopupMenuItem(
+                            value: 'follow',
+                            child: Text(_creator['following'] == true ? 'Unfollow' : 'Follow'),
+                          ),
+                          if (_creator['book'] != null && _creator['chat'] != false)
+                            const PopupMenuItem(value: 'message', child: Text('Message')),
+                          const PopupMenuItem(value: 'report', child: Text('Report')),
+                        ],
                 ),
               ],
             ),
@@ -296,11 +371,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     child: FmdIcon('heart', size: 24, color: _liked ? T.error : T.fg),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Comments',
-                  onPressed: () => showComments(context, _id),
-                  icon: const FmdIcon('chat', size: 23),
-                ),
+                IconButton(tooltip: 'Comments', onPressed: _openComments, icon: const FmdIcon('chat', size: 23)),
                 IconButton(
                   tooltip: 'Pass on',
                   onPressed: () {
@@ -371,8 +442,12 @@ class _PostCardState extends ConsumerState<PostCard> {
                     for (final t in strs(p['tags'])) Text('#$t', style: T.bodyMuted.copyWith(color: T.accent)),
                   ],
                 ),
-                if (comments > 0)
-                  LinkText('View all $comments comments', style: T.bodyMuted, onTap: () => showComments(context, _id)),
+                if (_comments > 0)
+                  LinkText(
+                    _comments == 1 ? 'View 1 comment' : 'View all $_comments comments',
+                    style: T.bodyMuted,
+                    onTap: _openComments,
+                  ),
               ],
             ),
           ),
@@ -382,7 +457,7 @@ class _PostCardState extends ConsumerState<PostCard> {
   }
 }
 
-Future<void> showComments(BuildContext context, String post) => showModalBottomSheet<void>(
+Future<void> showComments(BuildContext context, J post) => showModalBottomSheet<void>(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
@@ -393,13 +468,14 @@ Future<void> showComments(BuildContext context, String post) => showModalBottomS
 
 class _Comments extends ConsumerStatefulWidget {
   const _Comments(this.post);
-  final String post;
+  final J post;
   @override
   ConsumerState<_Comments> createState() => _CommentsState();
 }
 
 class _CommentsState extends ConsumerState<_Comments> {
   final _c = TextEditingController();
+  late final _id = widget.post['id'] as String;
   String? _error;
 
   @override
@@ -411,7 +487,7 @@ class _CommentsState extends ConsumerState<_Comments> {
   Future<void> _send() async {
     if (!requireSignIn(context, ref) || _c.text.trim().isEmpty) return;
     try {
-      await ref.read(exploreRepoProvider).comment(widget.post, _c.text.trim());
+      await ref.read(exploreRepoProvider).comment(_id, _c.text.trim());
       _c.clear();
       setState(() => _error = null);
     } catch (e) {
@@ -419,9 +495,23 @@ class _CommentsState extends ConsumerState<_Comments> {
     }
   }
 
+  Future<void> _menu(String choice, String comment) async {
+    try {
+      if (choice == 'report') {
+        await _report(context, ref, 'Report this comment', {'comment_id': comment});
+      } else if (await confirm(context, title: 'Delete your comment?', ok: 'Delete', danger: true)) {
+        await ref.read(exploreRepoProvider).deleteComment(_id, comment);
+      }
+      if (mounted) setState(() => _error = null);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final list = ref.watch(commentsProvider(widget.post));
+    final list = ref.watch(commentsProvider(_id));
+    final closed = widget.post['comment_block'] as String?;
     return Padding(
       padding: EdgeInsets.fromLTRB(T.pad, 0, T.pad, 12 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -448,26 +538,43 @@ class _CommentsState extends ConsumerState<_Comments> {
                             leading: Monogram(c['name'] as String, size: 36),
                             title: Text(c['name'] as String, style: T.label),
                             subtitle: Text(c['text'] as String, style: T.body),
+                            trailing: PopupMenuButton<String>(
+                              tooltip: 'More about this comment',
+                              color: T.surface2,
+                              icon: const FmdIcon('more', size: 18, color: T.muted),
+                              onSelected: (v) => _menu(v, c['id'] as String),
+                              itemBuilder: (_) => [
+                                c['mine'] == true
+                                    ? const PopupMenuItem(value: 'delete', child: Text('Delete'))
+                                    : const PopupMenuItem(value: 'report', child: Text('Report')),
+                              ],
+                            ),
                           ),
                       ],
                     ),
             ),
           ),
           ErrorBox(_error),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _c,
-                  maxLength: 500,
-                  onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(counterText: '', hintText: 'Add a comment'),
+          if (closed != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(closed, style: T.bodyMuted),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _c,
+                    maxLength: 500,
+                    onSubmitted: (_) => _send(),
+                    decoration: const InputDecoration(counterText: '', hintText: 'Add a comment'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              RoundIconButton('send', label: 'Post comment', onTap: _send),
-            ],
-          ),
+                const SizedBox(width: 8),
+                RoundIconButton('send', label: 'Post comment', onTap: _send),
+              ],
+            ),
         ],
       ),
     );
@@ -502,8 +609,10 @@ class PostTiles extends StatelessWidget {
                 isScrollControlled: true,
                 useSafeArea: true,
                 showDragHandle: true,
-                builder: (_) =>
-                    SingleChildScrollView(padding: const EdgeInsets.fromLTRB(T.pad, 0, T.pad, 24), child: PostCard(p)),
+                builder: (sheet) => SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(T.pad, 0, T.pad, 24),
+                  child: PostCard(p, onDeleted: () => Navigator.pop(sheet)),
+                ),
               ),
               child: Stack(
                 fit: StackFit.expand,

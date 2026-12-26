@@ -346,12 +346,18 @@ Home cold-open, when it plays: only on a cold start and on a sign-in. `homeIntro
 - **Explore is on the server's feed** (`union_explore.dart`, 26 Dec 2026): posts, topics, likes, saves, comments (with replies), follows and
   posting. While the server's feed is off (404) the phone's sample posts are shown instead. What changed on the screens:
   - The white pill on a photo is the post's topic; the author's trailing #tags are shown once, on their own line.
-  - Discover lists the server's 15 topics. The server can't search words or names, so the app looks through the first 100 posts.
+  - Discover lists the server's 15 topics. The server finds a hashtag in every post, but can't
+    search words or names: for those the app looks through the first 100 posts.
   - Like and Keep send what they now are (`{on: true|false}`), not "flip it".
   - New post: the tick now says no patient can be identified, which is what the server records. Wording FMD must check first goes to
     review: the app says so, and the post waits on your profile as "Waiting for FMD review".
   - Message is hidden for real dentists: chats have no backend, so they would never get it.
   - Students can't post on the server (only dentists and clinics).
+  - The "..." menu: Report on other people's posts and comments (the server's reasons), Delete on your own. A post on your own profile
+    no longer offers Follow. Jobs uses the same report sheet, which now says thanks in the sheet instead of a toast.
+  - A repost says "Reposted by ..." with its note. Closed comments say why instead of showing a box that would be refused.
+  - Not in the app yet: replying to and liking comments, hiding and pinning them, more than one photo, editing a post, rejected posts,
+    posting as a clinic, reposting and collaborating.
 - **Sample dentists** (the authors in Moments, Clips and Jobs) aren't on the server. Their profile and visits stay on the phone, tagged Demo; Edge offers only them, so a real dentist is never "booked" without hearing of it.
 - **Production hides sample data** (`Config.full` is false there). Booking and visits are real now but hidden with it: decide which to switch on for the first release.
 - **Changing a visit** needs the server's `PATCH /me/appointments/{id}` (backend branch `feat/app-payments`). Without it the app asks for the new time and then cancels the old visit, and Edit note stays off.

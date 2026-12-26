@@ -666,6 +666,29 @@ void main() {
         .publish(caption: 'Brush gently #gumhealth', path: photo.path, filename: 'p.jpg');
     final after = objs((await dentist.read(apiProvider).get<J>('/explore/feed'))['posts']);
     expect((after.length, (after.first['creator'] as J)['name']), (27, 'Dr. Karthik Iyer'));
+    // Your own post and comments can be deleted, other people's reported, once.
+    final theirs = after.first['id'] as String;
+    expect((after.first['mine'], after[1]['mine']), (true, false));
+    await expectLater(repo.deletePost(theirs), says('Not found'));
+    await dentist.read(exploreRepoProvider).deletePost(theirs);
+    expect(objs((await dentist.read(apiProvider).get<J>('/explore/feed'))['posts']), hasLength(26));
+    Future<List<J>> comments() async =>
+        objs(await patient.read(apiProvider).get<List<dynamic>>('/explore/posts/post1/comments'));
+    final said = await comments();
+    expect((said.last['text'], said.last['mine'], said.first['mine']), ('Great result', true, false));
+    await expectLater(
+      dentist.read(exploreRepoProvider).deleteComment('post1', said.last['id'] as String),
+      says('Not found'),
+    );
+    await repo.deleteComment('post1', said.last['id'] as String);
+    expect(await comments(), hasLength(said.length - 1));
+    expect(await repo.reportReasons(), hasLength(9));
+    await repo.report({'post_id': 'post1'}, 'spam', '');
+    await expectLater(
+      repo.report({'post_id': 'post1'}, 'spam', ''),
+      says("You've already reported this. FMD will look at it."),
+    );
+
     final newDentist = await newApp(backend: backend);
     await signIn(newDentist, '9000000004');
     await expectLater(

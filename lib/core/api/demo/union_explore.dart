@@ -52,6 +52,15 @@ extension UnionExplore on UnionBackend {
           when UnionBackend._uuid.hasMatch(id):
         await _call(o, b['on'] == true ? 'PUT' : 'DELETE', '/content/posts/$id/${what == 'like' ? 'like' : 'save'}');
         return _json(null, 204);
+      case ('DELETE', ['explore', final what && ('posts' || 'comments'), final id])
+          when UnionBackend._uuid.hasMatch(id):
+        await _call(o, 'DELETE', '/content/$what/$id');
+        return _json(null, 204);
+      case ('GET', ['explore', 'report-reasons']):
+        return _orPhone(() async => _json(await _call(o, 'GET', '/public/content/report-reasons')));
+      case ('POST', ['explore', 'reports']) when UnionBackend._uuid.hasMatch('${b['post_id'] ?? b['comment_id']}'):
+        await _call(o, 'POST', '/content/reports', body: b);
+        return _json(null, 204);
     }
     return null;
   }
@@ -148,26 +157,41 @@ extension UnionExplore on UnionBackend {
       };
     }
     if (text.isNotEmpty && topic == null) {
-      // The server filters by topic only; words and names are looked up in what was read.
-      posts = [
+      // The server finds a hashtag in every post; words and names are looked up in what was read.
+      final tagged = RegExp(r'^\S{1,40}$').hasMatch(text)
+          ? await _postsAt(o, '/public/feed', {'tab': 'foryou', 'tag': text})
+          : const <J>[];
+      posts = {
+        for (final p in tagged) p['id']: p,
         for (final p in posts)
           if ('${p['caption']} ${(p['author'] as J)['name']}'.toLowerCase().contains(text) ||
               strs(p['hashtags']).any((t) => t.contains(text)))
-            p,
-      ];
+            p['id']: p,
+      }.values.toList();
     }
     final following = !signedIn || posts.isEmpty
         ? const <Object?>{}
         : {for (final a in objs(await _call(o, 'GET', '/content/me/following'))) a['id']};
     return {
-      'posts': [for (final p in posts) _postOf(p, topics, following.contains((p['author'] as J)['id']))],
+      'posts': [
+        for (final p in posts) _postOf(p, topics, following.contains((p['author'] as J)['id']), signedIn: signedIn),
+      ],
       'can_post': ((await _me(o))?['dentist_profile'] as J?)?['verification_status'] == 'verified',
     };
   }
 
-  Future<List<J>> _postsAt(RequestOptions o, String path, [J query = const {}]) async => [
-    for (final i in await _pages(o, path, query)) i['post'] as J,
-  ];
+  /// The posts of a feed, once each: one that was posted and reposted can come back on a later page.
+  Future<List<J>> _postsAt(RequestOptions o, String path, [J query = const {}]) async {
+    final posts = <Object?, J>{};
+    for (final i in await _pages(o, path, query)) {
+      final p = i['post'] as J;
+      posts.putIfAbsent(
+        p['id'],
+        () => {...p, 'reposted_by': (i['reposted_by'] as J?)?['name'], 'repost_note': i['repost_note']},
+      );
+    }
+    return posts.values.toList();
+  }
 
   /// The signed-in dentist on the feed, or null.
   Future<J?> _myActor(RequestOptions o) async =>
@@ -200,7 +224,7 @@ extension UnionExplore on UnionBackend {
 
   static final _endTags = RegExp(r'(\s*#\w+)+\s*$', unicode: true);
 
-  J _postOf(J p, J topics, bool following) {
+  J _postOf(J p, J topics, bool following, {required bool signedIn}) {
     final codes = strs(p['topics']);
     final tags = strs(p['hashtags']);
     final viewer = p['viewer'] as J;
@@ -216,6 +240,11 @@ extension UnionExplore on UnionBackend {
       'liked': viewer['liked'],
       'kept': viewer['saved'],
       'comment_count': p['comment_count'],
+      'mine': viewer['can_manage'] == true,
+      // Why comments are closed. Signed out it is only "Sign in to comment.": the box asks for that itself.
+      if (signedIn && viewer['can_comment'] == false) 'comment_block': viewer['comment_block'],
+      'reposted_by': ?p['reposted_by'],
+      if (p['reposted_by'] != null && p['repost_note'] != '') 'repost_note': ?p['repost_note'],
     };
   }
 
@@ -231,7 +260,13 @@ extension UnionExplore on UnionBackend {
     return [
       for (final (i, c) in top.indexed)
         for (final x in [c, ...replies[i]])
-          if (x['body'] != null) {'name': (x['author'] as J?)?['name'] ?? 'FMD member', 'text': x['body']},
+          if (x['body'] != null)
+            {
+              'id': x['id'],
+              'name': (x['author'] as J?)?['name'] ?? 'FMD member',
+              'text': x['body'],
+              'mine': (x['viewer'] as J)['can_delete'] == true,
+            },
     ];
   }
 

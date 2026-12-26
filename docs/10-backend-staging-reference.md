@@ -1950,7 +1950,7 @@ The app's real (non-demo) code was compared with the 348 routes. These calls wou
 | `/clinics/{id}/schedule` | `/clinics/{id}/hours*` |
 | `GET /clinics/{id}/reports` | `GET /clinics/{id}/billing/summary` |
 | `/clinics/{id}/tasks*`, `/shared`, `/suppliers*` | Nothing |
-| `/explore/*`, `/me/following`, `/me/saved-dentists`, `/me/cover` | `/public/feed` and `/content/*` for posts, likes, comments and follows (done in `union_explore.dart`). No moments, clips, covers or saved dentists |
+| `/explore/*`, `/me/following`, `/me/saved-dentists`, `/me/cover` | `/public/feed` and `/content/*` for posts, likes, comments, follows, reports and deleting (done in `union_explore.dart`). No moments, clips, covers or saved dentists |
 | `/assistant/*`, `/jobs/*`, `/me/chats*`, `/me/edge*`, `/me/membership*`, `/company*`, `/scholar*`, `GET /reference/areas` | Nothing: demo only |
 
 `UnionBackend` (`lib/core/api/demo/union_backend.dart`) does this translation in the app, and answers the "nothing" rows on the phone.

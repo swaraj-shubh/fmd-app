@@ -432,7 +432,14 @@ void main() {
       'like_count': 4,
       'comment_count': 2,
       'published_at': '2026-12-25T10:00:00Z',
-      'viewer': {'liked': true, 'saved': false},
+      // The second author has closed comments.
+      'viewer': {
+        'liked': true,
+        'saved': false,
+        'can_manage': false,
+        'can_comment': n != 2,
+        'comment_block': n == 2 ? 'Comments are off for this post.' : null,
+      },
     };
     final posts = [
       post(1, asha, 'Saving a tooth. #molar'),
@@ -448,13 +455,29 @@ void main() {
       ),
       '/public/feed': (o) {
         seen?.add(o);
-        // Two pages, one post each.
+        final tag = o.uri.queryParameters['tag'];
+        if (tag != null) {
+          // Older than what the app reads of the feed.
+          return (
+            200,
+            {
+              'items': [
+                if (tag == 'braces') {'post': post(4, asha, 'Rubber bands')},
+              ],
+              'next_cursor': null,
+            },
+            {},
+          );
+        }
+        // Two pages; the clinic's repost brings the first post back on the second.
         final second = o.uri.queryParameters['cursor'] == 'next';
+        final by = second ? null : {'reposted_by': actor('clinic', 'clinic', '/clinics/${_id(7)}')};
         return (
           200,
           {
             'items': [
-              {'post': posts[second ? 1 : 0]},
+              {'post': posts[second ? 1 : 0], ...?by, 'repost_note': second ? '' : 'Worth a read'},
+              if (second) {'post': posts[0], 'repost_note': ''},
             ],
             'next_cursor': second ? null : 'next',
           },
@@ -475,6 +498,7 @@ void main() {
               'body': 'Does it hurt?',
               'reply_count': 1,
               'author': {'name': 'Rahul T.'},
+              'viewer': {'can_delete': true},
             },
             {'id': 'k2', 'body': null, 'reply_count': 0, 'author': null},
           ],
@@ -490,6 +514,7 @@ void main() {
             'body': 'You are numb throughout.',
             'reply_count': 0,
             'author': {'name': 'Dr asha'},
+            'viewer': {'can_delete': false},
           },
         ],
         {},
@@ -535,7 +560,11 @@ void main() {
         'liked': true,
         'kept': false,
         'comment_count': 2,
+        'mine': false,
+        'reposted_by': 'Dr clinic',
+        'repost_note': 'Worth a read',
       });
+      expect(all.last['comment_block'], 'Comments are off for this post.');
       final clinic = all.last['creator'] as J;
       expect((clinic['book'], clinic['following']), (null, false));
 
@@ -546,6 +575,8 @@ void main() {
       expect(seen.first.uri.queryParameters['topic'], 'root_canal');
       final words = await api.get<J>('/explore/feed', query: {'tab': 'foryou', 'q': 'chair'});
       expect(objs(words['posts']).map((p) => p['id']), [_id(2)]);
+      final tagged = await api.get<J>('/explore/feed', query: {'tab': 'foryou', 'q': '#Braces'});
+      expect(objs(tagged['posts']).map((p) => p['id']), [_id(4)]);
     });
 
     test('likes, saves, follows and comments go to the server as what they now are', () async {
@@ -560,9 +591,42 @@ void main() {
         'DELETE /content/actors/asha/follow', // followed already
       ]);
       expect(objs(await api.get<List<dynamic>>('/explore/posts/${_id(1)}/comments')), [
-        {'name': 'Rahul T.', 'text': 'Does it hurt?'},
-        {'name': 'Dr asha', 'text': 'You are numb throughout.'},
+        {'id': 'k1', 'name': 'Rahul T.', 'text': 'Does it hurt?', 'mine': true},
+        {'id': 'k3', 'name': 'Dr asha', 'text': 'You are numb throughout.', 'mine': false},
       ]);
+    });
+
+    test('reports and deletions go to the server; those of sample posts stay on the phone', () async {
+      final sent = <Object?>[];
+      final (api, server, _) = _app(
+        data,
+        db,
+        explore: {
+          ...feed(),
+          '/public/content/report-reasons': (_) => (
+            200,
+            [
+              {'code': 'spam', 'label': 'Spam', 'hint': 'Fake.'},
+            ],
+            {},
+          ),
+          '/content/reports': (o) {
+            sent.add(_sent[o]);
+            return (204, null, {});
+          },
+          '/content/posts/${_id(1)}': (_) => (204, null, {}),
+          '/content/comments/${_id(5)}': (_) => (204, null, {}),
+        },
+      );
+      expect(objs(await api.get<List<dynamic>>('/explore/report-reasons')).single['code'], 'spam');
+      final report = {'post_id': _id(1), 'reason': 'spam', 'message': ''};
+      await api.post<dynamic>('/explore/reports', report);
+      expect(sent, [report]);
+      await api.delete<dynamic>('/explore/posts/${_id(1)}');
+      await api.delete<dynamic>('/explore/comments/${_id(5)}');
+      expect(server.calls.skip(2), ['DELETE /content/posts/${_id(1)}', 'DELETE /content/comments/${_id(5)}']);
+      await api.post<dynamic>('/explore/reports', {'post_id': 'post1', 'reason': 'spam', 'message': ''});
+      expect(sent, hasLength(1));
     });
 
     test('a new post is drafted, filled and submitted; a refused one leaves no draft', () async {

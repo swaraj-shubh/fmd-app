@@ -106,6 +106,28 @@ class ExploreRepository {
     _ref.invalidate(commentsProvider(post));
   }
 
+  Future<void> deleteComment(String post, String comment) async {
+    await _ref.read(apiProvider).delete<dynamic>('/explore/comments/$comment');
+    _ref.invalidate(commentsProvider(post));
+  }
+
+  /// For good: the server erases the photos and the text.
+  Future<void> deletePost(String post) async {
+    await _ref.read(apiProvider).delete<dynamic>('/explore/posts/$post');
+    _ref
+      ..invalidate(feedProvider)
+      ..invalidate(myPostsProvider)
+      ..invalidate(postsByProvider)
+      ..invalidate(creatorProvider);
+  }
+
+  Future<List<J>> reportReasons() async =>
+      objs(await _ref.read(apiProvider).get<List<dynamic>>('/explore/report-reasons'));
+
+  /// [what]: `{'post_id': …}` or `{'comment_id': …}`.
+  Future<void> report(J what, String reason, String note) =>
+      _post('/explore/reports', {...what, 'reason': reason, 'message': note});
+
   /// True when it is live; false when FMD reviews it first.
   Future<bool> publish({required String caption, required String path, required String filename}) async {
     final r = await _ref

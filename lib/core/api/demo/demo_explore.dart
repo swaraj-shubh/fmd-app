@@ -5,6 +5,22 @@ part of 'demo_backend.dart';
 // diagnoses or gives doses; urgent symptoms get "see a dentist today"; chats say "Not medical advice";
 // nothing is paid or sponsored.
 
+/// The server's own reasons (`/public/content/report-reasons`).
+const _reportReasons = {
+  'patient_identifiable': (
+    'A patient can be identified',
+    'A face, name, X-ray or anything that shows who a patient is.',
+  ),
+  'before_after': ('Before/after or treatment result', 'Results shown to attract patients.'),
+  'misleading': ('Misleading health claim', 'Wrong or unproven information, or a cure claim.'),
+  'advertising': ('Advertising or offer', 'Prices, discounts, free camps, contact details.'),
+  'harassment': ('Harassment or hate', 'Abuse aimed at a person or group.'),
+  'spam': ('Spam', 'Repeated, irrelevant or fake content.'),
+  'intimate': ('Intimate or sexual image', 'Shared without consent, or a deepfake.'),
+  'copyright': ('Copyright', "Someone else's photo, video or text."),
+  'other': ('Something else', "Tell us what's wrong."),
+};
+
 extension DemoExplore on DemoBackend {
   J get _social =>
       (_s['social'] ??= <String, dynamic>{
@@ -65,6 +81,7 @@ extension DemoExplore on DemoBackend {
       'liked': liked,
       'kept': uid != null && _listFor('kept', uid).contains(id),
       'comment_count': objs(p['comments']).length + _listFor('comments', id).length,
+      'mine': uid != null && p['creator_id'] == uid,
     };
   }
 
@@ -163,7 +180,21 @@ extension DemoExplore on DemoBackend {
     if (what == 'posts' && seg.length == 3 && seg[2] == 'comments' && m == 'GET') {
       final p = _allPosts().where((p) => p['id'] == seg[1]).firstOrNull;
       if (p == null) _notFound('Post not found');
-      return _Res(200, [...objs(p['comments']), ...objs(_listFor('comments', seg[1]))]);
+      return _Res(200, [
+        for (final (i, c) in [...objs(p['comments']), ...objs(_listFor('comments', seg[1]))].indexed)
+          {
+            'id': c['id'] ?? '${seg[1]}-comment$i',
+            'name': c['name'],
+            'text': c['text'],
+            'mine': me != null && c['user_id'] == me['id'],
+          },
+      ]);
+    }
+    if (m == 'GET' && what == 'report-reasons') {
+      return _Res(200, [
+        for (final MapEntry(:key, value: (label, hint)) in _reportReasons.entries)
+          {'code': key, 'label': label, 'hint': hint},
+      ]);
     }
 
     // Everything below changes something.
@@ -180,6 +211,27 @@ extension DemoExplore on DemoBackend {
       if (!list.contains(seg[1])) list.add(seg[1]);
       return _Res(204);
     }
+    if (m == 'POST' && what == 'reports') {
+      if (!_reportReasons.containsKey(b['reason'])) _invalid("Choose what's wrong.");
+      final list = _listFor('reported', uid);
+      final id = b['post_id'] ?? b['comment_id'];
+      if (list.contains(id)) _conflict("You've already reported this. FMD will look at it.");
+      list.add(id);
+      return _Res(204);
+    }
+    if (m == 'DELETE' && seg.length == 2) {
+      final lists = what == 'posts'
+          ? [_social['posts'] as List]
+          : what == 'comments'
+          ? (_social['comments'] as J).values.cast<List<dynamic>>()
+          : const <List<dynamic>>[];
+      for (final l in lists) {
+        final n = l.length;
+        l.removeWhere((x) => x['id'] == seg[1] && (x['creator_id'] ?? x['user_id']) == uid);
+        if (l.length < n) return _Res(204);
+      }
+      _notFound('Not found');
+    }
     if (m == 'POST' && what == 'creators' && seg.length == 3 && seg[2] == 'follow') {
       return toggle('following', uid, seg[1]);
     }
@@ -191,7 +243,10 @@ extension DemoExplore on DemoBackend {
       if (seg[2] == 'comments') {
         final text = '${b['text'] ?? ''}'.trim();
         if (text.isEmpty || text.length > 500) _invalid('Write a comment of up to 500 characters');
-        _listFor('comments', seg[1]).add(<String, dynamic>{'name': user['full_name'], 'text': text});
+        _listFor(
+          'comments',
+          seg[1],
+        ).add(<String, dynamic>{'id': _id('comment'), 'user_id': uid, 'name': user['full_name'], 'text': text});
         return _Res(201, {'ok': true});
       }
     }

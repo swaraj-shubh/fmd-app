@@ -98,11 +98,16 @@ void main() {
 
     await repo.comment(id, 'App check');
     final said = objs(await c.read(apiProvider).get<List<dynamic>>('/explore/posts/$id/comments'));
-    expect(said.last, {'name': 'Rahul G.', 'text': 'App check'});
+    final mine = said.lastWhere((x) => x['mine'] == true);
+    expect((mine['name'], mine['text']), ('Rahul G.', 'App check'));
     await expectLater(repo.comment(id, 'Call me on 9000000104'), throwsA(isA<ApiError>()));
 
-    final server = await c.read(apiProvider).get<J>('/public/posts/$id/comments');
-    await c.read(apiProvider).delete<dynamic>('/content/comments/${objs(server['items']).last['id']}');
+    await repo.deleteComment(id, mine['id'] as String);
+    final left = objs(await c.read(apiProvider).get<List<dynamic>>('/explore/posts/$id/comments'));
+    expect(left, hasLength(said.length - 1));
+    expect(await repo.reportReasons(), hasLength(9));
+    // Refused by the server, so nothing is left behind for FMD to look at.
+    await expectLater(repo.report({'post_id': id}, 'nonsense', ''), throwsA(isA<ApiError>()));
     await repo.like(id, false);
     await repo.keep(id, false);
     await repo.follow(by);
@@ -130,12 +135,14 @@ void main() {
       expect(await publish(c, caption), live);
       final p = (await feed(c, tab: 'mine')).first;
       made.add(p['id'] as String);
+      expect(p['mine'], isTrue);
+      expect(p['comment_block'], live ? null : 'Comments open once the post is published.');
       expect(p['label'], live ? 'Gum care' : 'Waiting for FMD review');
       expect(strs(p['images']).single, startsWith(live ? '/api/v1/public/media/' : 'data:image/webp;base64,'));
       expect((await feed(c)).any((x) => x['id'] == p['id']), live);
     }
     for (final id in made) {
-      await c.read(apiProvider).delete<dynamic>('/content/posts/$id');
+      await c.read(exploreRepoProvider).deletePost(id);
     }
     expect(await feed(c, tab: 'mine'), hasLength(before.length));
 
